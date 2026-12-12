@@ -1,0 +1,12 @@
+[
+  {
+    "id": "ep_001",
+    "file": "ep_001.json",
+    "status": "rendered",
+    "attempts": 1,
+    "claimedAt": "2026-12-12T05:08:21.791Z",
+    "sponsorAsset": "windrop/banner_five.webm",
+    "renderedAt": "2026-12-12T05:09:10.263Z",
+    "durationSec": 13.6
+  }
+]

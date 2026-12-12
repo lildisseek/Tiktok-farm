@@ -1,7 +1,10 @@
 // Обмен разового кода авторизации TikTok на refresh_token. Без зависимостей (Node 22).
 import { writeFileSync } from "node:fs";
 
-const { CODE, TIKTOK_CLIENT_KEY: key, TIKTOK_CLIENT_SECRET: secret, REDIRECT_URI } = process.env;
+const { CODE, REDIRECT_URI } = process.env;
+// trim: при вставке в секрет легко захватить пробел или перенос строки
+const key = process.env.TIKTOK_CLIENT_KEY?.trim();
+const secret = process.env.TIKTOK_CLIENT_SECRET?.trim();
 if (!key || !secret) throw new Error("Не заданы секреты TIKTOK_CLIENT_KEY / TIKTOK_CLIENT_SECRET");
 if (!CODE) throw new Error("Нет кода");
 

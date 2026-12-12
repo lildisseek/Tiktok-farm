@@ -11,7 +11,8 @@ type TokenResp = { access_token: string; refresh_token: string; expires_in: numb
 
 /** Получает свежий access_token по refresh_token. Новый refresh_token пишется в .tt_refresh для ротации секрета. */
 export async function getAccessToken(): Promise<string> {
-  const { TIKTOK_CLIENT_KEY: ck, TIKTOK_CLIENT_SECRET: cs, TT_REFRESH_TOKEN: rt, TT_ACCESS_TOKEN: at } = process.env;
+  const t = (v?: string) => v?.trim() || undefined; // лишние пробелы/переносы из секретов
+  const [ck, cs, rt, at] = [process.env.TIKTOK_CLIENT_KEY, process.env.TIKTOK_CLIENT_SECRET, process.env.TT_REFRESH_TOKEN, process.env.TT_ACCESS_TOKEN].map(t);
   if (!rt) {
     if (at) return at;
     throw new Error("Нет ни TT_REFRESH_TOKEN, ни TT_ACCESS_TOKEN");

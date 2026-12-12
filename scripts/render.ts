@@ -155,7 +155,8 @@ async function main() {
         });
         log(`posted: ${id} ${r.status} ${r.publishId}`);
       }
-      await finish(file, "done");
+      // Пробный прогон (--no-post) не расходует эпизод: он возвращается в очередь и уйдёт при следующем запуске.
+      await finish(file, NO_POST ? "pending" : "done");
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       log(`FAIL ${id}: ${msg}`);

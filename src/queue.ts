@@ -99,7 +99,7 @@ export async function claim(now = new Date()): Promise<Claimed | null> {
   return null;
 }
 
-export async function finish(file: string, to: "done" | "failed") {
+export async function finish(file: string, to: "done" | "failed" | "pending") {
   await ensureDirs();
   await rename(path.join(dir("rendering"), file), path.join(dir(to), file));
 }

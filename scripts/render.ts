@@ -1,6 +1,6 @@
 // Конвейер: claim из queue/pending -> TTS -> bundle -> render (CLI-рендерер) -> TikTok -> index.json.
 // Запуск: npx tsx scripts/render.ts [--max 1] [--no-post]
-import { access, mkdir, readdir, writeFile } from "node:fs/promises";
+import { access, appendFile, mkdir, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { bundle } from "@remotion/bundler";
 import { renderMedia, selectComposition } from "@remotion/renderer";
@@ -10,7 +10,7 @@ import { loadVoices, ttsEpisode } from "../src/tts";
 import { durationOf } from "../src/timing";
 import { codedBackgrounds, bgKey } from "../src/scenes/Backgrounds";
 import { claim, finish, parseScript, readIndex, recoverStale, updateIndex } from "../src/queue";
-import { postToTikTok } from "../src/post";
+import { postWithFallback } from "../src/post";
 
 const args = process.argv.slice(2);
 const argVal = (k: string, d: string) => {
@@ -24,6 +24,13 @@ const REQUIRED_TAGS = ["#shm_project", "#WinDrop"];
 
 const exists = (p: string) => access(p).then(() => true, () => false);
 const log = (...a: unknown[]) => console.log(new Date().toISOString(), ...a);
+
+/** Журнал этапов: out/stages.log. Шаг "Где застряло" в workflow печатает последний этап каждого эпизода. */
+async function stage(id: string, name: string, note = "") {
+  await mkdir("out", { recursive: true });
+  await appendFile("out/stages.log", `${new Date().toISOString()}\t${id}\t${name}\t${note}\n`);
+  log(`[stage] ${id}: ${name}${note ? ` — ${note}` : ""}`);
+}
 
 function caption(s: Script): string {
   const tags = (process.env.HASHTAGS ?? "#мультик #юмор").split(/\s+/).filter(Boolean);
@@ -93,6 +100,7 @@ async function main() {
       file: c.file, status: "rendering", claimedAt: new Date().toISOString(),
       attempts: (prev?.attempts ?? 0) + 1, error: undefined,
     });
+    await stage(id, "claimed");
     try {
       const parsed = parseScript(c.raw);
       if (parsed.id !== id) throw new Error("id в файле не совпадает");
@@ -102,12 +110,14 @@ async function main() {
         await ensureBannerMeta(script.sponsor.asset);
         await updateIndex(id, { sponsorAsset: script.sponsor.asset });
       }
+      await stage(id, "tts");
       await ttsEpisode(script);
       log(`TTS ok: ${script.id} (${script.lines.length} реплик)${script.sponsor ? `, баннер ${script.sponsor.asset}` : ""}`);
       jobs.push({ file: c.file, script });
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       log(`FAIL ${c.file}: ${msg}`);
+      await stage(id, "FAILED", msg.slice(0, 300));
       await updateIndex(id, { status: "failed", error: msg });
       await finish(c.file, "failed");
     }
@@ -118,6 +128,7 @@ async function main() {
   }
 
   // 2. Бандл один на запуск.
+  for (const j of jobs) await stage(j.script.id, "bundle");
   const serveUrl = await bundle({ entryPoint: path.resolve("src/index.ts"), publicDir: path.resolve("public") });
   await mkdir("out", { recursive: true });
 
@@ -125,6 +136,7 @@ async function main() {
   for (const { file, script } of jobs) {
     const id = script.id;
     try {
+      await stage(id, "render");
       const inputProps = { script, timeline: null };
       const composition = await selectComposition({ serveUrl, id: "Episode", inputProps });
       const out = path.resolve("out", `${id}.mp4`);
@@ -143,23 +155,43 @@ async function main() {
       await updateIndex(id, { status: "rendered", renderedAt: new Date().toISOString(), durationSec });
       log(`render ok: ${out} (${durationSec}s)`);
 
-      if (!NO_POST) {
-        // Обложка = кадр, где на экране субтитр первой реплики (хук), а не пустой первый кадр.
-        const tl = (composition.props as { timeline: Timeline }).timeline;
-        const first = tl.segments[0];
-        const coverMs = Math.round((first.start + first.dur * 0.6) * 1000);
-        const r = await postToTikTok(out, { caption: caption(script), durationSec, branded: !!script.sponsor, coverMs });
+      if (NO_POST) {
+        await stage(id, "done", "пробный прогон, эпизод возвращён в очередь");
+        await finish(file, "pending");
+        continue;
+      }
+
+      // Обложка = кадр, где на экране субтитр первой реплики (хук), а не пустой первый кадр.
+      const tl = (composition.props as { timeline: Timeline }).timeline;
+      const first = tl.segments[0];
+      const coverMs = Math.round((first.start + first.dur * 0.6) * 1000);
+      await stage(id, "post", process.env.TT_MODE === "direct" ? "direct" : "inbox");
+      try {
+        const r = await postWithFallback(
+          out,
+          { caption: caption(script), durationSec, branded: !!script.sponsor, coverMs },
+          (m) => log(`${id}: ${m}`),
+        );
         await updateIndex(id, {
           status: "posted", postedAt: new Date().toISOString(),
           publishId: r.publishId, postStatus: r.status, postId: r.postId,
+          error: r.fallbackError ? `direct не удался, ушло в черновик: ${r.fallbackError}` : undefined,
         });
-        log(`posted: ${id} ${r.status} ${r.publishId}`);
+        await stage(id, "done", `${r.mode}${r.fallbackError ? " (fallback to draft)" : ""}, ${r.status}`);
+        await finish(file, "done");
+      } catch (e) {
+        // Даже черновик не ушёл: ролик собран, джоб не роняем, эпизод вернётся в очередь (до 3 попыток).
+        const msg = e instanceof Error ? e.message : String(e);
+        const attempts = (await readIndex()).find((r) => r.id === id)?.attempts ?? 1;
+        const giveUp = attempts >= 3;
+        await updateIndex(id, { status: giveUp ? "failed" : "rendered", error: `post: ${msg}` });
+        await stage(id, "POST FAILED", `${msg.slice(0, 300)}${giveUp ? " — попытки кончились" : " — вернётся в очередь"}`);
+        await finish(file, giveUp ? "failed" : "pending");
       }
-      // Пробный прогон (--no-post) не расходует эпизод: он возвращается в очередь и уйдёт при следующем запуске.
-      await finish(file, NO_POST ? "pending" : "done");
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       log(`FAIL ${id}: ${msg}`);
+      await stage(id, "FAILED", msg.slice(0, 300));
       await updateIndex(id, { status: "failed", error: msg });
       await finish(file, "failed");
     }

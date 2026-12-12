@@ -68,6 +68,28 @@ jobs:
           SPONSOR_THIRD_PARTY: ${{ vars.SPONSOR_THIRD_PARTY || '0' }}
           STALE_MIN: "0" # параллельных запусков нет, всё в rendering/ на старте — след упавшего прогона
 
+      - name: Где застряло
+        if: always()
+        run: |
+          if [ ! -s out/stages.log ]; then
+            echo "Ни один эпизод не дошёл до захвата: смотри шаги выше (установка, голоса, браузер) или очередь пуста."
+            echo "### Эпизоды не обрабатывались" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "Полный журнал этапов:"
+          cat out/stages.log
+          echo
+          echo "Последний этап каждого эпизода:"
+          {
+            echo "| Эпизод | Последний этап | Время (UTC) | Подробности |"
+            echo "|---|---|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+          awk -F'\t' '{ last[$2]=$0 } END { for (k in last) print last[k] }' out/stages.log | sort |
+          while IFS=$'\t' read -r ts id st note; do
+            echo "  $id → $st ${note:+($note)}"
+            echo "| $id | $st | ${ts:11:8} | ${note//|/\\|} |" >> "$GITHUB_STEP_SUMMARY"
+          done
+
       # TikTok может выдать новый refresh_token — записываем его обратно в секрет.
       - name: Rotate TikTok refresh token
         if: always() && hashFiles('.tt_refresh') != ''
@@ -80,7 +102,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: videos-${{ github.run_id }}
-          path: out/*.mp4
+          path: |
+            out/*.mp4
+            out/stages.log
           retention-days: 7
           if-no-files-found: ignore
 

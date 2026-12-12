@@ -64,10 +64,29 @@ export type PostOptions = {
   coverMs: number; // кадр обложки. Отдельную картинку-обложку Content Posting API не принимает
 };
 
-export type PostResult = { publishId: string; status: string; postId?: string };
+export type PostResult = { publishId: string; status: string; postId?: string; mode: "direct" | "inbox"; fallbackError?: string };
 
-export async function postToTikTok(file: string, o: PostOptions): Promise<PostResult> {
-  const mode = process.env.TT_MODE ?? "inbox";
+/**
+ * TT_MODE=direct: сразу в профиль. Если не вышло — пишет в лог "fallback to draft" и отправляет в черновики.
+ * TT_MODE=inbox: сразу в черновики. Ошибка черновика пробрасывается — её обработает render.ts.
+ */
+export async function postWithFallback(file: string, o: PostOptions, log: (m: string) => void): Promise<PostResult> {
+  const mode = process.env.TT_MODE === "direct" ? "direct" : "inbox";
+  if (mode === "direct") {
+    try {
+      return await postToTikTok(file, o, "direct");
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      log(`direct post failed: ${msg}`);
+      log("fallback to draft");
+      const r = await postToTikTok(file, o, "inbox");
+      return { ...r, fallbackError: msg };
+    }
+  }
+  return postToTikTok(file, o, "inbox");
+}
+
+export async function postToTikTok(file: string, o: PostOptions, mode: "direct" | "inbox"): Promise<PostResult> {
   const token = await getAccessToken();
   const video = await readFile(file);
   const size = video.length;
@@ -132,8 +151,8 @@ export async function postToTikTok(file: string, o: PostOptions): Promise<PostRe
     );
     if (s.status === "FAILED") throw new Error(`TikTok publish FAILED: ${s.fail_reason}`);
     if (s.status === "PUBLISH_COMPLETE" || s.status === "SEND_TO_USER_INBOX") {
-      return { publishId: init.publish_id, status: s.status, postId: s.publicaly_available_post_id?.[0]?.toString() };
+      return { publishId: init.publish_id, status: s.status, postId: s.publicaly_available_post_id?.[0]?.toString(), mode };
     }
   }
-  return { publishId: init.publish_id, status: "TIMEOUT_POLLING" };
+  return { publishId: init.publish_id, status: "TIMEOUT_POLLING", mode };
 }

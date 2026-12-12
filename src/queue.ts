@@ -1,7 +1,7 @@
 // Очередь на файловой системе: queue/pending -> rendering -> done | failed.
 // Захват = rename(pending/x, rendering/x): атомарен в пределах одной ФС, второй процесс получит ENOENT.
 // Состояние и время захвата — в index.json (mtime не годится: git checkout его не сохраняет).
-import { readdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Script } from "./schema";
 
@@ -48,7 +48,14 @@ export async function updateIndex(id: string, patch: Partial<IndexRec>): Promise
   return rec;
 }
 
-const jsonFiles = async (d: string) => (await readdir(d)).filter((f) => f.endsWith(".json")).sort();
+// Пустые папки git не хранит — создаём их сами, чтобы не зависеть от файлов .gitkeep.
+const ensureDirs = () =>
+  Promise.all((["pending", "rendering", "done", "failed"] as const).map((d) => mkdir(dir(d), { recursive: true })));
+
+const jsonFiles = async (d: string) => {
+  await ensureDirs();
+  return (await readdir(d)).filter((f) => f.endsWith(".json")).sort();
+};
 
 /** Возвращает зависшие захваты (упавший процесс) обратно в pending или в failed после MAX_ATTEMPTS. */
 export async function recoverStale(staleMin: number): Promise<string[]> {
@@ -93,6 +100,7 @@ export async function claim(now = new Date()): Promise<Claimed | null> {
 }
 
 export async function finish(file: string, to: "done" | "failed") {
+  await ensureDirs();
   await rename(path.join(dir("rendering"), file), path.join(dir(to), file));
 }
 

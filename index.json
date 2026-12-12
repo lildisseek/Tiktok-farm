@@ -2,11 +2,15 @@
   {
     "id": "ep_001",
     "file": "ep_001.json",
-    "status": "rendered",
-    "attempts": 1,
-    "claimedAt": "2026-12-12T05:08:21.791Z",
-    "sponsorAsset": "windrop/banner_five.webm",
-    "renderedAt": "2026-12-12T05:09:10.263Z",
-    "durationSec": 13.6
+    "status": "posted",
+    "attempts": 2,
+    "claimedAt": "2026-12-12T05:34:38.768Z",
+    "sponsorAsset": "windrop/banner_four.webm",
+    "renderedAt": "2026-12-12T05:35:17.320Z",
+    "durationSec": 13.7,
+    "postedAt": "2026-12-12T05:37:00.751Z",
+    "publishId": "v_inbox_file~v2.7718286554178914326",
+    "postStatus": "SEND_TO_USER_INBOX",
+    "error": "direct не удался, ушло в черновик: TikTok /post/publish/video/init/: 403 unaudited_client_can_only_post_to_private_accounts Please review our integration guidelines at https://developers.tiktok.com/doc/content-sharing-guidelines/ log_id=2026121205351901295A40058949547187"
   }
 ]

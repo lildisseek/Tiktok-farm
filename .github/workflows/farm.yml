@@ -15,6 +15,9 @@ on:
         description: "Отправлять в TikTok (снять галочку = только собрать видео)"
         type: boolean
         default: true
+      mode:
+        description: "Режим на этот запуск: пусто = из переменной TT_MODE, direct или inbox"
+        default: ""
 
 # Один запуск за раз: очередь на файлах и index.json не переживут параллельные раннеры.
 concurrency:
@@ -62,7 +65,7 @@ jobs:
           TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
           TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
           TT_REFRESH_TOKEN: ${{ secrets.TT_REFRESH_TOKEN }}
-          TT_MODE: ${{ vars.TT_MODE || 'inbox' }}
+          TT_MODE: ${{ inputs.mode || vars.TT_MODE || 'inbox' }}
           TT_PRIVACY: ${{ vars.TT_PRIVACY || 'SELF_ONLY' }}
           HASHTAGS: ${{ vars.HASHTAGS }}
           SPONSOR_THIRD_PARTY: ${{ vars.SPONSOR_THIRD_PARTY || '0' }}

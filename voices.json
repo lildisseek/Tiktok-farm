@@ -1,0 +1,4 @@
+{
+  "cat": { "model": "ru_RU-ruslan-medium", "pitch": 1.18, "speed": 1.05 },
+  "dog": { "model": "ru_RU-dmitri-medium", "pitch": 0.9, "speed": 0.95 }
+}

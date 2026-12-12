@@ -1,0 +1,96 @@
+name: farm
+
+on:
+  schedule:
+    # Старт: 2 ролика в день. Время UTC; МСК = UTC+3 -> 12:37 и 19:37 МСК.
+    # Масштабировать (добавлять строки) только когда формат подтвердится аналитикой.
+    - cron: "37 9 * * *"
+    - cron: "37 16 * * *"
+  workflow_dispatch:
+    inputs:
+      max:
+        description: "Сколько эпизодов за запуск"
+        default: "1"
+      post:
+        description: "Отправлять в TikTok (снять галочку = только собрать видео)"
+        type: boolean
+        default: true
+
+# Один запуск за раз: очередь на файлах и index.json не переживут параллельные раннеры.
+concurrency:
+  group: farm
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: npm ci
+      - run: pip install -r requirements.txt
+      - run: which ffprobe || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+
+      # Голоса Piper и модель Whisper качаются один раз и дальше берутся из кеша.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            models/piper
+            ~/.cache/huggingface
+          key: voices-v1-${{ hashFiles('scripts/fetch_voices.sh') }}
+      - run: bash scripts/fetch_voices.sh
+
+      - run: npx remotion browser ensure
+
+      - name: Render & post
+        run: npx tsx scripts/render.ts --max "${{ inputs.max || '1' }}" ${{ (github.event_name == 'workflow_dispatch' && !inputs.post) && '--no-post' || '' }}
+        env:
+          TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+          TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+          TT_REFRESH_TOKEN: ${{ secrets.TT_REFRESH_TOKEN }}
+          TT_MODE: ${{ vars.TT_MODE || 'inbox' }}
+          TT_PRIVACY: ${{ vars.TT_PRIVACY || 'SELF_ONLY' }}
+          HASHTAGS: ${{ vars.HASHTAGS }}
+          SPONSOR_THIRD_PARTY: ${{ vars.SPONSOR_THIRD_PARTY || '0' }}
+          STALE_MIN: "0" # параллельных запусков нет, всё в rendering/ на старте — след упавшего прогона
+
+      # TikTok может выдать новый refresh_token — записываем его обратно в секрет.
+      - name: Rotate TikTok refresh token
+        if: always() && hashFiles('.tt_refresh') != ''
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+        run: gh secret set TT_REFRESH_TOKEN --repo "$GITHUB_REPOSITORY" < .tt_refresh
+
+      - name: Upload videos
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: videos-${{ github.run_id }}
+          path: out/*.mp4
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Commit queue state
+        if: always()
+        run: |
+          git config user.name "farm-bot"
+          git config user.email "farm-bot@users.noreply.github.com"
+          git add queue index.json public/brands
+          git diff --cached --quiet && exit 0
+          git commit -m "farm: queue state [skip ci]"
+          for i in 1 2 3; do git pull --rebase && git push && exit 0; sleep 5; done
+          exit 1

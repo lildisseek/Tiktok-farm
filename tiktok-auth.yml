@@ -1,0 +1,30 @@
+name: tiktok-auth
+
+# Разовая настройка: меняет код со страницы callback на refresh_token и сохраняет его в секрет TT_REFRESH_TOKEN.
+# Токен в лог не печатается.
+on:
+  workflow_dispatch:
+    inputs:
+      code:
+        description: "Код со страницы callback.html (живёт несколько минут)"
+        required: true
+
+jobs:
+  exchange:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Exchange code
+        run: node scripts/tiktok-auth.mjs
+        env:
+          CODE: ${{ inputs.code }}
+          TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+          TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+          REDIRECT_URI: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/callback.html
+      - name: Save refresh token
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+        run: gh secret set TT_REFRESH_TOKEN --repo "$GITHUB_REPOSITORY" < .tt_refresh && rm .tt_refresh && echo "Сохранено в секрет TT_REFRESH_TOKEN"

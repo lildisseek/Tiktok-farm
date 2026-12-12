@@ -1,0 +1,33 @@
+// Обмен разового кода авторизации TikTok на refresh_token. Без зависимостей (Node 22).
+import { writeFileSync } from "node:fs";
+
+const { CODE, TIKTOK_CLIENT_KEY: key, TIKTOK_CLIENT_SECRET: secret, REDIRECT_URI } = process.env;
+if (!key || !secret) throw new Error("Не заданы секреты TIKTOK_CLIENT_KEY / TIKTOK_CLIENT_SECRET");
+if (!CODE) throw new Error("Нет кода");
+
+const res = await fetch("https://open.tiktokapis.com/v2/oauth/token/", {
+  method: "POST",
+  headers: { "content-type": "application/x-www-form-urlencoded" },
+  body: new URLSearchParams({
+    client_key: key,
+    client_secret: secret,
+    code: (() => {
+      try {
+        return decodeURIComponent(CODE.trim()); // на случай, если код скопирован из адресной строки
+      } catch {
+        return CODE.trim();
+      }
+    })(),
+    grant_type: "authorization_code",
+    redirect_uri: REDIRECT_URI,
+  }),
+});
+const j = await res.json();
+if (!res.ok || !j.refresh_token) {
+  console.error(`Ошибка ${res.status}: ${j.error ?? ""} ${j.error_description ?? ""}`);
+  console.error(`redirect_uri, который отправили: ${REDIRECT_URI} — он должен 1-в-1 совпадать с указанным в Login Kit.`);
+  console.error("Код одноразовый и живёт несколько минут: получи новый на callback.html и запусти ещё раз.");
+  process.exit(1);
+}
+writeFileSync(".tt_refresh", j.refresh_token);
+console.log(`OK. Разрешения: ${j.scope}. refresh_token действует ${Math.round(j.refresh_expires_in / 86400)} дн.`);

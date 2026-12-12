@@ -1,0 +1,12 @@
+{
+  "id": "ep_001",
+  "chars": ["cat", "dog"],
+  "bg": "bgs/kitchen.png",
+  "lines": [
+    { "who": "cat", "text": "Ты опять сервер положил?", "react": "smug" },
+    { "who": "dog", "text": "В третий раз за неделю.", "react": "sad" },
+    { "who": "cat", "text": "А бэкап?", "react": "angry" },
+    { "who": "dog", "text": "Бэкап лежал на том же сервере.", "react": "neutral" }
+  ],
+  "sponsor": { "asset": "windrop/", "slot": "midroll", "seconds": 4 }
+}

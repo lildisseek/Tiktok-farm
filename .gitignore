@@ -1,0 +1,7 @@
+node_modules/
+out/
+public/audio/*
+!public/audio/.gitkeep
+.tt_refresh
+.env
+index.json.*.tmp

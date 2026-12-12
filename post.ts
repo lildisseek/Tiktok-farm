@@ -1,0 +1,138 @@
+// Постинг в TikTok через Content Posting API.
+// TT_MODE=direct — сразу в профиль (scope video.publish). Публично — только после аудита приложения,
+//                  до аудита TikTok принудительно делает пост SELF_ONLY.
+// TT_MODE=inbox  — в черновики/входящие приложения TikTok (scope video.upload), публикуешь руками.
+import { readFile, writeFile } from "node:fs/promises";
+
+const API = "https://open.tiktokapis.com/v2";
+const MB = 1024 * 1024;
+
+type TokenResp = { access_token: string; refresh_token: string; expires_in: number; error?: string; error_description?: string };
+
+/** Получает свежий access_token по refresh_token. Новый refresh_token пишется в .tt_refresh для ротации секрета. */
+export async function getAccessToken(): Promise<string> {
+  const { TIKTOK_CLIENT_KEY: ck, TIKTOK_CLIENT_SECRET: cs, TT_REFRESH_TOKEN: rt, TT_ACCESS_TOKEN: at } = process.env;
+  if (!rt) {
+    if (at) return at;
+    throw new Error("Нет ни TT_REFRESH_TOKEN, ни TT_ACCESS_TOKEN");
+  }
+  if (!ck || !cs) throw new Error("TIKTOK_CLIENT_KEY / TIKTOK_CLIENT_SECRET не заданы");
+  const res = await fetch(`${API}/oauth/token/`, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ client_key: ck, client_secret: cs, grant_type: "refresh_token", refresh_token: rt }),
+  });
+  const j = (await res.json()) as TokenResp;
+  if (!res.ok || !j.access_token) throw new Error(`TikTok refresh: ${res.status} ${j.error ?? ""} ${j.error_description ?? ""}`);
+  if (j.refresh_token && j.refresh_token !== rt) await writeFile(".tt_refresh", j.refresh_token);
+  return j.access_token;
+}
+
+async function api<T>(token: string, path: string, body: unknown): Promise<T> {
+  const res = await fetch(`${API}${path}`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json; charset=UTF-8" },
+    body: JSON.stringify(body ?? {}),
+  });
+  const j = (await res.json()) as { data: T; error: { code: string; message: string; log_id?: string } };
+  if (!res.ok || (j.error && j.error.code !== "ok")) {
+    throw new Error(`TikTok ${path}: ${res.status} ${j.error?.code} ${j.error?.message} log_id=${j.error?.log_id}`);
+  }
+  return j.data;
+}
+
+type CreatorInfo = {
+  privacy_level_options: string[];
+  max_video_post_duration_sec: number;
+  comment_disabled: boolean;
+  duet_disabled: boolean;
+  stitch_disabled: boolean;
+};
+
+function chunking(size: number) {
+  // ≤64MB — одним куском; больше — по 10MB, последний кусок забирает остаток.
+  if (size <= 64 * MB) return { chunk_size: size, total_chunk_count: 1 };
+  const chunk = 10 * MB;
+  return { chunk_size: chunk, total_chunk_count: Math.floor(size / chunk) };
+}
+
+export type PostOptions = {
+  caption: string;
+  durationSec: number;
+  branded: boolean; // в ролике есть баннер спонсора
+  coverMs: number; // кадр обложки. Отдельную картинку-обложку Content Posting API не принимает
+};
+
+export type PostResult = { publishId: string; status: string; postId?: string };
+
+export async function postToTikTok(file: string, o: PostOptions): Promise<PostResult> {
+  const mode = process.env.TT_MODE ?? "inbox";
+  const token = await getAccessToken();
+  const video = await readFile(file);
+  const size = video.length;
+  const { chunk_size, total_chunk_count } = chunking(size);
+  const source_info = { source: "FILE_UPLOAD", video_size: size, chunk_size, total_chunk_count };
+
+  let init: { publish_id: string; upload_url: string };
+  if (mode === "direct") {
+    const ci = await api<CreatorInfo>(token, "/post/publish/creator_info/query/", {});
+    const privacy = process.env.TT_PRIVACY ?? "SELF_ONLY";
+    if (!ci.privacy_level_options.includes(privacy)) {
+      throw new Error(`privacy ${privacy} недоступен, есть: ${ci.privacy_level_options.join(", ")}`);
+    }
+    if (o.durationSec > ci.max_video_post_duration_sec) {
+      throw new Error(`Ролик ${o.durationSec}s длиннее лимита ${ci.max_video_post_duration_sec}s`);
+    }
+    // Чей бренд в баннере: свой (WinDrop) -> brand_organic, сторонний рекламодатель -> brand_content.
+    const third = process.env.SPONSOR_THIRD_PARTY === "1";
+    const brand_content_toggle = o.branded && third;
+    if (brand_content_toggle && privacy === "SELF_ONLY") {
+      throw new Error("Брендированный контент (brand_content_toggle) нельзя публиковать как SELF_ONLY");
+    }
+    init = await api(token, "/post/publish/video/init/", {
+      post_info: {
+        title: o.caption,
+        privacy_level: privacy,
+        disable_duet: ci.duet_disabled,
+        disable_stitch: ci.stitch_disabled,
+        disable_comment: ci.comment_disabled,
+        video_cover_timestamp_ms: o.coverMs,
+        brand_content_toggle,
+        brand_organic_toggle: o.branded && !third,
+        is_aigc: true, // озвучка ИИ-голосом
+      },
+      source_info,
+    });
+  } else {
+    init = await api(token, "/post/publish/inbox/video/init/", { source_info });
+  }
+
+  for (let i = 0; i < total_chunk_count; i++) {
+    const first = i * chunk_size;
+    const last = i === total_chunk_count - 1 ? size - 1 : first + chunk_size - 1;
+    const body = video.subarray(first, last + 1);
+    const res = await fetch(init.upload_url, {
+      method: "PUT",
+      headers: {
+        "content-type": "video/mp4",
+        "content-length": String(body.length),
+        "content-range": `bytes ${first}-${last}/${size}`,
+      },
+      body,
+    });
+    if (!res.ok) throw new Error(`Upload chunk ${i + 1}/${total_chunk_count}: ${res.status} ${await res.text()}`);
+  }
+
+  // Лимит 6 запросов/мин на токен — опрашиваем раз в 12 с, максимум ~10 мин.
+  for (let i = 0; i < 50; i++) {
+    await new Promise((r) => setTimeout(r, 12_000));
+    const s = await api<{ status: string; fail_reason?: string; publicaly_available_post_id?: (string | number)[] }>(
+      token, "/post/publish/status/fetch/", { publish_id: init.publish_id },
+    );
+    if (s.status === "FAILED") throw new Error(`TikTok publish FAILED: ${s.fail_reason}`);
+    if (s.status === "PUBLISH_COMPLETE" || s.status === "SEND_TO_USER_INBOX") {
+      return { publishId: init.publish_id, status: s.status, postId: s.publicaly_available_post_id?.[0]?.toString() };
+    }
+  }
+  return { publishId: init.publish_id, status: "TIMEOUT_POLLING" };
+}

@@ -1,0 +1,69 @@
+name: tg-describe
+
+# Видео из Телеграма → описание, хештеги, обложка → тема «Описание».
+# Запускает бот (repository_dispatch). Руками — только для проверки нейронки на любом видео из репозитория.
+on:
+  repository_dispatch:
+    types: [tg_video]
+  workflow_dispatch:
+    inputs:
+      video:
+        description: "Видео из репозитория для проверки (в Телеграм ничего не уходит)"
+        default: "public/brands/windrop/banner_two.webm"
+  push:
+    branches: [main]
+    paths: [".github/selftest-describe"]
+
+permissions:
+  contents: read
+  models: read # бесплатная нейронка GitHub Models на встроенном токене, свой ключ не нужен
+
+concurrency:
+  group: tg-describe-${{ github.event.client_payload.message_id || github.run_id }}
+
+jobs:
+  describe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts
+            assets
+            public/brands
+            out
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: scripts/requirements-bot.txt
+      - run: pip install -r scripts/requirements-bot.txt
+      - run: which ffprobe || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: whisper-base-v1
+
+      - name: Видео из Телеграма
+        if: github.event_name == 'repository_dispatch'
+        run: python3 scripts/describe.py --payload "$PAYLOAD"
+        env:
+          PAYLOAD: ${{ toJson(github.event.client_payload) }}
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ vars.TG_CHAT_ID }}
+          TG_TOPIC_DESC: ${{ vars.TG_TOPIC_DESC }}
+          HASHTAGS: ${{ vars.HASHTAGS }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Проверка нейронки
+        if: github.event_name != 'repository_dispatch'
+        run: python3 scripts/describe.py --video "${{ inputs.video || 'public/brands/windrop/banner_two.webm' }}" --note "проверка"
+        env:
+          HASHTAGS: ${{ vars.HASHTAGS }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - if: github.event_name != 'repository_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: describe-test
+          path: out/describe

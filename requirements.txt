@@ -2,3 +2,5 @@ piper-tts==1.9.1
 faster-whisper==1.2.1
 numpy
 vosk-tts==0.3.61
+requests==2.32.5
+pillow==12.0.0

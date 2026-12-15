@@ -1,0 +1,351 @@
+#!/usr/bin/env python3
+"""Видео → описание, хештеги и обложка → топик «Описание» в Телеграме.
+
+Режим 1, видео из Телеграма (воркфлоу tg-describe):
+    describe.py --payload '<client_payload из бота>'
+  Скачивает видео, берёт 8 кадров и расшифровку речи (faster-whisper) и отдаёт их GPT-4o
+  через GitHub Models. Ключ не нужен: внутри Actions хватает встроенного GITHUB_TOKEN
+  (permissions: models: read). Если лимит кончился, пробует gpt-4o-mini, потом
+  собирает текст без ИИ.
+
+Режим 2, ролики фермы (шаг в farm.yml):
+    describe.py --farm out
+  Текст уже известен из сценария, ИИ не вызывается. Обложка = кадр с хуком.
+
+Режим 3, локальный тест без отправки:
+    describe.py --video file.mp4 [--note "подсказка"]
+"""
+import argparse
+import base64
+import glob
+import io
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+
+import requests
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageStat
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import tg  # noqa: E402
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FONT = os.path.join(ROOT, "assets", "fonts", "Montserrat.ttf")
+MODELS_URL = "https://models.github.ai/inference/chat/completions"
+REQUIRED_TAGS = ["#shm_project", "#WinDrop"]
+N_FRAMES = 8
+W, H = 1080, 1920
+
+SYSTEM = """Ты редактор TikTok-аккаунта с короткими анимационными роликами: мультсериалы, страшилки «Что если…», бытовые комедии.
+Тебе дают кадры ролика по порядку (номер и секунда указаны) и расшифровку речи.
+В середине ролика бывает рекламная вставка WinDrop (логотип, баннер, зелёный или неоновый фон). Это реклама, а не сюжет: не описывай её и не бери на обложку.
+Верни строго JSON без пояснений:
+{
+ "series": "название сериала или рубрики, если понятно из кадров, речи или подсказки, иначе пустая строка",
+ "who": "кто в серии: главные персонажи, как они выглядят и кто они. 1 строка",
+ "about": "о чём серия, чем кончается. 1–2 предложения, спойлеры можно, это для команды",
+ "title": "надпись на обложку: 2–5 слов, интрига, без спойлера концовки, без эмодзи и кавычек",
+ "description": "текст поста в TikTok: 1–2 коротких предложения-крючка без спойлера концовки и вопрос зрителю для комментариев. Разговорно. Без слов «захватывающий», «погрузитесь», «невероятный», без эмодзи в начале",
+ "hashtags": ["5–7 тематических хештегов, кириллица или латиница, без #shm_project и #WinDrop"],
+ "cover_frame": 0
+}
+cover_frame — номер самого цепляющего кадра: персонаж крупно, эмоция или жуткий момент, не рекламный и не чёрный."""
+
+
+def log(*a):
+    print(*a, flush=True)
+
+
+def ff(*args, capture=False):
+    return subprocess.run(["ffmpeg", "-v", "error", "-y", *args], check=True,
+                          stdout=subprocess.PIPE if capture else None).stdout
+
+
+def duration(path) -> float:
+    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path],
+                         check=True, capture_output=True, text=True).stdout.strip()
+    return float(out or 0)
+
+
+def frame_at(video, sec) -> Image.Image:
+    data = ff("-ss", f"{max(sec, 0):.2f}", "-i", video, "-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "-",
+              capture=True)
+    return Image.open(io.BytesIO(data)).convert("RGB")
+
+
+def sample_frames(video, dur):
+    times = [round(dur * (i + 0.5) / N_FRAMES, 2) for i in range(N_FRAMES)]
+    return times, [frame_at(video, t) for t in times]
+
+
+def b64_small(img: Image.Image) -> str:
+    im = img.copy()
+    im.thumbnail((512, 512))
+    buf = io.BytesIO()
+    im.save(buf, "JPEG", quality=80)
+    return base64.b64encode(buf.getvalue()).decode()
+
+
+def transcribe(video) -> str:
+    try:
+        import numpy as np
+        from faster_whisper import WhisperModel
+    except Exception as e:
+        log(f"whisper недоступен: {e}")
+        return ""
+    raw = ff("-i", video, "-ac", "1", "-ar", "16000", "-f", "s16le", "-", capture=True)
+    if not raw:
+        return ""
+    audio = np.frombuffer(raw, np.int16).astype(np.float32) / 32768.0
+    model = WhisperModel(os.environ.get("WHISPER_MODEL", "base"), device="cpu", compute_type="int8")
+    segs, _ = model.transcribe(audio, language=os.environ.get("WHISPER_LANG", "ru"), vad_filter=True)
+    return " ".join(s.text.strip() for s in segs).strip()
+
+
+def ask_llm(times, frames, transcript, note):
+    tok = (os.environ.get("GITHUB_TOKEN") or "").strip()
+    if not tok:
+        return None, "нет GITHUB_TOKEN"
+    text = (f"Подсказка от команды: {note}\n" if note else "") + \
+        f"Расшифровка речи: {transcript[:2500] or '(речи нет, только музыка/звуки)'}\n" + \
+        "Кадры: " + ", ".join(f"№{i} — {t:.1f} с" for i, t in enumerate(times))
+    content = [{"type": "text", "text": text}] + [
+        {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64_small(f)}", "detail": "low"}}
+        for f in frames]
+    errors = []
+    for model in [os.environ.get("LLM_MODEL", "openai/gpt-4o"), "openai/gpt-4o-mini"]:
+        body = {"model": model, "temperature": 0.8, "max_tokens": 900,
+                "response_format": {"type": "json_object"},
+                "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": content}]}
+        for _ in range(2):
+            try:
+                r = requests.post(MODELS_URL, json=body, timeout=120, headers={
+                    "Authorization": f"Bearer {tok}", "Accept": "application/json"})
+            except requests.RequestException as e:
+                errors.append(f"{model}: {e}")
+                break
+            if r.status_code == 400 and "response_format" in r.text and "response_format" in body:
+                body.pop("response_format")
+                continue
+            if r.status_code != 200:
+                errors.append(f"{model}: HTTP {r.status_code} {r.text[:160]}")
+                break
+            try:
+                raw = r.json()["choices"][0]["message"]["content"]
+                m = re.search(r"\{.*\}", raw, re.S)
+                return json.loads(m.group(0) if m else raw), model
+            except Exception as e:
+                errors.append(f"{model}: не JSON ({e})")
+                break
+    return None, "; ".join(errors)
+
+
+def sharpness(img: Image.Image) -> float:
+    g = img.convert("L").resize((270, 480))
+    edges = g.filter(ImageFilter.FIND_EDGES)
+    return ImageStat.Stat(edges).mean[0] * (0.3 + min(ImageStat.Stat(g).mean[0], 140) / 140)
+
+
+def fallback(transcript, note, frames):
+    first = re.split(r"(?<=[.!?…])\s+", transcript.strip())[0] if transcript else ""
+    words = (first or note).split()
+    title = " ".join(words[:5]) if words else "Смотри до конца"
+    best = max(range(1, len(frames)), key=lambda i: sharpness(frames[i])) if len(frames) > 1 else 0
+    return {"series": note, "who": "", "about": transcript[:300],
+            "title": title, "description": (first or note or "Чем, по-твоему, это кончится?") +
+            "\nА ты бы что сделал? Пиши в комментах 👇", "hashtags": [], "cover_frame": best}
+
+
+def norm_tags(*groups, limit=12):
+    seen, out = set(), []
+    for g in groups:
+        for t in g:
+            t = re.sub(r"[^\w#]", "", str(t).strip().replace(" ", "_"))
+            if not t:
+                continue
+            t = t if t.startswith("#") else "#" + t
+            if t.lower() not in seen and len(t) > 1:
+                seen.add(t.lower())
+                out.append(t)
+    return out[:limit]
+
+
+def font(size):
+    f = ImageFont.truetype(FONT, size)
+    try:
+        f.set_variation_by_axes([900])
+    except Exception:
+        pass
+    return f
+
+
+def fit_cover(img: Image.Image) -> Image.Image:
+    s = max(W / img.width, H / img.height)
+    im = img.resize((round(img.width * s), round(img.height * s)), Image.LANCZOS)
+    x, y = (im.width - W) // 2, (im.height - H) // 2
+    return im.crop((x, y, x + W, y + H))
+
+
+def wrap(draw, text, f, maxw):
+    lines, cur = [], ""
+    for w in text.split():
+        cand = (cur + " " + w).strip()
+        if draw.textlength(cand, font=f) <= maxw or not cur:
+            cur = cand
+        else:
+            lines.append(cur)
+            cur = w
+    if cur:
+        lines.append(cur)
+    return lines
+
+
+def make_cover(img: Image.Image, title: str, dest: str):
+    im = fit_cover(img)
+    if title:
+        # Затемнение сверху, чтобы надпись читалась на любом кадре.
+        shade = Image.new("L", (W, H), 0)
+        sd = ImageDraw.Draw(shade)
+        for y in range(1100):
+            sd.line([(0, y), (W, y)], fill=int(170 * (1 - y / 1100) ** 1.4))
+        im = Image.composite(Image.new("RGB", (W, H), (0, 0, 0)), im, shade)
+        d = ImageDraw.Draw(im)
+        text = title.upper().strip(" .!«»\"")
+        for size in range(150, 70, -6):
+            f = font(size)
+            lines = wrap(d, text, f, 960)
+            if len(lines) <= 3 and all(d.textlength(l, font=f) <= 960 for l in lines):
+                break
+        lh = int(size * 1.08)
+        # Сетка профиля TikTok режет обложку до 3:4 по центру (y 240..1680) — надпись внутри неё.
+        y = 330
+        for line in lines:
+            d.text((W // 2, y), line, font=f, fill=(255, 213, 74), anchor="ma",
+                   stroke_width=max(6, size // 13), stroke_fill=(0, 0, 0))
+            y += lh
+    im.save(dest, "JPEG", quality=92)
+    return dest
+
+
+def post_text(desc: str, tags) -> str:
+    return f"{desc.strip()}\n\n{' '.join(tags)}".strip()
+
+
+def send_result(chat, thread, cover, head_lines, tiktok_text):
+    cap = "\n".join(head_lines) + "\n\n<b>Текст для TikTok</b> (нажми — скопируется):\n" + \
+        f"<code>{tg.esc(tiktok_text)}</code>"
+    if len(re.sub(r"<[^>]+>", "", cap)) <= 1000:
+        return tg.send_photo(chat, thread, cover, cap)
+    m = tg.send_photo(chat, thread, cover, "\n".join(head_lines)[:1000])
+    tg.send_text(chat, thread, f"<b>Текст для TikTok</b> (нажми — скопируется):\n<code>{tg.esc(tiktok_text)}</code>")
+    return m
+
+
+def analyze(video, note=""):
+    dur = duration(video)
+    times, frames = sample_frames(video, dur)
+    log(f"видео {dur:.1f} с, кадров {len(frames)}")
+    transcript = transcribe(video)
+    log(f"речь: {transcript[:200]!r}")
+    data, model = ask_llm(times, frames, transcript, note)
+    if data is None:
+        log(f"ИИ не ответил ({model}) — собираю без ИИ")
+        data, model = fallback(transcript, note, frames), None
+    try:
+        idx = int(data.get("cover_frame", 0))
+    except (TypeError, ValueError):
+        idx = 0
+    idx = min(max(idx, 0), len(frames) - 1)
+    # Кадр с обложки берём в полном размере.
+    data["cover_frame"] = idx
+    data["cover_sec"] = times[idx]
+    tags = norm_tags(REQUIRED_TAGS, (os.environ.get("HASHTAGS") or "").split(), data.get("hashtags") or [])
+    data["tiktok_text"] = post_text(str(data.get("description") or ""), tags)
+    data["model"] = model
+    return data, frames[idx]
+
+
+def run_telegram(payload_json: str):
+    p = json.loads(payload_json)
+    chat, src_thread = p.get("chat_id"), p.get("thread_id")
+    want_chat = (os.environ.get("TG_CHAT_ID") or "").strip()
+    if want_chat and str(chat) != want_chat:
+        log("видео не из нашей группы — пропускаю")
+        return
+    out_thread = (os.environ.get("TG_TOPIC_DESC") or "").strip() or src_thread
+    ack = p.get("ack_id")
+    work = tempfile.mkdtemp()
+    try:
+        video = tg.download(p["file_id"], os.path.join(work, "in.mp4"))
+        data, frame = analyze(video, p.get("note") or "")
+        cover = make_cover(frame, str(data.get("title") or ""), os.path.join(work, "cover.jpg"))
+        head = [f"🎬 <b>{tg.esc(data.get('title'))}</b>"]
+        if data.get("series"):
+            head.append(f"📺 {tg.esc(data['series'])}")
+        if data.get("who"):
+            head.append(f"👥 {tg.esc(data['who'])}")
+        if data.get("about"):
+            head.append(f"📖 {tg.esc(data['about'])}")
+        if p.get("message_id"):
+            head.append(f'🎞 <a href="{tg.msg_link(chat, src_thread, p["message_id"])}">исходник</a>'
+                        + ("" if data.get("model") else " · ⚠️ без ИИ (лимит GitHub Models)"))
+        m = send_result(chat, out_thread, cover, head, data["tiktok_text"])
+        if ack:
+            tg.edit_text(chat, ack, f'✅ Готово: <a href="{tg.msg_link(chat, out_thread, m["message_id"])}">описание и обложка</a>')
+        log(json.dumps({k: v for k, v in data.items() if k != "tiktok_text"}, ensure_ascii=False))
+    except Exception as e:
+        if ack:
+            tg.edit_text(chat, ack, f"❌ Не вышло: {tg.esc(str(e)[:300])}")
+        raise
+
+
+def run_farm(outdir: str):
+    chat = (os.environ.get("TG_CHAT_ID") or "").strip()
+    thread = (os.environ.get("TG_TOPIC_DESC") or "").strip()
+    if not chat or not (os.environ.get("TG_BOT_TOKEN") or "").strip():
+        log("Телеграм не настроен (нет TG_BOT_TOKEN или TG_CHAT_ID) — пропускаю")
+        return
+    for meta_path in sorted(glob.glob(os.path.join(outdir, "*.tg.json"))):
+        meta = json.load(open(meta_path, encoding="utf-8"))
+        video = os.path.join(outdir, f"{meta['id']}.mp4")
+        cover = make_cover(frame_at(video, float(meta.get("coverSec", 1))), "",
+                           os.path.join(outdir, f"{meta['id']}.cover.jpg"))
+        where = "черновик: TikTok → Входящие → Системные уведомления" if meta.get("mode") == "inbox" \
+            else "опубликовано напрямую"
+        head = [f"🎬 <b>{tg.esc(meta.get('title') or meta['id'])}</b>", f"📥 {where}", f"🆔 {tg.esc(meta['id'])}"]
+        send_result(chat, thread, cover, head, meta["caption"])
+        os.remove(meta_path)
+        log(f"отправлено в Телеграм: {meta['id']}")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--payload")
+    ap.add_argument("--farm")
+    ap.add_argument("--video")
+    ap.add_argument("--note", default="")
+    ap.add_argument("--out", default="out/describe")
+    a = ap.parse_args()
+    if a.payload:
+        run_telegram(a.payload)
+    elif a.farm:
+        run_farm(a.farm)
+    elif a.video:
+        os.makedirs(a.out, exist_ok=True)
+        data, frame = analyze(a.video, a.note)
+        make_cover(frame, str(data.get("title") or ""), os.path.join(a.out, "cover.jpg"))
+        json.dump(data, open(os.path.join(a.out, "result.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        print(json.dumps(data, ensure_ascii=False, indent=1))
+        # Для самопроверки в Actions: результат видно в аннотациях запуска.
+        if os.environ.get("GITHUB_ACTIONS"):
+            short = json.dumps({k: data.get(k) for k in ("model", "title", "who", "tiktok_text")}, ensure_ascii=False)
+            print(f"::notice title=describe::{short.replace(chr(10), ' ')}")
+    else:
+        ap.error("нужен --payload, --farm или --video")
+
+
+if __name__ == "__main__":
+    main()

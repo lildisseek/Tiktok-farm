@@ -7,3 +7,4 @@ public/audio/*
 index.json.*.tmp
 node_modules
 models/
+__pycache__/

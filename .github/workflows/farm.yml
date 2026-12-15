@@ -72,6 +72,15 @@ jobs:
           SPONSOR_THIRD_PARTY: ${{ vars.SPONSOR_THIRD_PARTY || '0' }}
           STALE_MIN: "0" # параллельных запусков нет, всё в rendering/ на старте — след упавшего прогона
 
+      - name: Описание в Телеграм
+        if: always()
+        continue-on-error: true
+        run: python3 scripts/describe.py --farm out
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ vars.TG_CHAT_ID }}
+          TG_TOPIC_DESC: ${{ vars.TG_TOPIC_DESC }}
+
       - name: Где застряло
         if: always()
         run: |

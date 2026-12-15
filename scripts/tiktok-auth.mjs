@@ -33,4 +33,8 @@ if (!res.ok || !j.refresh_token) {
   process.exit(1);
 }
 writeFileSync(".tt_refresh", j.refresh_token);
+const who = await fetch("https://open.tiktokapis.com/v2/user/info/?fields=display_name", {
+  headers: { authorization: `Bearer ${j.access_token}` },
+}).then((r) => r.json()).catch(() => ({}));
+console.log(`Аккаунт: ${who?.data?.user?.display_name ?? "(имя не получено)"}`);
 console.log(`OK. Разрешения: ${j.scope}. refresh_token действует ${Math.round(j.refresh_expires_in / 86400)} дн.`);

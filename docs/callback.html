@@ -19,13 +19,15 @@
   <h2>Шаг 1. Войти через TikTok</h2>
   <p>Вставь <b>Client key</b> из кабинета TikTok for Developers (страница приложения → Credentials).</p>
   <input id="key" placeholder="Client key" autocomplete="off">
+  <p><label><input type="checkbox" id="stats" checked style="width:auto"> + статистика для бота (в кабинете TikTok должны быть добавлены разрешения <b>user.info.stats</b> и <b>video.list</b>)</label></p>
+  <p style="color:#666">Второй и следующие аккаунты: открой эту страницу в окне инкогнито и войди в TikTok нужным аккаунтом.</p>
   <button id="go">Войти через TikTok</button>
   <p style="color:#666">Client key не секретный — он и так виден в ссылке входа. <b>Client secret сюда не вставляй.</b></p>
 </div>
 
 <div id="done" hidden>
   <h2 class="ok">Шаг 2. Код получен</h2>
-  <p>Скопируй код и за 5 минут запусти в GitHub: <b>Actions → tiktok-auth → Run workflow</b>, вставь код в поле <i>code</i>.</p>
+  <p>Скопируй код и за 5 минут запусти в GitHub: <b>Actions → tiktok-auth → Run workflow</b>, вставь код в поле <i>code</i>. В поле <i>slot</i>: 1 — основной аккаунт (с него постит ферма), 2–5 — остальные, только для статистики.</p>
   <div class="code" id="code"></div>
   <button id="copy">Скопировать код</button> <span id="copied" class="ok" hidden>скопировано</span>
 </div>
@@ -36,7 +38,7 @@
 </div>
 
 <script>
-  const SCOPES = "user.info.basic,video.upload,video.publish";
+  const BASE_SCOPES = "user.info.basic,video.upload,video.publish";
   const redirect = location.origin + location.pathname;
   const q = new URLSearchParams(location.search);
   if (q.get("code")) {
@@ -57,7 +59,7 @@
     if (!key) return;
     const u = new URL("https://www.tiktok.com/v2/auth/authorize/");
     u.search = new URLSearchParams({
-      client_key: key, scope: SCOPES, response_type: "code",
+      client_key: key, scope: BASE_SCOPES + (document.getElementById("stats").checked ? ",user.info.stats,video.list" : ""), response_type: "code",
       redirect_uri: redirect, state: Math.random().toString(36).slice(2),
     });
     location.href = u.toString();

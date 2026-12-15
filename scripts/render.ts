@@ -232,6 +232,14 @@ async function main() {
           error: r.fallbackError ? `direct не удался, ушло в черновик: ${r.fallbackError}` : undefined,
         });
         if (r.mode === "inbox") await saveCaption(id, caption(item));
+        // Для бота: шаг «Описание в Телеграм» в farm.yml пришлёт текст и обложку в тему «Описание».
+        await writeFile(
+          path.resolve("out", `${id}.tg.json`),
+          JSON.stringify({
+            id, mode: r.mode, coverSec: coverMs / 1000, caption: caption(item),
+            title: item.kind === "whatif" ? item.story.hook : id,
+          }),
+        );
         await stage(id, "done", `${r.mode}${r.fallbackError ? " (fallback to draft)" : ""}, ${r.status}`);
         await finish(file, "done");
       } catch (e) {

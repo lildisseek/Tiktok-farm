@@ -1,0 +1,84 @@
+name: deploy-bot
+
+# Ставит реле бота на Cloudflare Workers и подключает его к Телеграму. Запускать руками
+# после добавления секретов TG_BOT_TOKEN, CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID.
+# Повторный запуск безопасен.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+      GH_PAT: ${{ secrets.GH_PAT }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: bot
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Проверка секретов
+        run: |
+          miss=""
+          for s in TG_BOT_TOKEN GH_PAT CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
+            [ -n "$(printenv $s | tr -d '[:space:]')" ] || miss="$miss $s"
+          done
+          [ -z "$miss" ] || { echo "::error::Не хватает секретов:$miss (Settings → Secrets and variables → Actions)"; exit 1; }
+          ok=$(curl -s "https://api.telegram.org/bot$(echo -n "$TG_BOT_TOKEN" | tr -d '[:space:]')/getMe" | jq -r '.ok')
+          [ "$ok" = "true" ] || { echo "::error::TG_BOT_TOKEN не подходит — скопируй токен из @BotFather заново"; exit 1; }
+
+      - name: Деплой на Cloudflare
+        working-directory: bot
+        run: |
+          export CLOUDFLARE_API_TOKEN=$(echo -n "$CLOUDFLARE_API_TOKEN" | tr -d '[:space:]')
+          export CLOUDFLARE_ACCOUNT_ID=$(echo -n "$CLOUDFLARE_ACCOUNT_ID" | tr -d '[:space:]')
+          npx -y wrangler@4 deploy --var "GH_REPO:${GITHUB_REPOSITORY}" --var "TG_CHAT_ID:${CHAT:-none}" 2>&1 | tee deploy.log
+          url=$(grep -o 'https://[a-zA-Z0-9.-]*\.workers\.dev' deploy.log | head -1)
+          if [ -z "$url" ]; then
+            echo "::error::Cloudflare не выдал адрес. Если в логе про workers.dev subdomain — открой в Cloudflare раздел Workers & Pages один раз, он создаст адрес, и запусти снова."
+            exit 1
+          fi
+          echo "URL=$url" >> "$GITHUB_ENV"
+        env:
+          CHAT: ${{ vars.TG_CHAT_ID }}
+
+      - name: Секреты воркера
+        working-directory: bot
+        run: |
+          export CLOUDFLARE_API_TOKEN=$(echo -n "$CLOUDFLARE_API_TOKEN" | tr -d '[:space:]')
+          export CLOUDFLARE_ACCOUNT_ID=$(echo -n "$CLOUDFLARE_ACCOUNT_ID" | tr -d '[:space:]')
+          umask 077
+          node -e '
+            const t = (k) => (process.env[k] || "").trim();
+            const wh = require("crypto").createHash("sha256").update(t("TG_BOT_TOKEN") + ":webhook").digest("hex").slice(0, 48);
+            require("fs").writeFileSync(".s.json", JSON.stringify({ TG_BOT_TOKEN: t("TG_BOT_TOKEN"), GH_PAT: t("GH_PAT"), TG_WEBHOOK_SECRET: wh }));
+            require("fs").writeFileSync(".wh", wh);
+          '
+          npx -y wrangler@4 secret bulk .s.json
+          rm .s.json
+
+      - name: Подключить к Телеграму
+        working-directory: bot
+        run: |
+          T=$(echo -n "$TG_BOT_TOKEN" | tr -d '[:space:]')
+          curl -s "https://api.telegram.org/bot$T/setWebhook" \
+            --data-urlencode "url=$URL" --data-urlencode "secret_token=$(cat .wh)" \
+            --data-urlencode 'allowed_updates=["message"]' | jq -c '{ok, description}'
+          rm .wh
+          curl -s "https://api.telegram.org/bot$T/setMyCommands" -H 'content-type: application/json' -d '{"commands":[
+            {"command":"setup","description":"создать темы Статистика и Описание"},
+            {"command":"stats","description":"статистика аккаунтов сейчас"},
+            {"command":"here","description":"/here статистика | /here описание"},
+            {"command":"help","description":"что умеет бот"}]}' | jq -c '{ok}'
+          sleep 3
+          curl -s "https://api.telegram.org/bot$T/getWebhookInfo" | jq -c '.result | {url, pending_update_count, last_error_message}'
+          echo "Готово. Бот: https://t.me/$(curl -s "https://api.telegram.org/bot$T/getMe" | jq -r .result.username)"

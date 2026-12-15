@@ -1,0 +1,33 @@
+name: tg-setup
+
+# Команды /setup и /here из группы: создаёт темы и запоминает номера группы и тем.
+on:
+  repository_dispatch:
+    types: [tg_setup]
+
+permissions:
+  contents: read
+  actions: write # перезапустить deploy-bot, чтобы бот слушал только эту группу
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+      - run: pip install requests==2.32.5
+      - run: python3 scripts/tg_setup.py
+        env:
+          PAYLOAD: ${{ toJson(github.event.client_payload) }}
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          GH_PAT: ${{ secrets.GH_PAT }}
+          TG_CHAT_ID: ${{ vars.TG_CHAT_ID }}
+          TG_TOPIC_STATS: ${{ vars.TG_TOPIC_STATS }}
+          TG_TOPIC_DESC: ${{ vars.TG_TOPIC_DESC }}
+      - name: Перезапуск бота с привязкой к группе
+        if: vars.TG_CHAT_ID == ''
+        run: gh workflow run deploy-bot.yml --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}

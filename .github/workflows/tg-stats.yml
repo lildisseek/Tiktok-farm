@@ -1,0 +1,48 @@
+name: tg-stats
+
+# Статистика аккаунтов TikTok → тема «Статистика». Каждый день + по команде /stats.
+on:
+  schedule:
+    - cron: "7 18 * * *" # 21:07 МСК
+  repository_dispatch:
+    types: [tg_stats]
+  workflow_dispatch:
+
+# Та же очередь, что у фермы: обе обновляют refresh-токены, параллельно нельзя.
+concurrency:
+  group: farm
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  stats:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install requests==2.32.5
+      - run: python3 scripts/tg_stats.py
+        env:
+          PAYLOAD: ${{ toJson(github.event.client_payload) }}
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ vars.TG_CHAT_ID }}
+          TG_TOPIC_STATS: ${{ vars.TG_TOPIC_STATS }}
+          GH_PAT: ${{ secrets.GH_PAT }}
+          TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+          TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+          TT_REFRESH_TOKEN: ${{ secrets.TT_REFRESH_TOKEN }}
+          TT_REFRESH_TOKEN_2: ${{ secrets.TT_REFRESH_TOKEN_2 }}
+          TT_REFRESH_TOKEN_3: ${{ secrets.TT_REFRESH_TOKEN_3 }}
+          TT_REFRESH_TOKEN_4: ${{ secrets.TT_REFRESH_TOKEN_4 }}
+          TT_REFRESH_TOKEN_5: ${{ secrets.TT_REFRESH_TOKEN_5 }}
+      - name: Сохранить историю
+        run: |
+          git config user.name "farm-bot"
+          git config user.email "farm-bot@users.noreply.github.com"
+          git add stats/history.json
+          git diff --cached --quiet && exit 0
+          git commit -m "stats: $(date -u +%F)"
+          for i in 1 2 3; do git pull --rebase -q && git push -q && exit 0; sleep 5; done
+          exit 1

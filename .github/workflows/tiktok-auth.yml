@@ -8,6 +8,11 @@ on:
       code:
         description: "Код со страницы callback.html (живёт несколько минут)"
         required: true
+      slot:
+        description: "Номер аккаунта: 1 — основной (постинг), 2–5 — дополнительные (статистика)"
+        type: choice
+        options: ["1", "2", "3", "4", "5"]
+        default: "1"
 
 jobs:
   exchange:
@@ -25,6 +30,9 @@ jobs:
           TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
           REDIRECT_URI: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/callback.html
       - name: Save refresh token
+        run: |
+          name=TT_REFRESH_TOKEN; [ "$SLOT" = "1" ] || name="TT_REFRESH_TOKEN_$SLOT"
+          gh secret set "$name" --repo "$GITHUB_REPOSITORY" < .tt_refresh && rm .tt_refresh && echo "Сохранено в секрет $name"
         env:
           GH_TOKEN: ${{ secrets.GH_PAT }}
-        run: gh secret set TT_REFRESH_TOKEN --repo "$GITHUB_REPOSITORY" < .tt_refresh && rm .tt_refresh && echo "Сохранено в секрет TT_REFRESH_TOKEN"
+          SLOT: ${{ inputs.slot || '1' }}

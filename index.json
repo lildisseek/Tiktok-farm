@@ -38,5 +38,15 @@
     "postedAt": "2026-12-15T07:13:03.673Z",
     "publishId": "v_inbox_file~v2.7719422844681308182",
     "postStatus": "SEND_TO_USER_INBOX"
+  },
+  {
+    "id": "wi_002",
+    "file": "wi_002.json",
+    "status": "rendered",
+    "attempts": 1,
+    "claimedAt": "2026-12-15T17:17:32.184Z",
+    "sponsorAsset": "windrop/banner_three.webm",
+    "renderedAt": "2026-12-15T17:20:30.538Z",
+    "durationSec": 42.4
   }
 ]

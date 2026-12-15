@@ -61,7 +61,10 @@ function caption(it: Item): string {
   // || а не ??: пустая переменная HASHTAGS приходит из workflow как "", и тогда нужны теги по умолчанию
   const own = (process.env.HASHTAGS || "").split(/\s+/).filter((t) => t.startsWith("#"));
   const tags: string[] = [];
-  for (const t of [...REQUIRED_TAGS, ...own, ...FORMAT_TAGS[it.kind]]) if (!tags.includes(t)) tags.push(t);
+  // без дублей с учётом регистра: #SHM_PROJECT и #shm_project — один тег
+  for (const t of [...REQUIRED_TAGS, ...own, ...FORMAT_TAGS[it.kind]]) {
+    if (!tags.some((x) => x.toLowerCase() === t.toLowerCase())) tags.push(t);
+  }
   const hook = it.kind === "dialog" ? it.script.lines[0].text : it.story.hook;
   const tail = it.kind === "whatif" ? "\nА ты бы что сделал? Пиши в комментах 👇" : "";
   return `${hook}${tail}\n\n${tags.slice(0, 12).join(" ")}`.slice(0, 2200);

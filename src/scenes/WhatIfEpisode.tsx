@@ -1,5 +1,9 @@
 import { AbsoluteFill, Audio, Sequence, interpolate, random, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import type { WhatIf, WISeg, WITimeline } from "../whatif";
+
+/** Фоновая музыка (ElevenLabs, инструментал). Трек выбирается по id эпизода, чтобы ролики звучали по-разному. */
+const MUSIC = ["music/horror_ambient_1.mp3", "music/horror_ambient_2.mp3", "music/horror_ambient_3.mp3", "music/horror_ambient_4.mp3"];
+const pickMusic = (id: string) => MUSIC[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % MUSIC.length];
 import { Captions } from "./Captions";
 import { SponsorVideo } from "./Episode";
 import { SceneView } from "./WhatIfScenes";
@@ -43,7 +47,8 @@ const Shot: React.FC<{ seg: WISeg; durFrames: number; first: boolean }> = ({ seg
 const HookTitle: React.FC<{ text: string }> = ({ text }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const s = spring({ frame, fps, config: { damping: 11, mass: 0.7 } });
+  // с кадра 0 текст уже на месте (TikTok в черновиках часто берёт обложкой первый кадр), удар — лёгкий «пульс»
+  const s = spring({ frame: frame + 6, fps, config: { damping: 11, mass: 0.7 } });
   return (
     <AbsoluteFill style={{ background: "rgba(3,4,10,.45)", alignItems: "center", justifyContent: "flex-start", paddingTop: 980 }}>
       <div
@@ -124,6 +129,20 @@ export const WhatIfEpisode: React.FC<WhatIfProps> = ({ story, timeline }) => {
         </Sequence>
       </AbsoluteFill>
 
+      {/* музыка тихо под голосом (~-18 dB), на время баннера уходит в ноль: у баннера свой звук */}
+      <Audio
+        src={staticFile(pickMusic(story.id))}
+        loop
+        volume={(f) => {
+          const tt = f / fps;
+          const fadeIn = Math.min(1, tt / 1.2);
+          const fadeOut = Math.min(1, (durationInFrames / fps - tt) / 1.5);
+          const duck = sp ? interpolate(tt, [sp.start - 0.3, sp.start, sp.start + sp.dur, sp.start + sp.dur + 0.4], [1, 0, 0, 1], {
+            extrapolateLeft: "clamp", extrapolateRight: "clamp",
+          }) : 1;
+          return 0.13 * Math.max(0, fadeIn) * Math.max(0, fadeOut) * duck;
+        }}
+      />
       {segs.map((s) =>
         s.audio ? (
           <Sequence key={`a${s.idx}`} from={Math.round(s.start * fps)} durationInFrames={Math.max(1, Math.ceil(s.dur * fps))}>

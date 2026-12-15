@@ -53,8 +53,9 @@ jobs:
         with:
           path: |
             models/piper
+            models/vosk
             ~/.cache/huggingface
-          key: voices-v1-${{ hashFiles('scripts/fetch_voices.sh') }}
+          key: voices-v2-${{ hashFiles('scripts/fetch_voices.sh') }}
       - run: bash scripts/fetch_voices.sh
 
       - run: npx remotion browser ensure

@@ -5,3 +5,5 @@ public/audio/*
 .tt_refresh
 .env
 index.json.*.tmp
+node_modules
+models/

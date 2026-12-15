@@ -10,7 +10,7 @@ import type { Script } from "./schema";
 const run = promisify(execFile);
 const PY = process.env.PYTHON ?? "python3";
 
-export type Voice = { model: string; pitch?: number; speed?: number };
+export type Voice = { engine?: "piper" | "vosk"; model: string; speaker?: number; pitch?: number; speed?: number };
 
 let voicesCache: Record<string, Voice> | null = null;
 export async function loadVoices(): Promise<Record<string, Voice>> {
@@ -19,7 +19,7 @@ export async function loadVoices(): Promise<Record<string, Voice>> {
   return voicesCache;
 }
 
-const voiceKey = (v: Voice) => `${v.model}|${v.pitch ?? 1}|${v.speed ?? 1}`;
+const voiceKey = (v: Voice) => `${v.engine ?? "piper"}|${v.model}|${v.speaker ?? ""}|${v.pitch ?? 1}|${v.speed ?? 1}`;
 const exists = (p: string) => access(p).then(() => true, () => false);
 
 /** Озвучивает все реплики. Уже озвученные (тот же текст и голос) пропускает. */
@@ -29,7 +29,7 @@ export async function ttsEpisode(script: Script): Promise<void> {
 
 export async function ttsLines(id: string, lines: { who: string; text: string }[]): Promise<void> {
   const voices = await loadVoices();
-  const jobs: { name: string; text: string; model: string; pitch: number; speed: number }[] = [];
+  const jobs: (Voice & { name: string; text: string; voiceKey: string })[] = [];
 
   for (const [i, l] of lines.entries()) {
     const v = voices[l.who];
@@ -40,7 +40,7 @@ export async function ttsLines(id: string, lines: { who: string; text: string }[
       const old = JSON.parse(await readFile(meta, "utf8")) as LineAudio;
       if (old.text === l.text && old.voice === voiceKey(v)) continue;
     }
-    jobs.push({ name, text: l.text, model: v.model, pitch: v.pitch ?? 1, speed: v.speed ?? 1 });
+    jobs.push({ ...v, name, text: l.text, voiceKey: voiceKey(v) });
   }
   if (!jobs.length) return;
 

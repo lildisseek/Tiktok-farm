@@ -4,26 +4,39 @@ import { z } from "zod";
 import { isVideoAsset, type LineAudio, type Seg, type SponsorSeg } from "./timeline";
 
 export const SCENES = [
-  "city-night", // ночной город, окна
-  "kitchen-night", // тёмная кухня, луна в окне
-  "fridge", // холодильник
-  "fridge-eyes", // холодильник с глазами в щели
-  "door", // приоткрытая дверь со светом
-  "eye", // огромный глаз
-  "phone", // телефон с уведомлением
-  "cctv", // запись камеры с шумом и таймкодом
-  "clock", // часы, стрелки крутятся
-  "heart", // бьющееся сердце
-  "crowd", // толпа силуэтов
-  "space", // космос, планета
-  "glitch", // помехи, сбой
-  "question", // финал: большой знак вопроса
+  "street-fog", // двор в тумане, фонарь, забор
+  "stairwell", // подъезд: зелёная стена, окно, лампочка, дверь квартиры
+  "apartment", // комната ночью: кровать, окно с луной, лампа
+  "kitchen", // кухня ночью: холодильник, окно, свет из холодильника
+  "elevator", // кабина лифта, мигающая лампа
+  "corridor", // тёмный коридор, дверь со светом из-под неё
+  "phone", // телефон в руке крупно, на экране текст из поля screen
+  "question", // финал: тьма, светящиеся глаза, знак вопроса
 ] as const;
 export type SceneKey = (typeof SCENES)[number];
+
+export const SFX = [
+  "wind_fog", "door_knocks", "door_knock_creak", "monster_howl", "running_steps", "distant_scream",
+  "sirens", "cat_yowl_door", "fridge_open_hum", "plug_pull_fridge_off", "icy_gust", "whoosh",
+] as const;
 
 export const Beat = z.object({
   text: z.string().min(1),
   scene: z.enum(SCENES),
+  /** Что делает герой («ты»). none — героя нет в кадре. */
+  hero: z.enum(["walk", "idle", "look", "scared", "none"]).default("idle"),
+  /** Собака/существо в кадре. */
+  dog: z.enum(["walk", "sit", "stand", "none"]).default("none"),
+  /** Свет: normal — мягкий обычный, flicker — мигает, dark — почти темно, red — красный (поворот). */
+  light: z.enum(["normal", "flicker", "dark", "red"]).default("normal"),
+  /** Рентген: в красном свете у собаки видны кости — главный приём твиста. */
+  xray: z.boolean().default(false),
+  /** Крупный план на персонаже. */
+  shot: z.enum(["wide", "close"]).default("wide"),
+  /** Текст на экране телефона (для scene: "phone"). */
+  screen: z.string().max(80).optional(),
+  /** Звук из библиотеки в начале бита. */
+  sfx: z.enum(SFX).optional(),
   /** Слово/фраза, на которой трясёт кадр и вспышка — один удар на бит, по желанию. */
   emph: z.string().optional(),
 });
@@ -46,10 +59,11 @@ export type Beat = z.infer<typeof Beat>;
 /** Все фразы для озвучки: [0] — крючок, дальше биты. */
 export const whatIfLines = (w: WhatIf) => [w.hook, ...w.beats.map((b) => b.text)];
 
-export type WISeg = Seg & { scene: SceneKey; emph?: string; isHook: boolean };
+export type BeatView = Omit<z.infer<typeof Beat>, "text">;
+export type WISeg = Seg & { view: BeatView; emph?: string; sfx?: string; isHook: boolean };
 export type WITimeline = { segments: WISeg[]; sponsor: SponsorSeg | null; total: number };
 
-const HEAD = 0.15; // крючок почти сразу
+const HEAD = 0.75; // первые 0,7 с — плашка «Не смотрите ночью», голос вступает к её концу
 const GAP = 0.18; // плотный темп
 const TAIL = 1.2; // финальный вопрос висит дольше
 
@@ -81,8 +95,11 @@ export function buildWhatIfTimeline(
         startMs: Math.round((start + x.start) * 1000),
         endMs: Math.round((start + x.end) * 1000),
       })),
-      scene: i === 0 ? w.hookScene : beat!.scene,
+      view: i === 0
+        ? { scene: w.hookScene, hero: "walk", dog: "none", light: "normal", xray: false, shot: "wide" }
+        : (({ text: _t, ...rest }) => rest)(beat!),
       emph: beat?.emph,
+      sfx: beat?.sfx,
       isHook: i === 0,
     };
     cursor += a.dur + GAP;

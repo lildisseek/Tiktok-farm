@@ -10,8 +10,10 @@
     "speed": 0.95
   },
   "narrator": {
-    "model": "ru_RU-dmitri-medium",
-    "pitch": 0.94,
-    "speed": 0.95
+    "engine": "vosk",
+    "model": "vosk-model-tts-ru-0.7-multi",
+    "speaker": 4,
+    "speed": 0.92,
+    "pitch": 1.0
   }
 }

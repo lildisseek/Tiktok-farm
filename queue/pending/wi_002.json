@@ -1,0 +1,21 @@
+{
+  "id": "wi_002",
+  "format": "whatif",
+  "hook": "Что если твой пропавший пёс вернулся… но это не он?",
+  "hookScene": "street-fog",
+  "beats": [
+    { "text": "Твой пёс пропал три дня назад. Ты ищешь его каждый вечер.", "scene": "street-fog", "hero": "look", "sfx": "wind_fog" },
+    { "text": "Сегодня туман такой, что не видно даже фонарей.", "scene": "street-fog", "hero": "walk" },
+    { "text": "Ты возвращаешься домой ни с чем.", "scene": "stairwell", "hero": "walk" },
+    { "text": "А у двери сидит он. Грязный, но живой.", "scene": "stairwell", "hero": "idle", "dog": "sit", "emph": "живой" },
+    { "text": "Он не лает. Не виляет хвостом. Просто смотрит.", "scene": "apartment", "hero": "none", "dog": "stand", "shot": "close" },
+    { "text": "Ночью ты просыпаешься от тихого хруста.", "scene": "apartment", "hero": "none", "dog": "stand", "light": "dark", "emph": "хруста", "sfx": "door_knock_creak" },
+    { "text": "Комнату заливает красный свет вывески за окном.", "scene": "apartment", "hero": "none", "dog": "stand", "light": "red" },
+    { "text": "И в этом свете видно: под шерстью нет собаки.", "scene": "apartment", "hero": "none", "dog": "stand", "light": "red", "xray": true, "shot": "close", "emph": "нет", "sfx": "monster_howl" },
+    { "text": "Телефон вибрирует. Пишет сосед.", "scene": "phone", "hero": "none", "screen": "Нашёл твоего пса у себя во дворе. Забери." },
+    { "text": "Тогда кто спит у твоей кровати?", "scene": "apartment", "hero": "none", "dog": "sit", "light": "dark", "emph": "кто" },
+    { "text": "Ты бы открыл глаза?", "scene": "question", "hero": "none" }
+  ],
+  "cliff": 6,
+  "sponsor": { "asset": "windrop/" }
+}

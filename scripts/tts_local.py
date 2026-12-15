@@ -20,6 +20,27 @@ import tempfile
 import numpy as np
 
 MODELS = os.environ.get("PIPER_DIR", "models/piper")
+VOSK_DIR = os.environ.get("VOSK_DIR", "models/vosk")
+_vosk = {}
+
+
+def clean_for_tts(text):
+    """Символы, которых нет в словаре фонем Vosk: многоточие, кавычки, длинные тире."""
+    t = text.replace("…", "...").replace("—", ",").replace("–", ",")
+    t = re.sub(r"[«»\"„“”()]", "", t)
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def synth_vosk(job, wav):
+    """Vosk TTS (Apache-2.0): мужские голоса speaker 3 и 4, ударения из словаря модели."""
+    from vosk_tts import Model, Synth
+    path = os.path.join(VOSK_DIR, job["model"])
+    if not os.path.isdir(path):
+        sys.exit(f"Нет модели {path}. Запусти scripts/fetch_voices.sh")
+    if path not in _vosk:
+        _vosk[path] = Synth(Model(model_path=path))
+    _vosk[path].synth(clean_for_tts(job["text"]), wav, speaker_id=int(job.get("speaker", 4)),
+                      speech_rate=float(job.get("speed", 1.0)))
 OUT = "public/audio"
 WHISPER = os.environ.get("WHISPER_MODEL", "base")
 
@@ -34,6 +55,8 @@ def duration(path):
 
 
 def synth(job, wav):
+    if job.get("engine") == "vosk":
+        return synth_vosk(job, wav)
     model = os.path.join(MODELS, job["model"] + ".onnx")
     if not os.path.exists(model):
         sys.exit(f"Нет модели голоса {model}. Запусти scripts/fetch_voices.sh")
@@ -44,7 +67,7 @@ def synth(job, wav):
 
 def post(job, wav, mp3):
     p = float(job.get("pitch", 1.0))
-    sr = 22050  # частота моделей Piper medium
+    sr = 22050  # частота Piper medium и Vosk
     chain = []
     if abs(p - 1.0) > 1e-3:
         # выше/ниже тон без изменения темпа
@@ -63,7 +86,7 @@ def load_16k(path):
 
 def align(text, wwords, dur):
     """Время слов из Whisper переносим на наш текст (Whisper может ошибиться в написании, но не во времени)."""
-    ours = text.split()
+    ours = [w for w in text.split() if re.search(r"\w", w)]  # «—» и прочие знаки не слова
     if wwords and len(wwords) == len(ours):
         return [{"text": t, "start": round(w[0], 3), "end": round(w[1], 3)} for t, w in zip(ours, wwords)]
     # Количество слов не совпало — делим отрезок речи пропорционально числу гласных.
@@ -99,7 +122,7 @@ def main():
             dur = duration(mp3)
             data = {
                 "text": job["text"],
-                "voice": f'{job["model"]}|{job.get("pitch", 1.0)}|{job.get("speed", 1.0)}',
+                "voice": job["voiceKey"],
                 "dur": dur,
                 "words": align(job["text"], wwords, dur),
             }

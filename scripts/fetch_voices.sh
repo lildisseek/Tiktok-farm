@@ -12,3 +12,12 @@ for v in ruslan dmitri denis irina; do
   done
 done
 ls -la "$DIR"
+
+# Vosk TTS (Apache-2.0), мужские голоса 3 и 4
+VDIR="${VOSK_DIR:-models/vosk}"
+mkdir -p "$VDIR"
+if [ ! -d "$VDIR/vosk-model-tts-ru-0.7-multi" ]; then
+  curl -sfL --retry 3 -o /tmp/vosk.zip https://alphacephei.com/vosk/models/vosk-model-tts-ru-0.7-multi.zip
+  unzip -q /tmp/vosk.zip -d "$VDIR" && rm /tmp/vosk.zip
+fi
+ls "$VDIR"

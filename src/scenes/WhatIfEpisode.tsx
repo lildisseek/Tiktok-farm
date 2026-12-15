@@ -6,7 +6,7 @@ const MUSIC = ["music/horror_ambient_1.mp3", "music/horror_ambient_2.mp3", "musi
 const pickMusic = (id: string) => MUSIC[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % MUSIC.length];
 import { Captions } from "./Captions";
 import { SponsorVideo } from "./Episode";
-import { SceneView } from "./WhatIfScenes";
+import { StageView } from "./Stage";
 
 export type WhatIfProps = { story: WhatIf; timeline: WITimeline | null };
 
@@ -35,7 +35,7 @@ const Shot: React.FC<{ seg: WISeg; durFrames: number; first: boolean }> = ({ seg
   return (
     <AbsoluteFill>
       <AbsoluteFill style={{ transform: `translate(${dx}px, ${dy}px) scale(${zoom + hit * 0.04})` }}>
-        <SceneView scene={seg.scene} />
+        <StageView view={seg.view} durFrames={durFrames} />
       </AbsoluteFill>
       <AbsoluteFill style={{ background: "#ff2b3d", opacity: hit * 0.22, mixBlendMode: "screen" }} />
       <AbsoluteFill style={{ background: "#fff", opacity: flash }} />
@@ -62,6 +62,34 @@ const HookTitle: React.FC<{ text: string }> = ({ text }) => {
         {text}
       </div>
     </AbsoluteFill>
+  );
+};
+
+/** «НЕ СМОТРИТЕ НОЧЬЮ»: первые ~0,8 с на весь экран, потом уезжает вверх плашкой и держится до конца крючка. */
+const NightWarning: React.FC<{ hookEnd: number }> = ({ hookEnd }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const t = frame / fps;
+  const flick = t < 0.8 && random(`w${Math.floor(frame / 2)}`) > 0.85 ? 0.35 : 1;
+  const k = interpolate(t, [0.6, 0.95], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const fade = interpolate(t, [hookEnd - 0.3, hookEnd], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  return (
+    <>
+      <AbsoluteFill style={{ background: "#05050a", opacity: (1 - k) * 0.88 }} />
+      <AbsoluteFill style={{ alignItems: "center" }}>
+        <div
+          style={{
+            marginTop: interpolate(k, [0, 1], [780, 300]), opacity: flick * fade,
+            transform: `scale(${interpolate(k, [0, 1], [1.25, 0.62])})`,
+            fontFamily: "Arial Black, Arial, sans-serif", fontWeight: 900, fontSize: 96, lineHeight: 1.02,
+            color: "#ff2d3f", textAlign: "center", letterSpacing: 2,
+            textShadow: "0 0 30px rgba(255,30,50,.65), 0 6px 0 #000", WebkitTextStroke: "3px #200",
+          }}
+        >
+          ⚠ НЕ СМОТРИТЕ<br />НОЧЬЮ
+        </div>
+      </AbsoluteFill>
+    </>
   );
 };
 
@@ -116,7 +144,7 @@ export const WhatIfEpisode: React.FC<WhatIfProps> = ({ story, timeline }) => {
           const to = i + 1 < segs.length ? Math.round(segs[i + 1].start * fps) : durationInFrames;
           const dur = Math.max(1, to - from);
           return (
-            <Sequence key={s.idx} from={from} durationInFrames={dur} name={`${s.idx} ${s.scene}`}>
+            <Sequence key={s.idx} from={from} durationInFrames={dur} name={`${s.idx} ${s.view.scene}`}>
               <Shot seg={s} durFrames={dur} first={i === 0} />
             </Sequence>
           );
@@ -124,9 +152,10 @@ export const WhatIfEpisode: React.FC<WhatIfProps> = ({ story, timeline }) => {
         <Grain />
         <SeriesTag />
         <Captions segments={segs.filter((s) => !s.isHook)} leftWho="narrator" top={1130} fontSize={80} />
-        <Sequence from={0} durationInFrames={Math.round((segs[0].start + segs[0].dur + 0.15) * fps)} name="hook">
+        <Sequence from={Math.round((segs[0].start - 0.05) * fps)} durationInFrames={Math.round((segs[0].dur + 0.2) * fps)} name="hook">
           <HookTitle text={story.hook} />
         </Sequence>
+        <NightWarning hookEnd={segs[0].start + segs[0].dur + 0.2} />
       </AbsoluteFill>
 
       {/* музыка тихо под голосом (~-18 dB), на время баннера уходит в ноль: у баннера свой звук */}
@@ -147,6 +176,14 @@ export const WhatIfEpisode: React.FC<WhatIfProps> = ({ story, timeline }) => {
         s.audio ? (
           <Sequence key={`a${s.idx}`} from={Math.round(s.start * fps)} durationInFrames={Math.max(1, Math.ceil(s.dur * fps))}>
             <Audio src={staticFile(s.audio)} />
+          </Sequence>
+        ) : null,
+      )}
+
+      {segs.map((s) =>
+        s.sfx ? (
+          <Sequence key={`fx${s.idx}`} from={Math.round(s.start * fps)} name={`sfx ${s.sfx}`}>
+            <Audio src={staticFile(`sfx/${s.sfx}_${1 + ([...story.id].reduce((a, c) => a + c.charCodeAt(0), 0) + s.idx) % 4}.mp3`)} volume={0.45} />
           </Sequence>
         ) : null,
       )}

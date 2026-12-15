@@ -3,7 +3,7 @@ import { Episode, type EpisodeProps } from "./scenes/Episode";
 import { audioName, buildTimeline, estimateAudio, FPS, isVideoAsset, type LineAudio } from "./timeline";
 import type { Script } from "./schema";
 import { WhatIfEpisode, type WhatIfProps } from "./scenes/WhatIfEpisode";
-import { buildWhatIfTimeline, whatIfLines, type WhatIf } from "./whatif";
+import { buildWhatIfTimeline, whatIfLines, WhatIf as WhatIfSchema, type WhatIf } from "./whatif";
 
 /** Общая загрузка озвучки из public/audio/<name>.json; в Studio без неё — примерные длительности. */
 async function loadAudios(id: string, lines: { who: string; text: string }[], abortSignal: AbortSignal) {
@@ -43,23 +43,8 @@ const calcWhatIf: CalculateMetadataFunction<WhatIfProps> = async ({ props, abort
   return { durationInFrames: Math.max(1, Math.ceil(timeline.total * FPS)), props: { ...props, timeline } };
 };
 
-const sampleWhatIf: WhatIf = {
-  id: "wi_001",
-  format: "whatif",
-  hook: "Что если ночью твой холодильник заговорит?",
-  hookScene: "kitchen-night",
-  beats: [
-    { text: "Три часа ночи. Ты идёшь за водой.", scene: "kitchen-night" },
-    { text: "Открываешь дверцу, а свет не включается.", scene: "fridge" },
-    { text: "И тихий голос изнутри говорит: опять ты.", scene: "fridge-eyes", emph: "опять" },
-    { text: "Утром ты проверяешь камеру на кухне.", scene: "phone" },
-    { text: "На записи ты стоишь у холодильника. Два часа. Не двигаясь.", scene: "cctv", emph: "Два" },
-    { text: "А он всё это время тебе что-то рассказывал.", scene: "fridge-eyes" },
-    { text: "Ты бы открыл дверцу снова?", scene: "question" },
-  ],
-  cliff: 4,
-  sponsor: { asset: "windrop/banner_two.webm" },
-};
+import sampleJson from "./sample-whatif.json";
+const sampleWhatIf: WhatIf = WhatIfSchema.parse({ ...sampleJson, sponsor: { asset: "windrop/banner_two.webm" } });
 
 /**
  * Таймлайн считается здесь, а не в компоненте:

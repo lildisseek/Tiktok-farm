@@ -1,0 +1,40 @@
+{
+  "id": "ep_010",
+  "chars": [
+    "cat",
+    "dog"
+  ],
+  "bg": "bgs/night.png",
+  "lines": [
+    {
+      "who": "cat",
+      "text": "Давай загадаем желание на звезду.",
+      "react": "neutral"
+    },
+    {
+      "who": "dog",
+      "text": "Это не звезда, это самолёт.",
+      "react": "neutral"
+    },
+    {
+      "who": "cat",
+      "text": "Тогда желание долетит быстрее.",
+      "react": "smug"
+    },
+    {
+      "who": "dog",
+      "text": "Куда?",
+      "react": "neutral"
+    },
+    {
+      "who": "cat",
+      "text": "В отпуск. Без тебя.",
+      "react": "smug"
+    }
+  ],
+  "sponsor": {
+    "asset": "windrop/",
+    "slot": "midroll",
+    "seconds": 4
+  }
+}

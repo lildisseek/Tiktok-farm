@@ -1,0 +1,45 @@
+{
+  "id": "ep_002",
+  "chars": [
+    "cat",
+    "dog"
+  ],
+  "bg": "bgs/office.png",
+  "lines": [
+    {
+      "who": "cat",
+      "text": "Я придумал, как работать меньше.",
+      "react": "smug"
+    },
+    {
+      "who": "dog",
+      "text": "Уволиться?",
+      "react": "neutral"
+    },
+    {
+      "who": "cat",
+      "text": "Нет. Делегировать.",
+      "react": "neutral"
+    },
+    {
+      "who": "dog",
+      "text": "Кому? Нас тут двое.",
+      "react": "sad"
+    },
+    {
+      "who": "cat",
+      "text": "Вот именно. Тебе.",
+      "react": "smug"
+    },
+    {
+      "who": "dog",
+      "text": "Я так и знал.",
+      "react": "angry"
+    }
+  ],
+  "sponsor": {
+    "asset": "windrop/",
+    "slot": "midroll",
+    "seconds": 4
+  }
+}

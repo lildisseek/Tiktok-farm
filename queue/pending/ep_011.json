@@ -1,0 +1,40 @@
+{
+  "id": "ep_011",
+  "chars": [
+    "cat",
+    "dog"
+  ],
+  "bg": "bgs/office.png",
+  "lines": [
+    {
+      "who": "dog",
+      "text": "Я написал код без единой ошибки.",
+      "react": "smug"
+    },
+    {
+      "who": "cat",
+      "text": "Покажи.",
+      "react": "neutral"
+    },
+    {
+      "who": "dog",
+      "text": "Он не запускается.",
+      "react": "sad"
+    },
+    {
+      "who": "cat",
+      "text": "Тогда откуда ты знаешь, что ошибок нет?",
+      "react": "angry"
+    },
+    {
+      "who": "dog",
+      "text": "Их же никто не видел.",
+      "react": "smug"
+    }
+  ],
+  "sponsor": {
+    "asset": "windrop/",
+    "slot": "midroll",
+    "seconds": 4
+  }
+}

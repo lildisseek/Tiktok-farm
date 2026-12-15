@@ -1,0 +1,45 @@
+{
+  "id": "ep_007",
+  "chars": [
+    "cat",
+    "dog"
+  ],
+  "bg": "bgs/night.png",
+  "lines": [
+    {
+      "who": "dog",
+      "text": "Слышишь? Кто-то шуршит.",
+      "react": "sad"
+    },
+    {
+      "who": "cat",
+      "text": "Это я.",
+      "react": "neutral"
+    },
+    {
+      "who": "dog",
+      "text": "А что ты делаешь?",
+      "react": "neutral"
+    },
+    {
+      "who": "cat",
+      "text": "Ничего. Просто шуршу.",
+      "react": "smug"
+    },
+    {
+      "who": "dog",
+      "text": "Зачем?",
+      "react": "angry"
+    },
+    {
+      "who": "cat",
+      "text": "Чтобы ты не спал.",
+      "react": "smug"
+    }
+  ],
+  "sponsor": {
+    "asset": "windrop/",
+    "slot": "midroll",
+    "seconds": 4
+  }
+}

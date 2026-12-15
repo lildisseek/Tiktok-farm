@@ -93,6 +93,20 @@ jobs:
             echo "| $id | $st | ${ts:11:8} | ${note//|/\\|} |" >> "$GITHUB_STEP_SUMMARY"
           done
 
+      # Пустая очередь = красный запуск, чтобы GitHub прислал письмо, а не молчал.
+      - name: Остаток очереди
+        if: always()
+        run: |
+          left=$(ls queue/pending/*.json 2>/dev/null | wc -l)
+          echo "В очереди осталось эпизодов: $left"
+          echo "**В очереди осталось эпизодов: $left**" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$left" -eq 0 ]; then
+            echo "::error::Очередь пуста — публиковать нечего. Добавь сценарии в queue/pending."
+            exit 1
+          elif [ "$left" -le 2 ]; then
+            echo "::warning::В очереди $left эпизод(а) — скоро закончится."
+          fi
+
       # TikTok может выдать новый refresh_token — записываем его обратно в секрет.
       - name: Rotate TikTok refresh token
         if: always() && hashFiles('.tt_refresh') != ''

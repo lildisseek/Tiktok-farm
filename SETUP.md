@@ -78,3 +78,6 @@
 Промпт — `prompts/new-episode.md`. Готовый JSON: репозиторий → папка `queue/pending` → **Add file → Create new file** → имя `ep_002.json` → вставить → **Commit**.
 Голоса персонажей — `voices.json` (голос Piper, `pitch` — высота, `speed` — скорость).
 Баннеры — `public/brands/windrop/`, чередуются сами.
+
+## Телеграм-бот
+Описание, обложки и статистика в Телеграме: см. [SETUP-BOT.md](SETUP-BOT.md).

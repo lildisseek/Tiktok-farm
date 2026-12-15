@@ -36,6 +36,18 @@ jobs:
           ok=$(curl -s "https://api.telegram.org/bot$(echo -n "$TG_BOT_TOKEN" | tr -d '[:space:]')/getMe" | jq -r '.ok')
           [ "$ok" = "true" ] || { echo "::error::TG_BOT_TOKEN не подходит — скопируй токен из @BotFather заново"; exit 1; }
 
+      - name: Проверка нейронки Cloudflare
+        run: |
+          T=$(echo -n "$CLOUDFLARE_API_TOKEN" | tr -d '[:space:]'); A=$(echo -n "$CLOUDFLARE_ACCOUNT_ID" | tr -d '[:space:]')
+          code=$(curl -s -o ai.json -w '%{http_code}' "https://api.cloudflare.com/client/v4/accounts/$A/ai/v1/chat/completions" \
+            -H "Authorization: Bearer $T" -H 'content-type: application/json' \
+            -d '{"model":"@cf/meta/llama-4-scout-17b-16e-instruct","max_tokens":20,"messages":[{"role":"user","content":"Скажи: работает"}]}')
+          if [ "$code" = "200" ]; then echo "Нейронка ответила: $(jq -r '.choices[0].message.content' ai.json)"
+          elif [ "$code" = "401" ] || [ "$code" = "403" ]; then
+            echo "::warning::Токену Cloudflare не хватает права Workers AI → Edit. Бот будет работать, но описания — без ИИ. Добавь право в токен (My Profile → API Tokens → Edit) и перезапусти."
+          else echo "::warning::Нейронка ответила $code: $(head -c 300 ai.json)"; fi
+          rm -f ai.json
+
       - name: Деплой на Cloudflare
         working-directory: bot
         run: |

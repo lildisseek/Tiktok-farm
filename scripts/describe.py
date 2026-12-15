@@ -3,10 +3,10 @@
 
 Режим 1, видео из Телеграма (воркфлоу tg-describe):
     describe.py --payload '<client_payload из бота>'
-  Скачивает видео, берёт 8 кадров и расшифровку речи (faster-whisper) и отдаёт их GPT-4o
-  через GitHub Models. Ключ не нужен: внутри Actions хватает встроенного GITHUB_TOKEN
-  (permissions: models: read). Если лимит кончился, пробует gpt-4o-mini, потом
-  собирает текст без ИИ.
+  Скачивает видео, берёт 8 кадров (одной картинкой-раскадровкой) и расшифровку речи
+  (faster-whisper, локально) и отдаёт нейронке Cloudflare Workers AI (Llama 4 Scout, видит картинки).
+  Отдельного ключа нейронки нет: тот же Cloudflare-токен, что ставит бота, бесплатно
+  10 000 «нейронов» в день (~60 роликов). Если не вышло — другая модель, потом текст без ИИ.
 
 Режим 2, ролики фермы (шаг в farm.yml):
     describe.py --farm out
@@ -34,13 +34,15 @@ import tg  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FONT = os.path.join(ROOT, "assets", "fonts", "Montserrat.ttf")
-MODELS_URL = "https://models.github.ai/inference/chat/completions"
+CF_URL = "https://api.cloudflare.com/client/v4/accounts/{acc}/ai/v1/chat/completions"
+CF_MODELS = ["@cf/meta/llama-4-scout-17b-16e-instruct", "@cf/google/gemma-4-26b-a4b-it",
+             "@cf/mistralai/mistral-small-3.1-24b-instruct"]
 REQUIRED_TAGS = ["#shm_project", "#WinDrop"]
 N_FRAMES = 8
 W, H = 1080, 1920
 
 SYSTEM = """Ты редактор TikTok-аккаунта с короткими анимационными роликами: мультсериалы, страшилки «Что если…», бытовые комедии.
-Тебе дают кадры ролика по порядку (номер и секунда указаны) и расшифровку речи.
+Тебе дают раскадровку ролика (одна картинка, кадры пронумерованы по порядку, время указано) и расшифровку речи.
 В середине ролика бывает рекламная вставка WinDrop (логотип, баннер, зелёный или неоновый фон). Это реклама, а не сюжет: не описывай её и не бери на обложку.
 Верни строго JSON без пояснений:
 {
@@ -52,7 +54,7 @@ SYSTEM = """Ты редактор TikTok-аккаунта с короткими 
  "hashtags": ["5–7 тематических хештегов, кириллица или латиница, без #shm_project и #WinDrop"],
  "cover_frame": 0
 }
-cover_frame — номер самого цепляющего кадра: персонаж крупно, эмоция или жуткий момент, не рекламный и не чёрный."""
+Пиши по-русски. cover_frame — номер самого цепляющего кадра: персонаж крупно, эмоция или жуткий момент, не рекламный и не чёрный."""
 
 
 def log(*a):
@@ -81,11 +83,20 @@ def sample_frames(video, dur):
     return times, [frame_at(video, t) for t in times]
 
 
-def b64_small(img: Image.Image) -> str:
-    im = img.copy()
-    im.thumbnail((512, 512))
+def contact_sheet(frames, times) -> str:
+    """Все кадры одной картинкой 4×2 с крупными номерами — так их понимает любая модель со зрением."""
+    cols, tw, th = 4, 270, 480
+    rows = (len(frames) + cols - 1) // cols
+    sheet = Image.new("RGB", (cols * tw, rows * th), (0, 0, 0))
+    d = ImageDraw.Draw(sheet)
+    f = font(44)
+    for i, (fr, t) in enumerate(zip(frames, times)):
+        x, y = (i % cols) * tw, (i // cols) * th
+        sheet.paste(fit_cover(fr).resize((tw, th), Image.LANCZOS), (x, y))
+        d.rectangle([x, y, x + tw - 1, y + th - 1], outline=(0, 0, 0), width=3)
+        d.text((x + 12, y + 8), f"{i} · {t:.0f}с", font=f, fill=(255, 255, 255), stroke_width=5, stroke_fill=(0, 0, 0))
     buf = io.BytesIO()
-    im.save(buf, "JPEG", quality=80)
+    sheet.save(buf, "JPEG", quality=82)
     return base64.b64encode(buf.getvalue()).decode()
 
 
@@ -106,40 +117,46 @@ def transcribe(video) -> str:
 
 
 def ask_llm(times, frames, transcript, note):
-    tok = (os.environ.get("GITHUB_TOKEN") or "").strip()
-    if not tok:
-        return None, "нет GITHUB_TOKEN"
+    tok = (os.environ.get("CLOUDFLARE_API_TOKEN") or "").strip()
+    acc = (os.environ.get("CLOUDFLARE_ACCOUNT_ID") or "").strip()
+    if not tok or not acc:
+        return None, "нет CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID"
     text = (f"Подсказка от команды: {note}\n" if note else "") + \
         f"Расшифровка речи: {transcript[:2500] or '(речи нет, только музыка/звуки)'}\n" + \
-        "Кадры: " + ", ".join(f"№{i} — {t:.1f} с" for i, t in enumerate(times))
-    content = [{"type": "text", "text": text}] + [
-        {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64_small(f)}", "detail": "low"}}
-        for f in frames]
+        f"На раскадровке кадры 0–{len(frames) - 1}: " + ", ".join(f"№{i} — {t:.1f} с" for i, t in enumerate(times))
+    content = [{"type": "text", "text": text},
+               {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{contact_sheet(frames, times)}"}}]
     errors = []
-    for model in [os.environ.get("LLM_MODEL", "openai/gpt-4o"), "openai/gpt-4o-mini"]:
-        body = {"model": model, "temperature": 0.8, "max_tokens": 900,
+    models = ([os.environ["LLM_MODEL"]] if os.environ.get("LLM_MODEL") else []) + CF_MODELS
+    for model in models:
+        body = {"model": model, "temperature": 0.8, "max_tokens": 1200,
                 "response_format": {"type": "json_object"},
                 "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": content}]}
         for _ in range(2):
             try:
-                r = requests.post(MODELS_URL, json=body, timeout=120, headers={
-                    "Authorization": f"Bearer {tok}", "Accept": "application/json"})
+                r = requests.post(CF_URL.format(acc=acc), json=body, timeout=150,
+                                  headers={"Authorization": f"Bearer {tok}"})
             except requests.RequestException as e:
                 errors.append(f"{model}: {e}")
                 break
-            if r.status_code == 400 and "response_format" in r.text and "response_format" in body:
+            if r.status_code == 400 and "response_format" in body:
                 body.pop("response_format")
                 continue
+            if r.status_code in (401, 403):
+                return None, "токену Cloudflare не хватает права Workers AI (Edit)"
             if r.status_code != 200:
-                errors.append(f"{model}: HTTP {r.status_code} {r.text[:160]}")
+                errors.append(f"{model}: HTTP {r.status_code} {r.text[:200]}")
                 break
             try:
                 raw = r.json()["choices"][0]["message"]["content"]
+                raw = raw if isinstance(raw, str) else json.dumps(raw)
                 m = re.search(r"\{.*\}", raw, re.S)
-                return json.loads(m.group(0) if m else raw), model
+                data = json.loads(m.group(0) if m else raw)
+                if not isinstance(data, dict) or not (data.get("description") or data.get("title")):
+                    raise ValueError("пустой ответ")
+                return data, model
             except Exception as e:
-                msg = r.json()["choices"][0].get("message", {}) if r.headers.get("content-type", "").startswith("application/json") else {}
-                errors.append(f"{model}: не JSON ({e}); ответ: {str(msg.get('content') or msg.get('refusal') or r.text)[:200]!r}")
+                errors.append(f"{model}: не JSON ({e}); ответ: {r.text[:200]!r}")
                 break
     return None, "; ".join(errors)
 
@@ -294,7 +311,7 @@ def run_telegram(payload_json: str):
             head.append(f"📖 {tg.esc(data['about'])}")
         if p.get("message_id"):
             head.append(f'🎞 <a href="{tg.msg_link(chat, src_thread, p["message_id"])}">исходник</a>'
-                        + ("" if data.get("model") else " · ⚠️ без ИИ (лимит GitHub Models)"))
+                        + ("" if data.get("model") else f" · ⚠️ без ИИ: {tg.esc(str(data.get('llm_error'))[:150])}"))
         m = send_result(chat, out_thread, cover, head, data["tiktok_text"])
         if ack:
             tg.edit_text(chat, ack, f'✅ Готово: <a href="{tg.msg_link(chat, out_thread, m["message_id"])}">описание и обложка</a>')

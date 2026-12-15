@@ -143,16 +143,22 @@ export async function postToTikTok(file: string, o: PostOptions, mode: "direct" 
     if (!res.ok) throw new Error(`Upload chunk ${i + 1}/${total_chunk_count}: ${res.status} ${await res.text()}`);
   }
 
-  // Лимит 6 запросов/мин на токен — опрашиваем раз в 12 с, максимум ~10 мин.
-  for (let i = 0; i < 50; i++) {
+  // Лимит 6 запросов/мин на токен — опрашиваем раз в 12 с, максимум ~15 мин.
+  let last = "";
+  for (let i = 0; i < 75; i++) {
     await new Promise((r) => setTimeout(r, 12_000));
     const s = await api<{ status: string; fail_reason?: string; publicaly_available_post_id?: (string | number)[] }>(
       token, "/post/publish/status/fetch/", { publish_id: init.publish_id },
     );
+    if (s.status !== last) {
+      console.log(`${new Date().toISOString()} TikTok status: ${s.status}`);
+      last = s.status;
+    }
     if (s.status === "FAILED") throw new Error(`TikTok publish FAILED: ${s.fail_reason}`);
     if (s.status === "PUBLISH_COMPLETE" || s.status === "SEND_TO_USER_INBOX") {
       return { publishId: init.publish_id, status: s.status, postId: s.publicaly_available_post_id?.[0]?.toString(), mode };
     }
   }
-  return { publishId: init.publish_id, status: "TIMEOUT_POLLING", mode };
+  // Видео загружено, TikTok ещё обрабатывает: обычно оно всё равно приходит позже.
+  return { publishId: init.publish_id, status: `TIMEOUT_POLLING (последний статус ${last})`, mode };
 }

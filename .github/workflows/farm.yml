@@ -130,8 +130,8 @@ jobs:
         run: |
           git config user.name "farm-bot"
           git config user.email "farm-bot@users.noreply.github.com"
-          git add queue index.json public/brands
+          git add queue index.json public/brands docs/captions.json
           git diff --cached --quiet && exit 0
-          git commit -m "farm: queue state [skip ci]"
+          git commit -m "farm: queue state"   # без [skip ci]: иначе не пересоберётся страница с подписями
           for i in 1 2 3; do git pull --rebase && git push && exit 0; sleep 5; done
           exit 1

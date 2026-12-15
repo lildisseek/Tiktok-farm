@@ -1,6 +1,6 @@
 // Конвейер: claim из queue/pending -> TTS -> bundle -> render (CLI-рендерер) -> TikTok -> index.json.
 // Запуск: npx tsx scripts/render.ts [--max 1] [--no-post]
-import { access, appendFile, mkdir, readdir, writeFile } from "node:fs/promises";
+import { access, appendFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { bundle } from "@remotion/bundler";
 import { renderMedia, selectComposition } from "@remotion/renderer";
@@ -25,6 +25,21 @@ const REQUIRED_TAGS = ["#shm_project", "#WinDrop"];
 const exists = (p: string) => access(p).then(() => true, () => false);
 const log = (...a: unknown[]) => console.log(new Date().toISOString(), ...a);
 
+/**
+ * В режиме черновиков TikTok не принимает текст от приложения — подпись вставляешь сам.
+ * Поэтому готовые подписи складываются в docs/captions.json, а страница captions.html
+ * показывает их с кнопкой «Копировать» (удобно с телефона).
+ */
+async function saveCaption(id: string, text: string) {
+  const file = path.resolve("docs/captions.json");
+  let list: { id: string; caption: string; at: string }[] = [];
+  try {
+    list = JSON.parse(await readFile(file, "utf8"));
+  } catch {}
+  list = [{ id, caption: text, at: new Date().toISOString() }, ...list.filter((c) => c.id !== id)].slice(0, 50);
+  await writeFile(file, JSON.stringify(list, null, 2));
+}
+
 /** Журнал этапов: out/stages.log. Шаг "Где застряло" в workflow печатает последний этап каждого эпизода. */
 async function stage(id: string, name: string, note = "") {
   await mkdir("out", { recursive: true });
@@ -33,7 +48,8 @@ async function stage(id: string, name: string, note = "") {
 }
 
 function caption(s: Script): string {
-  const tags = (process.env.HASHTAGS ?? "#мультик #юмор").split(/\s+/).filter(Boolean);
+  // || а не ??: пустая переменная HASHTAGS приходит из workflow как "", и тогда нужны теги по умолчанию
+  const tags = (process.env.HASHTAGS || "#мультик #юмор").split(/\s+/).filter(Boolean);
   for (const t of REQUIRED_TAGS) if (!tags.includes(t)) tags.push(t);
   const hook = s.lines[0].text;
   return `${hook}\n\n${tags.join(" ")}`.slice(0, 2200);
@@ -177,6 +193,7 @@ async function main() {
           publishId: r.publishId, postStatus: r.status, postId: r.postId,
           error: r.fallbackError ? `direct не удался, ушло в черновик: ${r.fallbackError}` : undefined,
         });
+        if (r.mode === "inbox") await saveCaption(id, caption(script));
         await stage(id, "done", `${r.mode}${r.fallbackError ? " (fallback to draft)" : ""}, ${r.status}`);
         await finish(file, "done");
       } catch (e) {

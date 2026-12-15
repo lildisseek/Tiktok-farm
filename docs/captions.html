@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Подписи к роликам</title>
+<style>
+  body { font: 17px/1.45 system-ui, sans-serif; max-width: 640px; margin: 0 auto; padding: 16px; background: #f6f6f8; color: #111; }
+  h1 { font-size: 22px; margin: 8px 0 4px; }
+  .hint { color: #666; font-size: 14px; margin-bottom: 16px; }
+  .card { background: #fff; border-radius: 14px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .meta { color: #888; font-size: 13px; margin-bottom: 6px; }
+  .text { white-space: pre-wrap; margin-bottom: 10px; }
+  button { font: inherit; width: 100%; padding: 12px; border: 0; border-radius: 10px; background: #fe2c55; color: #fff; font-weight: 600; }
+  button.ok { background: #1a9c4b; }
+</style>
+</head>
+<body>
+<h1>Подписи к роликам</h1>
+<div class="hint">Открой ролик из «Входящие → Системные уведомления» в TikTok, нажми «Копировать» у нужного эпизода и вставь в описание. Новые сверху.</div>
+<div id="list">Загрузка…</div>
+<script>
+  fetch("captions.json?t=" + Date.now())
+    .then((r) => (r.ok ? r.json() : []))
+    .then((list) => {
+      const root = document.getElementById("list");
+      root.textContent = list.length ? "" : "Пока пусто.";
+      for (const c of list) {
+        const card = document.createElement("div");
+        card.className = "card";
+        const meta = document.createElement("div");
+        meta.className = "meta";
+        meta.textContent = c.id + " · " + new Date(c.at).toLocaleString("ru-RU", { timeZone: "Europe/Moscow" });
+        const text = document.createElement("div");
+        text.className = "text";
+        text.textContent = c.caption;
+        const btn = document.createElement("button");
+        btn.textContent = "Копировать";
+        btn.onclick = async () => {
+          await navigator.clipboard.writeText(c.caption);
+          btn.textContent = "Скопировано";
+          btn.className = "ok";
+        };
+        card.append(meta, text, btn);
+        root.append(card);
+      }
+    });
+</script>
+</body>
+</html>

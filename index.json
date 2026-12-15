@@ -42,11 +42,14 @@
   {
     "id": "wi_002",
     "file": "wi_002.json",
-    "status": "rendered",
-    "attempts": 1,
-    "claimedAt": "2026-12-15T17:17:32.184Z",
-    "sponsorAsset": "windrop/banner_three.webm",
-    "renderedAt": "2026-12-15T17:20:30.538Z",
-    "durationSec": 42.4
+    "status": "posted",
+    "attempts": 2,
+    "claimedAt": "2026-12-15T17:25:33.001Z",
+    "sponsorAsset": "windrop/banner_five.webm",
+    "renderedAt": "2026-12-15T17:28:00.166Z",
+    "durationSec": 41.8,
+    "postedAt": "2026-12-15T17:38:25.892Z",
+    "publishId": "v_inbox_file~v2.7719583613934913558",
+    "postStatus": "TIMEOUT_POLLING"
   }
 ]

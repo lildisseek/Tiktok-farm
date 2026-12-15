@@ -9,7 +9,7 @@ on:
     inputs:
       video:
         description: "Видео из репозитория для проверки (в Телеграм ничего не уходит)"
-        default: "public/brands/windrop/banner_two.webm"
+        default: "tests/sample_whatif.mp4"
   push:
     branches: [main]
     paths: [".github/selftest-describe"]
@@ -32,7 +32,7 @@ jobs:
             scripts
             assets
             public/brands
-            out
+            tests
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -58,7 +58,7 @@ jobs:
 
       - name: Проверка нейронки
         if: github.event_name != 'repository_dispatch'
-        run: python3 scripts/describe.py --video "${{ inputs.video || 'public/brands/windrop/banner_two.webm' }}" --note "проверка"
+        run: python3 scripts/describe.py --video "${{ inputs.video || 'tests/sample_whatif.mp4' }}" --note "проверка"
         env:
           HASHTAGS: ${{ vars.HASHTAGS }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

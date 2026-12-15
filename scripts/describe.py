@@ -138,7 +138,8 @@ def ask_llm(times, frames, transcript, note):
                 m = re.search(r"\{.*\}", raw, re.S)
                 return json.loads(m.group(0) if m else raw), model
             except Exception as e:
-                errors.append(f"{model}: не JSON ({e})")
+                msg = r.json()["choices"][0].get("message", {}) if r.headers.get("content-type", "").startswith("application/json") else {}
+                errors.append(f"{model}: не JSON ({e}); ответ: {str(msg.get('content') or msg.get('refusal') or r.text)[:200]!r}")
                 break
     return None, "; ".join(errors)
 
@@ -253,7 +254,9 @@ def analyze(video, note=""):
     data, model = ask_llm(times, frames, transcript, note)
     if data is None:
         log(f"ИИ не ответил ({model}) — собираю без ИИ")
+        err = model
         data, model = fallback(transcript, note, frames), None
+        data["llm_error"] = err
     try:
         idx = int(data.get("cover_frame", 0))
     except (TypeError, ValueError):
@@ -341,7 +344,7 @@ def main():
         print(json.dumps(data, ensure_ascii=False, indent=1))
         # Для самопроверки в Actions: результат видно в аннотациях запуска.
         if os.environ.get("GITHUB_ACTIONS"):
-            short = json.dumps({k: data.get(k) for k in ("model", "title", "who", "tiktok_text")}, ensure_ascii=False)
+            short = json.dumps({k: data.get(k) for k in ("model", "llm_error", "title", "who", "about", "cover_frame", "tiktok_text")}, ensure_ascii=False)
             print(f"::notice title=describe::{short.replace(chr(10), ' ')}")
     else:
         ap.error("нужен --payload, --farm или --video")

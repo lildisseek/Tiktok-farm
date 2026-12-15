@@ -24,13 +24,17 @@ const exists = (p: string) => access(p).then(() => true, () => false);
 
 /** Озвучивает все реплики. Уже озвученные (тот же текст и голос) пропускает. */
 export async function ttsEpisode(script: Script): Promise<void> {
+  return ttsLines(script.id, script.lines);
+}
+
+export async function ttsLines(id: string, lines: { who: string; text: string }[]): Promise<void> {
   const voices = await loadVoices();
   const jobs: { name: string; text: string; model: string; pitch: number; speed: number }[] = [];
 
-  for (const [i, l] of script.lines.entries()) {
+  for (const [i, l] of lines.entries()) {
     const v = voices[l.who];
     if (!v) throw new Error(`Нет голоса для "${l.who}" в voices.json`);
-    const name = audioName(script.id, i, l.who);
+    const name = audioName(id, i, l.who);
     const meta = path.resolve("public/audio", `${name}.json`);
     if ((await exists(meta)) && (await exists(meta.replace(/\.json$/, ".mp3")))) {
       const old = JSON.parse(await readFile(meta, "utf8")) as LineAudio;

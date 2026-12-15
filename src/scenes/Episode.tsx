@@ -116,7 +116,7 @@ const SponsorCard: React.FC<{ asset: string }> = ({ asset }) => {
 };
 
 /** Видео-баннер по центру, ~92% ширины кадра, со своим звуком. Фон баннера уже прозрачный (webm с альфой). */
-const SponsorVideo: React.FC<{ asset: string }> = ({ asset }) => (
+export const SponsorVideo: React.FC<{ asset: string }> = ({ asset }) => (
   <AbsoluteFill style={{ justifyContent: "center", alignItems: "center" }}>
     <OffthreadVideo
       src={staticFile(`brands/${asset}`)}

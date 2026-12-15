@@ -5,8 +5,9 @@ import path from "node:path";
 import { bundle } from "@remotion/bundler";
 import { renderMedia, selectComposition } from "@remotion/renderer";
 import type { Script } from "../src/schema";
+import { WhatIf, whatIfLines } from "../src/whatif";
 import { isVideoAsset, type Timeline } from "../src/timeline";
-import { loadVoices, ttsEpisode } from "../src/tts";
+import { loadVoices, ttsEpisode, ttsLines } from "../src/tts";
 import { durationOf } from "../src/timing";
 import { codedBackgrounds, bgKey } from "../src/scenes/Backgrounds";
 import { claim, finish, parseScript, readIndex, recoverStale, updateIndex } from "../src/queue";
@@ -47,19 +48,30 @@ async function stage(id: string, name: string, note = "") {
   log(`[stage] ${id}: ${name}${note ? ` — ${note}` : ""}`);
 }
 
-function caption(s: Script): string {
+type Item = { kind: "dialog"; id: string; script: Script } | { kind: "whatif"; id: string; story: WhatIf };
+const sponsorOf = (it: Item) => (it.kind === "dialog" ? it.script.sponsor : it.story.sponsor);
+
+// Хештеги: 8–12, смесь нишевых и общих. Свои — в переменной HASHTAGS, они идут первыми.
+const FORMAT_TAGS: Record<Item["kind"], string[]> = {
+  dialog: ["#мультик", "#юмор"],
+  whatif: ["#чтоесли", "#страшилки", "#мистика", "#истории", "#анимация", "#мультик", "#жуть", "#fyp"],
+};
+
+function caption(it: Item): string {
   // || а не ??: пустая переменная HASHTAGS приходит из workflow как "", и тогда нужны теги по умолчанию
-  const tags = (process.env.HASHTAGS || "#мультик #юмор").split(/\s+/).filter(Boolean);
-  for (const t of REQUIRED_TAGS) if (!tags.includes(t)) tags.push(t);
-  const hook = s.lines[0].text;
-  return `${hook}\n\n${tags.join(" ")}`.slice(0, 2200);
+  const own = (process.env.HASHTAGS || "").split(/\s+/).filter((t) => t.startsWith("#"));
+  const tags: string[] = [];
+  for (const t of [...REQUIRED_TAGS, ...own, ...FORMAT_TAGS[it.kind]]) if (!tags.includes(t)) tags.push(t);
+  const hook = it.kind === "dialog" ? it.script.lines[0].text : it.story.hook;
+  const tail = it.kind === "whatif" ? "\nА ты бы что сделал? Пиши в комментах 👇" : "";
+  return `${hook}${tail}\n\n${tags.slice(0, 12).join(" ")}`.slice(0, 2200);
 }
 
 /**
  * "windrop/" (папка) -> конкретный баннер из неё, который выходил реже всех (по index.json).
  * Так баннеры чередуются сами, а сценарии не надо править.
  */
-async function resolveSponsor(s: Script): Promise<Script> {
+async function resolveSponsor<T extends { sponsor?: { asset: string } }>(s: T): Promise<T> {
   if (!s.sponsor || !s.sponsor.asset.endsWith("/")) return s;
   const dir = s.sponsor.asset;
   const files = (await readdir(path.resolve("public/brands", dir)))
@@ -81,6 +93,15 @@ async function ensureBannerMeta(asset: string) {
   await writeFile(meta, JSON.stringify({ dur: await durationOf(file) }));
 }
 
+async function preflightWhatIf(w: WhatIf) {
+  const voices = await loadVoices();
+  if (!voices.narrator) throw new Error('Нет голоса "narrator" в voices.json');
+  if (w.cliff >= w.beats.length - 1) throw new Error("cliff должен стоять до последнего бита");
+  if (w.sponsor && !(await exists(path.resolve("public/brands", w.sponsor.asset)))) {
+    throw new Error(`Баннер public/brands/${w.sponsor.asset} не найден`);
+  }
+}
+
 /** Всё, что может сломать рендер, проверяем до озвучки. */
 async function preflight(s: Script) {
   const voices = await loadVoices();
@@ -99,7 +120,7 @@ async function preflight(s: Script) {
   }
 }
 
-type Job = { file: string; script: Script };
+type Job = { file: string; item: Item };
 
 async function main() {
   const recovered = await recoverStale(STALE_MIN);
@@ -118,18 +139,29 @@ async function main() {
     });
     await stage(id, "claimed");
     try {
-      const parsed = parseScript(c.raw);
-      if (parsed.id !== id) throw new Error("id в файле не совпадает");
-      const script = await resolveSponsor(parsed);
-      await preflight(script);
-      if (script.sponsor) {
-        await ensureBannerMeta(script.sponsor.asset);
-        await updateIndex(id, { sponsorAsset: script.sponsor.asset });
+      let item: Item;
+      if ((c.raw as { format?: string } | null)?.format === "whatif") {
+        const story = await resolveSponsor(WhatIf.parse(c.raw));
+        if (story.id !== id) throw new Error("id в файле не совпадает");
+        await preflightWhatIf(story);
+        item = { kind: "whatif", id, story };
+      } else {
+        const parsed = parseScript(c.raw);
+        if (parsed.id !== id) throw new Error("id в файле не совпадает");
+        const script = await resolveSponsor(parsed);
+        await preflight(script);
+        item = { kind: "dialog", id, script };
+      }
+      const sp = sponsorOf(item);
+      if (sp) {
+        await ensureBannerMeta(sp.asset);
+        await updateIndex(id, { sponsorAsset: sp.asset });
       }
       await stage(id, "tts");
-      await ttsEpisode(script);
-      log(`TTS ok: ${script.id} (${script.lines.length} реплик)${script.sponsor ? `, баннер ${script.sponsor.asset}` : ""}`);
-      jobs.push({ file: c.file, script });
+      if (item.kind === "dialog") await ttsEpisode(item.script);
+      else await ttsLines(id, whatIfLines(item.story).map((text) => ({ who: "narrator", text })));
+      log(`TTS ok: ${id}${sp ? `, баннер ${sp.asset}` : ""}`);
+      jobs.push({ file: c.file, item });
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       log(`FAIL ${c.file}: ${msg}`);
@@ -144,17 +176,20 @@ async function main() {
   }
 
   // 2. Бандл один на запуск.
-  for (const j of jobs) await stage(j.script.id, "bundle");
+  for (const j of jobs) await stage(j.item.id, "bundle");
   const serveUrl = await bundle({ entryPoint: path.resolve("src/index.ts"), publicDir: path.resolve("public") });
   await mkdir("out", { recursive: true });
 
   // 3. Рендер + постинг.
-  for (const { file, script } of jobs) {
-    const id = script.id;
+  for (const { file, item } of jobs) {
+    const id = item.id;
     try {
       await stage(id, "render");
-      const inputProps = { script, timeline: null };
-      const composition = await selectComposition({ serveUrl, id: "Episode", inputProps });
+      const [compId, inputProps] =
+        item.kind === "dialog"
+          ? (["Episode", { script: item.script, timeline: null }] as const)
+          : (["WhatIf", { story: item.story, timeline: null }] as const);
+      const composition = await selectComposition({ serveUrl, id: compId, inputProps });
       const out = path.resolve("out", `${id}.mp4`);
       let lastBucket = -1;
       await renderMedia({
@@ -185,7 +220,7 @@ async function main() {
       try {
         const r = await postWithFallback(
           out,
-          { caption: caption(script), durationSec, branded: !!script.sponsor, coverMs },
+          { caption: caption(item), durationSec, branded: !!sponsorOf(item), coverMs },
           (m) => log(`${id}: ${m}`),
         );
         await updateIndex(id, {
@@ -193,7 +228,7 @@ async function main() {
           publishId: r.publishId, postStatus: r.status, postId: r.postId,
           error: r.fallbackError ? `direct не удался, ушло в черновик: ${r.fallbackError}` : undefined,
         });
-        if (r.mode === "inbox") await saveCaption(id, caption(script));
+        if (r.mode === "inbox") await saveCaption(id, caption(item));
         await stage(id, "done", `${r.mode}${r.fallbackError ? " (fallback to draft)" : ""}, ${r.status}`);
         await finish(file, "done");
       } catch (e) {

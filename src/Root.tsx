@@ -2,6 +2,64 @@ import { Composition, getRemotionEnvironment, staticFile, type CalculateMetadata
 import { Episode, type EpisodeProps } from "./scenes/Episode";
 import { audioName, buildTimeline, estimateAudio, FPS, isVideoAsset, type LineAudio } from "./timeline";
 import type { Script } from "./schema";
+import { WhatIfEpisode, type WhatIfProps } from "./scenes/WhatIfEpisode";
+import { buildWhatIfTimeline, whatIfLines, type WhatIf } from "./whatif";
+
+/** Общая загрузка озвучки из public/audio/<name>.json; в Studio без неё — примерные длительности. */
+async function loadAudios(id: string, lines: { who: string; text: string }[], abortSignal: AbortSignal) {
+  const rendering = getRemotionEnvironment().isRendering;
+  return Promise.all(
+    lines.map(async (line, i) => {
+      const name = audioName(id, i, line.who);
+      try {
+        const res = await fetch(staticFile(`audio/${name}.json`), { signal: abortSignal });
+        if (!res.ok) throw new Error(String(res.status));
+        const a = (await res.json()) as LineAudio;
+        return { ...a, file: `audio/${name}.mp3` };
+      } catch (e) {
+        if (rendering) throw new Error(`Нет озвучки ${name}: ${(e as Error).message}`);
+        return { ...estimateAudio(line.text), file: null };
+      }
+    }),
+  );
+}
+
+async function loadBannerDur(asset: string | undefined, abortSignal: AbortSignal) {
+  if (!asset || !isVideoAsset(asset)) return undefined;
+  try {
+    const r = await fetch(staticFile(`brands/${asset}.json`), { signal: abortSignal });
+    return ((await r.json()) as { dur: number }).dur;
+  } catch {
+    if (getRemotionEnvironment().isRendering) throw new Error(`Нет длительности баннера ${asset}`);
+    return undefined;
+  }
+}
+
+const calcWhatIf: CalculateMetadataFunction<WhatIfProps> = async ({ props, abortSignal }) => {
+  const { story } = props;
+  const lines = whatIfLines(story).map((text) => ({ who: "narrator", text }));
+  const audios = await loadAudios(story.id, lines, abortSignal);
+  const timeline = buildWhatIfTimeline(story, audios, await loadBannerDur(story.sponsor?.asset, abortSignal));
+  return { durationInFrames: Math.max(1, Math.ceil(timeline.total * FPS)), props: { ...props, timeline } };
+};
+
+const sampleWhatIf: WhatIf = {
+  id: "wi_001",
+  format: "whatif",
+  hook: "Что если ночью твой холодильник заговорит?",
+  hookScene: "kitchen-night",
+  beats: [
+    { text: "Три часа ночи. Ты идёшь за водой.", scene: "kitchen-night" },
+    { text: "Открываешь дверцу, а свет не включается.", scene: "fridge" },
+    { text: "И тихий голос изнутри говорит: опять ты.", scene: "fridge-eyes", emph: "опять" },
+    { text: "Утром ты проверяешь камеру на кухне.", scene: "phone" },
+    { text: "На записи ты стоишь у холодильника. Два часа. Не двигаясь.", scene: "cctv", emph: "Два" },
+    { text: "А он всё это время тебе что-то рассказывал.", scene: "fridge-eyes" },
+    { text: "Ты бы открыл дверцу снова?", scene: "question" },
+  ],
+  cliff: 4,
+  sponsor: { asset: "windrop/banner_two.webm" },
+};
 
 /**
  * Таймлайн считается здесь, а не в компоненте:
@@ -61,6 +119,17 @@ const sample: Script = {
 };
 
 export const Root: React.FC = () => (
+  <>
+  <Composition
+    id="WhatIf"
+    component={WhatIfEpisode}
+    fps={FPS}
+    width={1080}
+    height={1920}
+    durationInFrames={1}
+    defaultProps={{ story: sampleWhatIf, timeline: null }}
+    calculateMetadata={calcWhatIf}
+  />
   <Composition
     id="Episode"
     component={Episode}
@@ -71,4 +140,5 @@ export const Root: React.FC = () => (
     defaultProps={{ script: sample, timeline: null }}
     calculateMetadata={calculateMetadata}
   />
+  </>
 );

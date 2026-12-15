@@ -5,7 +5,9 @@ import type { Seg } from "../timeline";
 const COLORS = { left: "#FFD54A", right: "#7FE3FF" };
 
 /** Вшитые субтитры: страницы по 2–4 слова, текущее слово подсвечено. Страница не переходит между репликами. */
-export const Captions: React.FC<{ segments: Seg[]; leftWho: string }> = ({ segments, leftWho }) => {
+export const Captions: React.FC<{ segments: Seg[]; leftWho: string; top?: number; fontSize?: number }> = ({
+  segments, leftWho, top = 640, fontSize = 84,
+}) => {
   const { fps } = useVideoConfig();
   return (
     <>
@@ -27,7 +29,7 @@ export const Captions: React.FC<{ segments: Seg[]; leftWho: string }> = ({ segme
           const dur = Math.max(1, Math.round(((endMs - p.startMs) / 1000) * fps));
           return (
             <Sequence key={`${seg.idx}-${pi}`} from={from} durationInFrames={dur} layout="none">
-              <Page tokens={p.tokens} startMs={p.startMs} color={color} />
+              <Page tokens={p.tokens} startMs={p.startMs} color={color} top={top} fontSize={fontSize} />
             </Sequence>
           );
         });
@@ -40,16 +42,18 @@ const Page: React.FC<{
   tokens: { text: string; fromMs: number; toMs: number }[];
   startMs: number;
   color: string;
-}> = ({ tokens, startMs, color }) => {
+  top: number;
+  fontSize: number;
+}> = ({ tokens, startMs, color, top, fontSize }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const ms = startMs + (frame / fps) * 1000;
   return (
-    <AbsoluteFill style={{ top: 640, height: 400, alignItems: "center", justifyContent: "center", padding: "0 90px" }}>
+    <AbsoluteFill style={{ top, height: 400, alignItems: "center", justifyContent: "center", padding: "0 90px" }}>
       <div
         style={{
           fontFamily: "Arial Black, Arial, sans-serif",
-          fontSize: 84,
+          fontSize,
           fontWeight: 900,
           lineHeight: 1.15,
           textAlign: "center",

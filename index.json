@@ -12,5 +12,18 @@
     "publishId": "v_inbox_file~v2.7718286554178914326",
     "postStatus": "SEND_TO_USER_INBOX",
     "error": "direct не удался, ушло в черновик: TikTok /post/publish/video/init/: 403 unaudited_client_can_only_post_to_private_accounts Please review our integration guidelines at https://developers.tiktok.com/doc/content-sharing-guidelines/ log_id=2026121205351901295A40058949547187"
+  },
+  {
+    "id": "ep_002",
+    "file": "ep_002.json",
+    "status": "posted",
+    "attempts": 1,
+    "claimedAt": "2026-12-15T01:50:48.420Z",
+    "sponsorAsset": "windrop/banner_five.webm",
+    "renderedAt": "2026-12-15T01:51:40.300Z",
+    "durationSec": 16.7,
+    "postedAt": "2026-12-15T01:51:55.224Z",
+    "publishId": "v_inbox_file~v2.7719342159262107670",
+    "postStatus": "SEND_TO_USER_INBOX"
   }
 ]

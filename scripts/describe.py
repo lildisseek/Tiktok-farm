@@ -49,7 +49,7 @@ SYSTEM = """Ты редактор TikTok-аккаунта с короткими 
  "series": "название сериала или рубрики, если понятно из кадров, речи или подсказки, иначе пустая строка",
  "who": "кто в серии: главные персонажи, как они выглядят и кто они. 1 строка",
  "about": "о чём серия, чем кончается. 1–2 предложения, спойлеры можно, это для команды",
- "title": "надпись на обложку: 2–5 слов, интрига, без спойлера концовки, без эмодзи и кавычек",
+ "title": "надпись на обложку: 2–6 слов в две строки через |, вторая строка — удар. Интрига без спойлера концовки, без эмодзи и кавычек. Пример: ОН ВЕРНУЛСЯ|НО ЭТО НЕ ОН",
  "description": "текст поста в TikTok: 1–2 коротких предложения-крючка без спойлера концовки и вопрос зрителю для комментариев. Разговорно. Без слов «захватывающий», «погрузитесь», «невероятный», без эмодзи в начале",
  "hashtags": ["5–7 тематических хештегов, кириллица или латиница, без #shm_project и #WinDrop"],
  "cover_frame": 0
@@ -78,8 +78,8 @@ def frame_at(video, sec) -> Image.Image:
     return Image.open(io.BytesIO(data)).convert("RGB")
 
 
-def sample_frames(video, dur):
-    times = [round(dur * (i + 0.5) / N_FRAMES, 2) for i in range(N_FRAMES)]
+def sample_frames(video, dur, words=()):
+    times = [quiet_time(round(dur * (i + 0.5) / N_FRAMES, 2), list(words), dur) for i in range(N_FRAMES)]
     return times, [frame_at(video, t) for t in times]
 
 
@@ -100,20 +100,38 @@ def contact_sheet(frames, times) -> str:
     return base64.b64encode(buf.getvalue()).decode()
 
 
-def transcribe(video) -> str:
+def transcribe(video):
+    """Текст речи и интервалы слов (по ним ищем кадры без вшитых субтитров)."""
     try:
         import numpy as np
         from faster_whisper import WhisperModel
     except Exception as e:
         log(f"whisper недоступен: {e}")
-        return ""
+        return "", []
     raw = ff("-i", video, "-ac", "1", "-ar", "16000", "-f", "s16le", "-", capture=True)
     if not raw:
-        return ""
+        return "", []
     audio = np.frombuffer(raw, np.int16).astype(np.float32) / 32768.0
     model = WhisperModel(os.environ.get("WHISPER_MODEL", "base"), device="cpu", compute_type="int8")
-    segs, _ = model.transcribe(audio, language=os.environ.get("WHISPER_LANG", "ru"), vad_filter=True)
-    return " ".join(s.text.strip() for s in segs).strip()
+    segs, _ = model.transcribe(audio, language=os.environ.get("WHISPER_LANG", "ru"), vad_filter=True, word_timestamps=True)
+    segs = list(segs)
+    words = [(w.start, w.end) for sg in segs for w in (sg.words or [])]
+    return " ".join(sg.text.strip() for sg in segs).strip(), words
+
+
+def quiet_time(t, words, dur, reach=1.5):
+    """Ближайший к t момент тишины (≥0.25 с между словами): там обычно нет субтитров."""
+    if not words:
+        return t
+    gaps = [(0.0, words[0][0])] + [(a[1], b[0]) for a, b in zip(words, words[1:])] + [(words[-1][1], dur)]
+    best = None
+    for a, b in gaps:
+        if b - a < 0.25:
+            continue
+        c = min(max(t, a + 0.1), b - 0.1)
+        if abs(c - t) <= reach and (best is None or abs(c - t) < abs(best - t)):
+            best = c
+    return round(float(best), 2) if best is not None else t
 
 
 def ask_llm(times, frames, transcript, note):
@@ -169,8 +187,8 @@ def sharpness(img: Image.Image) -> float:
 
 def fallback(transcript, note, frames):
     first = re.split(r"(?<=[.!?…])\s+", transcript.strip())[0] if transcript else ""
-    words = (first or note).split()
-    title = " ".join(words[:5]) if words else "Смотри до конца"
+    # Обрезок фразы на обложке хуже, чем ничего: без ИИ надпись только из подсказки к видео.
+    title = note if note and len(note) <= 32 else ""
     best = max(range(1, len(frames)), key=lambda i: sharpness(frames[i])) if len(frames) > 1 else 0
     return {"series": note, "who": "", "about": transcript[:300],
             "title": title, "description": (first or note or "Чем, по-твоему, это кончится?") +
@@ -222,27 +240,41 @@ def wrap(draw, text, f, maxw):
 
 
 def make_cover(img: Image.Image, title: str, dest: str):
+    """Кадр чуть крупнее, низ затемнён, надпись капсом в 1–3 строки: белая + последняя жёлтая.
+    Всё внутри зоны 3:4 (y 240–1680) — так обложку режет сетка профиля. Затемнённый низ заодно
+    прячет вшитые субтитры ролика."""
+    from PIL import ImageEnhance
     im = fit_cover(img)
-    if title:
-        # Затемнение сверху, чтобы надпись читалась на любом кадре.
+    # крупнее и выше: середина кадра (где обычно персонаж) уходит в центр зоны 3:4, низ — под надпись
+    big = im.resize((int(W * 1.12), int(H * 1.12)), Image.LANCZOS)
+    im = Image.new("RGB", (W, H), (0, 0, 0))
+    im.paste(big.crop((int(W * 0.06), 160, int(W * 0.06) + W, min(big.height, 160 + H))), (0, 0))
+    im = ImageEnhance.Contrast(ImageEnhance.Brightness(im).enhance(1.08)).enhance(1.08)
+    lines = [l.strip().upper().strip(" .«»\"") for l in re.split(r"\||\n", title or "") if l.strip()]
+    if len(lines) == 1 and len(lines[0]) > 14:  # одна длинная строка → две по словам
+        w = lines[0].split()
+        k = max(1, len(w) // 2)
+        lines = [" ".join(w[:k]), " ".join(w[k:])]
+    if lines:
         shade = Image.new("L", (W, H), 0)
         sd = ImageDraw.Draw(shade)
-        for y in range(1100):
-            sd.line([(0, y), (W, y)], fill=int(170 * (1 - y / 1100) ** 1.4))
+        for y in range(H):
+            a = 0 if y < 1060 else min(250, int(250 * ((y - 1060) / 170) ** 1.2))
+            sd.line([(0, y), (W, y)], fill=a)
         im = Image.composite(Image.new("RGB", (W, H), (0, 0, 0)), im, shade)
         d = ImageDraw.Draw(im)
-        text = title.upper().strip(" .!«»\"")
-        for size in range(150, 70, -6):
+        size = 150
+        while size > 60:
             f = font(size)
-            lines = wrap(d, text, f, 960)
-            if len(lines) <= 3 and all(d.textlength(l, font=f) <= 960 for l in lines):
+            if all(d.textlength(l, font=f) <= 980 for l in lines):
                 break
-        lh = int(size * 1.08)
-        # Сетка профиля TikTok режет обложку до 3:4 по центру (y 240..1680) — надпись внутри неё.
-        y = 330
-        for line in lines:
-            d.text((W // 2, y), line, font=f, fill=(255, 213, 74), anchor="ma",
-                   stroke_width=max(6, size // 13), stroke_fill=(0, 0, 0))
+            size -= 4
+        lh = int(size * 1.06)
+        y = 1250 if len(lines) <= 2 else 1190
+        for i, line in enumerate(lines):
+            last = i == len(lines) - 1 and len(lines) > 1
+            d.text((W // 2 + 0, y + 6), line, font=f, fill=(0, 0, 0), anchor="ma")
+            d.text((W // 2, y), line, font=f, fill=(255, 213, 74) if last else (255, 255, 255), anchor="ma")
             y += lh
     im.save(dest, "JPEG", quality=92)
     return dest
@@ -264,9 +296,9 @@ def send_result(chat, thread, cover, head_lines, tiktok_text):
 
 def analyze(video, note=""):
     dur = duration(video)
-    times, frames = sample_frames(video, dur)
-    log(f"видео {dur:.1f} с, кадров {len(frames)}")
-    transcript = transcribe(video)
+    transcript, words = transcribe(video)
+    times, frames = sample_frames(video, dur, words)
+    log(f"видео {dur:.1f} с, кадры на {times}")
     log(f"речь: {transcript[:200]!r}")
     data, model = ask_llm(times, frames, transcript, note)
     if data is None:
@@ -331,8 +363,10 @@ def run_farm(outdir: str):
     for meta_path in sorted(glob.glob(os.path.join(outdir, "*.tg.json"))):
         meta = json.load(open(meta_path, encoding="utf-8"))
         video = os.path.join(outdir, f"{meta['id']}.mp4")
-        cover = make_cover(frame_at(video, float(meta.get("coverSec", 1))), "",
-                           os.path.join(outdir, f"{meta['id']}.cover.jpg"))
+        cover = meta.get("cover")
+        if not cover or not os.path.exists(cover):
+            cover = make_cover(frame_at(video, float(meta.get("coverSec", 1))), "",
+                               os.path.join(outdir, f"{meta['id']}.frame-cover.jpg"))
         where = "черновик: TikTok → Входящие → Системные уведомления" if meta.get("mode") == "inbox" \
             else "опубликовано напрямую"
         head = [f"🎬 <b>{tg.esc(meta.get('title') or meta['id'])}</b>", f"📥 {where}", f"🆔 {tg.esc(meta['id'])}"]

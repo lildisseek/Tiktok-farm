@@ -43,6 +43,7 @@ const calcWhatIf: CalculateMetadataFunction<WhatIfProps> = async ({ props, abort
   return { durationInFrames: Math.max(1, Math.ceil(timeline.total * FPS)), props: { ...props, timeline } };
 };
 
+import { WhatIfCover } from "./scenes/WhatIfCover";
 import sampleJson from "./sample-whatif.json";
 const sampleWhatIf: WhatIf = WhatIfSchema.parse({ ...sampleJson, sponsor: { asset: "windrop/banner_two.webm" } });
 
@@ -105,6 +106,15 @@ const sample: Script = {
 
 export const Root: React.FC = () => (
   <>
+  <Composition
+    id="WhatIfCover"
+    component={WhatIfCover}
+    fps={FPS}
+    width={1080}
+    height={1920}
+    durationInFrames={1}
+    defaultProps={{ story: { ...sampleWhatIf, cover: "ОН ВЕРНУЛСЯ|НО ЭТО НЕ ОН" } }}
+  />
   <Composition
     id="WhatIf"
     component={WhatIfEpisode}

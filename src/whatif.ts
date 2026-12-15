@@ -52,8 +52,19 @@ export const WhatIf = z.object({
   cliff: z.number().int().min(1),
   sponsor: z.object({ asset: z.string() }).optional(),
   publishAt: z.string().optional(),
+  /** Надпись на обложку: 2–6 слов, строки через «|», последняя строка выделяется цветом. Пример: "ОН ВЕРНУЛСЯ|НО ЭТО НЕ ОН". */
+  cover: z.string().max(48).optional(),
 });
 export type WhatIf = z.infer<typeof WhatIf>;
+
+/** Кадр для обложки: самый жуткий бит (рентген в красном свете → красный свет → бит перед баннером). */
+export function coverBeat(w: WhatIf): number {
+  const i = w.beats.findIndex((b) => b.xray && b.light === "red");
+  if (i >= 0) return i;
+  const r = w.beats.findIndex((b) => b.light === "red");
+  if (r >= 0) return r;
+  return Math.min(w.cliff, w.beats.length - 1);
+}
 export type Beat = z.infer<typeof Beat>;
 
 /** Все фразы для озвучки: [0] — крючок, дальше биты. */

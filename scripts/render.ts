@@ -3,7 +3,7 @@
 import { access, appendFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { bundle } from "@remotion/bundler";
-import { renderMedia, selectComposition } from "@remotion/renderer";
+import { renderMedia, renderStill, selectComposition } from "@remotion/renderer";
 import type { Script } from "../src/schema";
 import { WhatIf, whatIfLines } from "../src/whatif";
 import { isVideoAsset, type Timeline } from "../src/timeline";
@@ -206,6 +206,18 @@ async function main() {
         },
       });
       const durationSec = Math.round((composition.durationInFrames / composition.fps) * 10) / 10;
+      // Отдельная обложка: чистый кадр самого жуткого момента + крупная надпись (для бота и ручной загрузки в TikTok).
+      let coverFile: string | undefined;
+      if (item.kind === "whatif") {
+        try {
+          const coverComp = await selectComposition({ serveUrl, id: "WhatIfCover", inputProps: { story: item.story } });
+          coverFile = path.resolve("out", `${id}.cover.jpg`);
+          await renderStill({ composition: coverComp, serveUrl, inputProps: { story: item.story }, output: coverFile, imageFormat: "jpeg", jpegQuality: 92 });
+        } catch (e) {
+          log(`${id}: обложка не собралась: ${e instanceof Error ? e.message : e}`);
+          coverFile = undefined;
+        }
+      }
       await updateIndex(id, { status: "rendered", renderedAt: new Date().toISOString(), durationSec });
       log(`render ok: ${out} (${durationSec}s)`);
 
@@ -236,7 +248,7 @@ async function main() {
         await writeFile(
           path.resolve("out", `${id}.tg.json`),
           JSON.stringify({
-            id, mode: r.mode, coverSec: coverMs / 1000, caption: caption(item),
+            id, mode: r.mode, coverSec: coverMs / 1000, cover: coverFile, caption: caption(item),
             title: item.kind === "whatif" ? item.story.hook : id,
           }),
         );

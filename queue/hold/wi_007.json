@@ -1,0 +1,93 @@
+{
+  "id": "wi_007",
+  "format": "whatif",
+  "hook": "Что если тебе звонят с твоего же номера ровно в 3:33?",
+  "hookScene": "apartment",
+  "cover": "ЗВОНИТ|ТВОЙ ЖЕ НОМЕР",
+  "beats": [
+    {
+      "text": "Три часа тридцать три минуты. Звонит телефон.",
+      "scene": "apartment",
+      "hero": "idle",
+      "light": "dark"
+    },
+    {
+      "text": "На экране — твой собственный номер.",
+      "scene": "phone",
+      "hero": "none",
+      "screen": "Входящий вызов: Мой номер"
+    },
+    {
+      "text": "Ты берёшь трубку. Там тишина и чьё-то дыхание.",
+      "scene": "apartment",
+      "hero": "look",
+      "light": "dark",
+      "emph": "дыхание"
+    },
+    {
+      "text": "Потом голос. Твой голос: «Не выходи из комнаты».",
+      "scene": "apartment",
+      "hero": "scared",
+      "light": "dark",
+      "shot": "close",
+      "emph": "Не выходи"
+    },
+    {
+      "text": "Из коридора слышно, как в двери поворачивается ключ.",
+      "scene": "corridor",
+      "hero": "none",
+      "light": "dark",
+      "sfx": "door_knock_creak",
+      "emph": "ключ"
+    },
+    {
+      "text": "Кто-то заходит в квартиру и идёт к твоей комнате.",
+      "scene": "corridor",
+      "hero": "none",
+      "light": "flicker",
+      "sfx": "running_steps",
+      "emph": "идёт"
+    },
+    {
+      "text": "Шаги замирают у двери. Ручка медленно опускается.",
+      "scene": "corridor",
+      "hero": "none",
+      "light": "dark",
+      "emph": "Ручка"
+    },
+    {
+      "text": "Свет мигает. В проёме стоит высокая тень без лица.",
+      "scene": "corridor",
+      "hero": "none",
+      "light": "flicker",
+      "thing": "shadow",
+      "shot": "close",
+      "emph": "без лица",
+      "sfx": "monster_howl"
+    },
+    {
+      "text": "Телефон снова звонит. С твоего номера.",
+      "scene": "phone",
+      "hero": "none",
+      "screen": "Входящий вызов: Мой номер"
+    },
+    {
+      "text": "«Я же сказал — не выходи. Теперь он знает, где ты».",
+      "scene": "apartment",
+      "hero": "scared",
+      "light": "red",
+      "thing": "shadow",
+      "emph": "знает"
+    },
+    {
+      "text": "Ты бы ответил на этот звонок?",
+      "scene": "question",
+      "hero": "none"
+    }
+  ],
+  "cliff": 5,
+  "sponsor": {
+    "asset": "windrop/"
+  },
+  "coverBeat": 7
+}

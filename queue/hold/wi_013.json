@@ -1,0 +1,83 @@
+{
+  "id": "wi_013",
+  "format": "whatif",
+  "hook": "Что если мама прислала голосовое из твоей квартиры?",
+  "hookScene": "street-fog",
+  "cover": "ГОЛОСОВОЕ|ИЗ МОЕЙ КВАРТИРЫ",
+  "beats": [
+    {
+      "text": "Ты на работе. Мама присылает голосовое.",
+      "scene": "phone",
+      "hero": "none",
+      "screen": "Мама: голосовое сообщение, 0:14"
+    },
+    {
+      "text": "Там тишина. Потом скрипит дверь.",
+      "scene": "apartment",
+      "hero": "none",
+      "light": "dark",
+      "sfx": "door_knock_creak",
+      "emph": "скрипит"
+    },
+    {
+      "text": "Ты узнаёшь этот скрип. Это твоя дверь.",
+      "scene": "street-fog",
+      "hero": "look",
+      "emph": "твоя"
+    },
+    {
+      "text": "А потом шёпот: «Он скоро придёт. Спрячься под кровать».",
+      "scene": "apartment",
+      "hero": "none",
+      "light": "dark",
+      "emph": "под кровать"
+    },
+    {
+      "text": "Ты пишешь маме. Она отвечает сразу.",
+      "scene": "phone",
+      "hero": "none",
+      "screen": "Я дома, у себя. Ничего я тебе не отправляла"
+    },
+    {
+      "text": "Ты едешь домой. Дверь в квартиру приоткрыта.",
+      "scene": "corridor",
+      "hero": "look",
+      "light": "dark",
+      "emph": "приоткрыта"
+    },
+    {
+      "text": "Внутри тихо. Кровать заправлена. Под ней — темнота.",
+      "scene": "apartment",
+      "hero": "look",
+      "light": "dark"
+    },
+    {
+      "text": "Из темноты выпрямляется кто-то высокий.",
+      "scene": "apartment",
+      "hero": "scared",
+      "light": "flicker",
+      "thing": "shadow",
+      "emph": "высокий",
+      "sfx": "monster_howl"
+    },
+    {
+      "text": "И говорит маминым голосом: «Я же просила — спрячься».",
+      "scene": "apartment",
+      "hero": "none",
+      "light": "red",
+      "thing": "shadow",
+      "shot": "close",
+      "emph": "просила"
+    },
+    {
+      "text": "Ты бы поехал домой?",
+      "scene": "question",
+      "hero": "none"
+    }
+  ],
+  "cliff": 5,
+  "sponsor": {
+    "asset": "windrop/"
+  },
+  "coverBeat": 7
+}

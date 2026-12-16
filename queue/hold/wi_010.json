@@ -1,0 +1,91 @@
+{
+  "id": "wi_010",
+  "format": "whatif",
+  "hook": "Что если тебе пишут из пустой квартиры напротив?",
+  "hookScene": "corridor",
+  "cover": "КВАРТИРА ПУСТАЯ|НО МНЕ ПИШУТ",
+  "beats": [
+    {
+      "text": "Квартира напротив пустая, сколько ты себя помнишь.",
+      "scene": "stairwell",
+      "hero": "look"
+    },
+    {
+      "text": "Ночью приходит сообщение с незнакомого номера.",
+      "scene": "phone",
+      "hero": "none",
+      "screen": "Привет, сосед. Можешь не ходить так громко? Я сплю"
+    },
+    {
+      "text": "Ты живёшь один. И ты сидишь в тишине.",
+      "scene": "apartment",
+      "hero": "idle",
+      "light": "dark",
+      "emph": "один"
+    },
+    {
+      "text": "Через минуту — ещё одно.",
+      "scene": "phone",
+      "hero": "none",
+      "screen": "Ты стоишь у двери. Я вижу тебя в глазок"
+    },
+    {
+      "text": "Ты смотришь в глазок. Дверь напротив открыта.",
+      "scene": "stairwell",
+      "hero": "none",
+      "light": "dark",
+      "emph": "открыта"
+    },
+    {
+      "text": "В проёме стоит кто-то высокий. И машет тебе.",
+      "scene": "stairwell",
+      "hero": "none",
+      "light": "flicker",
+      "thing": "shadow",
+      "shot": "close",
+      "emph": "машет"
+    },
+    {
+      "text": "Телефон вибрирует.",
+      "scene": "phone",
+      "hero": "none",
+      "screen": "Не бойся. Можно я зайду?"
+    },
+    {
+      "text": "Ручка на твоей двери медленно опускается.",
+      "scene": "corridor",
+      "hero": "scared",
+      "light": "dark",
+      "sfx": "door_knock_creak",
+      "emph": "опускается"
+    },
+    {
+      "text": "Ты держишь дверь до самого утра.",
+      "scene": "corridor",
+      "hero": "scared",
+      "light": "dark",
+      "sfx": "door_knocks"
+    },
+    {
+      "text": "Утром дверь напротив опечатана. Пломбе десять лет.",
+      "scene": "stairwell",
+      "hero": "look",
+      "emph": "десять лет"
+    },
+    {
+      "text": "И последнее сообщение.",
+      "scene": "phone",
+      "hero": "none",
+      "screen": "Спасибо, что не открыл. Он всю ночь стоял у тебя за спиной"
+    },
+    {
+      "text": "Ты бы ответил соседу?",
+      "scene": "question",
+      "hero": "none"
+    }
+  ],
+  "cliff": 5,
+  "sponsor": {
+    "asset": "windrop/"
+  }
+}

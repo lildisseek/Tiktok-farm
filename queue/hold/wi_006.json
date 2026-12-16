@@ -1,0 +1,103 @@
+{
+  "id": "wi_006",
+  "format": "whatif",
+  "hook": "Что если пёс каждую ночь рычит на пустой угол?",
+  "hookScene": "apartment",
+  "cover": "ПЁС РЫЧИТ|НА ПУСТОЙ УГОЛ",
+  "beats": [
+    {
+      "text": "Каждую ночь в три часа пёс просыпается и смотрит в угол.",
+      "scene": "apartment",
+      "hero": "none",
+      "dog": "stand",
+      "light": "dark"
+    },
+    {
+      "text": "Он не лает. Он рычит. Тихо, не отводя глаз.",
+      "scene": "apartment",
+      "hero": "none",
+      "dog": "stand",
+      "light": "dark",
+      "shot": "close",
+      "emph": "рычит"
+    },
+    {
+      "text": "Ты включаешь свет. В углу пусто.",
+      "scene": "apartment",
+      "hero": "look",
+      "dog": "stand",
+      "emph": "пусто"
+    },
+    {
+      "text": "Выключаешь — пёс снова рычит. Шерсть дыбом.",
+      "scene": "apartment",
+      "hero": "idle",
+      "dog": "stand",
+      "light": "dark",
+      "emph": "дыбом"
+    },
+    {
+      "text": "Ты ставишь телефон на запись и ложишься спать.",
+      "scene": "phone",
+      "hero": "none",
+      "screen": "Ночная запись: включена ●"
+    },
+    {
+      "text": "Утром смотришь запись. В три ноль семь свет начинает мигать…",
+      "scene": "apartment",
+      "hero": "none",
+      "dog": "stand",
+      "light": "flicker",
+      "emph": "мигать"
+    },
+    {
+      "text": "…и из угла выходит высокая тень.",
+      "scene": "apartment",
+      "hero": "none",
+      "dog": "stand",
+      "light": "flicker",
+      "thing": "shadow",
+      "emph": "тень",
+      "sfx": "monster_howl"
+    },
+    {
+      "text": "Она подходит к твоей кровати и стоит над тобой до утра.",
+      "scene": "apartment",
+      "hero": "none",
+      "dog": "none",
+      "light": "dark",
+      "thing": "shadow",
+      "shot": "close",
+      "emph": "до утра"
+    },
+    {
+      "text": "А пёс всё это время стоит между вами. Не шелохнувшись.",
+      "scene": "apartment",
+      "hero": "none",
+      "dog": "stand",
+      "light": "dark",
+      "thing": "shadow",
+      "emph": "между"
+    },
+    {
+      "text": "На последнем кадре тень поворачивается. И смотрит прямо в камеру.",
+      "scene": "apartment",
+      "hero": "none",
+      "dog": "none",
+      "light": "red",
+      "thing": "shadow",
+      "shot": "close",
+      "emph": "в камеру"
+    },
+    {
+      "text": "Ты бы остался спать в этой комнате?",
+      "scene": "question",
+      "hero": "none"
+    }
+  ],
+  "cliff": 5,
+  "sponsor": {
+    "asset": "windrop/"
+  },
+  "coverBeat": 8
+}

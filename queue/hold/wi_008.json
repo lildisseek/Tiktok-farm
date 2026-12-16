@@ -1,0 +1,92 @@
+{
+  "id": "wi_008",
+  "format": "whatif",
+  "hook": "Что если из тумана третий день никто не возвращается?",
+  "hookScene": "street-fog",
+  "cover": "ИЗ ТУМАНА|НЕ ВОЗВРАЩАЮТСЯ",
+  "beats": [
+    {
+      "text": "Третий день город в тумане. Метро закрыто.",
+      "scene": "street-fog",
+      "hero": "walk",
+      "sfx": "wind_fog"
+    },
+    {
+      "text": "Соседи ушли за хлебом и не вернулись.",
+      "scene": "street-fog",
+      "hero": "look",
+      "emph": "не вернулись"
+    },
+    {
+      "text": "Ты выводишь пса. Он упирается и скулит.",
+      "scene": "street-fog",
+      "hero": "idle",
+      "dog": "sit",
+      "emph": "скулит"
+    },
+    {
+      "text": "В тумане кто-то зовёт пса по кличке. Твоим голосом.",
+      "scene": "street-fog",
+      "hero": "look",
+      "dog": "stand",
+      "light": "dark",
+      "emph": "Твоим"
+    },
+    {
+      "text": "Пёс вырывает поводок и убегает в туман.",
+      "scene": "street-fog",
+      "hero": "scared",
+      "dog": "walk",
+      "sfx": "running_steps",
+      "emph": "убегает"
+    },
+    {
+      "text": "Ты зовёшь его. Из тумана выходит кто-то высокий.",
+      "scene": "street-fog",
+      "hero": "scared",
+      "light": "flicker",
+      "thing": "shadow",
+      "emph": "высокий"
+    },
+    {
+      "text": "В руке у него — поводок твоего пса.",
+      "scene": "street-fog",
+      "hero": "none",
+      "light": "dark",
+      "thing": "shadow",
+      "shot": "close",
+      "emph": "поводок",
+      "sfx": "monster_howl"
+    },
+    {
+      "text": "Ты бежишь в подъезд и захлопываешь дверь.",
+      "scene": "stairwell",
+      "hero": "scared",
+      "sfx": "running_steps"
+    },
+    {
+      "text": "Приходит сообщение от МЧС.",
+      "scene": "phone",
+      "hero": "none",
+      "screen": "Не выходите из дома. Не открывайте, если вас зовут знакомые голоса"
+    },
+    {
+      "text": "А за дверью скребётся пёс. И зовёт тебя по имени.",
+      "scene": "corridor",
+      "hero": "none",
+      "light": "dark",
+      "sfx": "door_knocks",
+      "emph": "по имени"
+    },
+    {
+      "text": "Ты бы открыл дверь?",
+      "scene": "question",
+      "hero": "none"
+    }
+  ],
+  "cliff": 4,
+  "sponsor": {
+    "asset": "windrop/"
+  },
+  "coverBeat": 6
+}

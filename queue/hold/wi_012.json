@@ -1,0 +1,91 @@
+{
+  "id": "wi_012",
+  "format": "whatif",
+  "hook": "Что если сверху топают, а над тобой только крыша?",
+  "hookScene": "apartment",
+  "cover": "НАДО МНОЙ КРЫША|НО ТАМ ХОДЯТ",
+  "beats": [
+    {
+      "text": "Ты живёшь на последнем этаже. Над тобой только крыша.",
+      "scene": "apartment",
+      "hero": "idle"
+    },
+    {
+      "text": "Каждую ночь в два часа сверху начинают топать.",
+      "scene": "apartment",
+      "hero": "look",
+      "light": "dark",
+      "sfx": "running_steps",
+      "emph": "топать"
+    },
+    {
+      "text": "Шаги ходят кругами. Прямо над кроватью.",
+      "scene": "apartment",
+      "hero": "scared",
+      "light": "dark",
+      "emph": "над кроватью"
+    },
+    {
+      "text": "Ты поднимаешься к люку на крышу. Он заперт снаружи.",
+      "scene": "stairwell",
+      "hero": "walk",
+      "light": "dark",
+      "emph": "снаружи"
+    },
+    {
+      "text": "Ты стучишь в люк. Сверху стучат в ответ.",
+      "scene": "stairwell",
+      "hero": "scared",
+      "light": "dark",
+      "sfx": "door_knocks",
+      "emph": "в ответ"
+    },
+    {
+      "text": "Шаги уходят по крыше… и спускаются по стене к твоему окну.",
+      "scene": "apartment",
+      "hero": "scared",
+      "light": "flicker",
+      "emph": "окну"
+    },
+    {
+      "text": "Окно в красном свете. Снаружи к стеклу прижимается тень.",
+      "scene": "apartment",
+      "hero": "none",
+      "light": "red",
+      "thing": "shadow",
+      "shot": "close",
+      "emph": "тень",
+      "sfx": "monster_howl"
+    },
+    {
+      "text": "Она стучит в стекло. Девятый этаж.",
+      "scene": "apartment",
+      "hero": "scared",
+      "light": "red",
+      "thing": "shadow",
+      "sfx": "door_knocks",
+      "emph": "Девятый"
+    },
+    {
+      "text": "Пишет председатель дома.",
+      "scene": "phone",
+      "hero": "none",
+      "screen": "На крышу никто не поднимался, ключ от люка только у меня. Я в отпуске"
+    },
+    {
+      "text": "Утром на стекле отпечатки ладоней. С твоей стороны.",
+      "scene": "apartment",
+      "hero": "look",
+      "emph": "С твоей"
+    },
+    {
+      "text": "Ты бы поднялся на крышу?",
+      "scene": "question",
+      "hero": "none"
+    }
+  ],
+  "cliff": 5,
+  "sponsor": {
+    "asset": "windrop/"
+  }
+}

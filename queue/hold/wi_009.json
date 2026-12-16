@@ -1,0 +1,88 @@
+{
+  "id": "wi_009",
+  "format": "whatif",
+  "hook": "Что если свет в подъезде гаснет всё ближе к тебе?",
+  "hookScene": "stairwell",
+  "cover": "СВЕТ ГАСНЕТ|ВСЁ БЛИЖЕ",
+  "beats": [
+    {
+      "text": "Ты поднимаешься пешком. Лифт опять не работает.",
+      "scene": "stairwell",
+      "hero": "walk"
+    },
+    {
+      "text": "Внизу щёлкает выключатель. Первый этаж погас.",
+      "scene": "stairwell",
+      "hero": "look",
+      "light": "flicker",
+      "emph": "погас"
+    },
+    {
+      "text": "Щелчок. Второй этаж. Щелчок. Третий.",
+      "scene": "stairwell",
+      "hero": "look",
+      "light": "dark",
+      "emph": "Третий"
+    },
+    {
+      "text": "Ты бежишь наверх, а темнота догоняет быстрее.",
+      "scene": "stairwell",
+      "hero": "scared",
+      "light": "dark",
+      "sfx": "running_steps",
+      "emph": "быстрее"
+    },
+    {
+      "text": "Твоя дверь. Ключ не лезет в замок.",
+      "scene": "corridor",
+      "hero": "scared",
+      "light": "dark",
+      "emph": "не лезет"
+    },
+    {
+      "text": "Щелчок раздаётся прямо у тебя за спиной.",
+      "scene": "corridor",
+      "hero": "none",
+      "light": "flicker",
+      "thing": "shadow",
+      "emph": "за спиной",
+      "sfx": "monster_howl"
+    },
+    {
+      "text": "Ключ проворачивается. Ты влетаешь в квартиру и запираешься.",
+      "scene": "apartment",
+      "hero": "scared",
+      "sfx": "door_knock_creak",
+      "emph": "запираешься"
+    },
+    {
+      "text": "Тишина. В подъезде снова горит свет.",
+      "scene": "apartment",
+      "hero": "idle"
+    },
+    {
+      "text": "Пишет управляющая компания.",
+      "scene": "phone",
+      "hero": "none",
+      "screen": "Свет в подъезде отключён до утра: сгорел щиток. Приносим извинения"
+    },
+    {
+      "text": "Тогда кто всё это время включал его перед тобой?",
+      "scene": "stairwell",
+      "hero": "none",
+      "light": "dark",
+      "thing": "shadow",
+      "shot": "close",
+      "emph": "кто"
+    },
+    {
+      "text": "Ты бы пошёл пешком?",
+      "scene": "question",
+      "hero": "none"
+    }
+  ],
+  "cliff": 4,
+  "sponsor": {
+    "asset": "windrop/"
+  }
+}

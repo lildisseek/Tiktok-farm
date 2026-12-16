@@ -1,0 +1,92 @@
+{
+  "id": "wi_011",
+  "format": "whatif",
+  "hook": "Что если навигатор ведёт по улице, которой нет?",
+  "hookScene": "street-fog",
+  "cover": "УЛИЦЫ НЕТ|НО ПОВОРОТ ЕСТЬ",
+  "beats": [
+    {
+      "text": "Ты возвращаешься ночью. Навигатор строит новый маршрут.",
+      "scene": "street-fog",
+      "hero": "walk"
+    },
+    {
+      "text": "Голос в телефоне спокойный.",
+      "scene": "phone",
+      "hero": "none",
+      "screen": "Через двести метров поверните на улицу Тихую"
+    },
+    {
+      "text": "Улицы Тихой в твоём районе нет. Но поворот есть.",
+      "scene": "street-fog",
+      "hero": "look",
+      "sfx": "wind_fog",
+      "emph": "есть"
+    },
+    {
+      "text": "Ты сворачиваешь. Туман гуще, фонари не горят.",
+      "scene": "street-fog",
+      "hero": "walk",
+      "light": "dark",
+      "emph": "не горят"
+    },
+    {
+      "text": "Навигатор радуется.",
+      "scene": "phone",
+      "hero": "none",
+      "screen": "Вы прибыли. Вас ждут"
+    },
+    {
+      "text": "Из тумана навстречу идёт кто-то высокий. Без лица.",
+      "scene": "street-fog",
+      "hero": "scared",
+      "light": "flicker",
+      "thing": "shadow",
+      "emph": "Без лица",
+      "sfx": "monster_howl"
+    },
+    {
+      "text": "Ты разворачиваешься и бежишь обратно.",
+      "scene": "street-fog",
+      "hero": "scared",
+      "light": "dark",
+      "sfx": "running_steps"
+    },
+    {
+      "text": "Поворота больше нет. Туман со всех сторон.",
+      "scene": "street-fog",
+      "hero": "look",
+      "light": "dark",
+      "emph": "нет"
+    },
+    {
+      "text": "Телефон пищит.",
+      "scene": "phone",
+      "hero": "none",
+      "screen": "Маршрут перестроен. Вы останетесь здесь"
+    },
+    {
+      "text": "И тут в тумане загорается подъезд. Твой подъезд.",
+      "scene": "stairwell",
+      "hero": "walk",
+      "emph": "Твой"
+    },
+    {
+      "text": "Только на твоей двери вместо номера — твоё имя.",
+      "scene": "corridor",
+      "hero": "look",
+      "light": "red",
+      "emph": "имя"
+    },
+    {
+      "text": "Ты бы свернул на Тихую?",
+      "scene": "question",
+      "hero": "none"
+    }
+  ],
+  "cliff": 5,
+  "sponsor": {
+    "asset": "windrop/"
+  },
+  "coverBeat": 5
+}

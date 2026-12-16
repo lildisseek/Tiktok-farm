@@ -1,0 +1,92 @@
+{
+  "id": "wi_014",
+  "format": "whatif",
+  "hook": "Что если на всех твоих фото за спиной один человек?",
+  "hookScene": "street-fog",
+  "cover": "ОН НА ВСЕХ|МОИХ ФОТО",
+  "beats": [
+    {
+      "text": "Ты листаешь фото за неделю.",
+      "scene": "phone",
+      "hero": "none",
+      "screen": "Галерея: 47 фото"
+    },
+    {
+      "text": "На каждом снимке за твоей спиной силуэт. Далеко, в тумане.",
+      "scene": "street-fog",
+      "hero": "idle",
+      "thing": "shadow",
+      "emph": "силуэт"
+    },
+    {
+      "text": "На вчерашних фото он ближе.",
+      "scene": "stairwell",
+      "hero": "idle",
+      "thing": "shadow",
+      "emph": "ближе"
+    },
+    {
+      "text": "На сегодняшнем утреннем — уже у твоей двери.",
+      "scene": "corridor",
+      "hero": "idle",
+      "thing": "shadow",
+      "light": "dark",
+      "emph": "двери"
+    },
+    {
+      "text": "Последнее фото сделано пять минут назад. Ты его не делал.",
+      "scene": "phone",
+      "hero": "none",
+      "screen": "Новое фото · 03:12"
+    },
+    {
+      "text": "На нём ты спишь. А он стоит над кроватью.",
+      "scene": "apartment",
+      "hero": "none",
+      "light": "dark",
+      "thing": "shadow",
+      "emph": "над кроватью"
+    },
+    {
+      "text": "Ты медленно оборачиваешься. В комнате никого.",
+      "scene": "apartment",
+      "hero": "look",
+      "light": "dark",
+      "emph": "никого"
+    },
+    {
+      "text": "Телефон щёлкает сам. Вспышка.",
+      "scene": "apartment",
+      "hero": "scared",
+      "light": "flicker",
+      "thing": "shadow",
+      "emph": "Вспышка"
+    },
+    {
+      "text": "Приходит новое фото.",
+      "scene": "phone",
+      "hero": "none",
+      "screen": "Новое фото · сейчас"
+    },
+    {
+      "text": "На нём ты. И его рука у тебя на плече.",
+      "scene": "apartment",
+      "hero": "scared",
+      "light": "red",
+      "thing": "shadow",
+      "shot": "close",
+      "emph": "на плече",
+      "sfx": "monster_howl"
+    },
+    {
+      "text": "Ты бы удалил это фото?",
+      "scene": "question",
+      "hero": "none"
+    }
+  ],
+  "cliff": 5,
+  "sponsor": {
+    "asset": "windrop/"
+  },
+  "coverBeat": 2
+}

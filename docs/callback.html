@@ -19,10 +19,23 @@
   <h2>Шаг 1. Войти через TikTok</h2>
   <p>Вставь <b>Client key</b> из кабинета TikTok for Developers (страница приложения → Credentials).</p>
   <input id="key" placeholder="Client key" autocomplete="off">
+  <p>Какой это аккаунт:
+    <select id="slot" style="font:inherit;padding:8px;border-radius:8px">
+      <option value="1">1 — основной (с него постит ферма)</option>
+      <option value="2">2 — дополнительный (только статистика)</option>
+      <option value="3">3 — дополнительный</option>
+      <option value="4">4 — дополнительный</option>
+      <option value="5">5 — дополнительный</option>
+    </select></p>
   <p><label><input type="checkbox" id="stats" checked style="width:auto"> + статистика для бота (в кабинете TikTok должны быть добавлены разрешения <b>user.info.stats</b> и <b>video.list</b>)</label></p>
-  <p style="color:#666">Второй и следующие аккаунты: открой эту страницу в окне инкогнито и войди в TikTok нужным аккаунтом.</p>
+  <p style="color:#666">Второй и следующие аккаунты: открой эту страницу в окне инкогнито, войди в TikTok нужным аккаунтом и выбери номер 2, 3…</p>
   <button id="go">Войти через TikTok</button>
   <p style="color:#666">Client key не секретный — он и так виден в ссылке входа. <b>Client secret сюда не вставляй.</b></p>
+</div>
+
+<div id="sent" hidden>
+  <h2 class="ok">Готово</h2>
+  <p id="sentText">Код отправлен боту. Через 1–2 минуты в Телеграме, в теме «Статистика», появится сообщение, какой аккаунт подключён.</p>
 </div>
 
 <div id="done" hidden>
@@ -41,14 +54,27 @@
   const BASE_SCOPES = "user.info.basic,video.upload,video.publish";
   const redirect = location.origin + location.pathname;
   const q = new URLSearchParams(location.search);
-  if (q.get("code")) {
-    document.getElementById("start").hidden = true;
+  const RELAY = "https://tiktok-farm-bot.lildisseek000.workers.dev/tiktok-code";
+  try { document.getElementById("key").value = localStorage.getItem("tt_client_key") || ""; } catch (e) {}
+  const showManual = () => {
     document.getElementById("done").hidden = false;
     document.getElementById("code").textContent = q.get("code");
     document.getElementById("copy").onclick = async () => {
       await navigator.clipboard.writeText(q.get("code"));
       document.getElementById("copied").hidden = false;
     };
+  };
+  if (q.get("code")) {
+    document.getElementById("start").hidden = true;
+    const slot = ((q.get("state") || "").match(/^s([1-5])-/) || [])[1] || "1";
+    fetch(RELAY, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code: q.get("code"), slot }) })
+      .then((r) => r.json())
+      .then((j) => {
+        if (!j.ok) throw new Error("relay " + j.status);
+        document.getElementById("sent").hidden = false;
+        history.replaceState(null, "", location.pathname);
+      })
+      .catch(() => showManual());
   } else if (q.get("error")) {
     document.getElementById("start").hidden = true;
     document.getElementById("fail").hidden = false;
@@ -57,10 +83,12 @@
   document.getElementById("go").onclick = () => {
     const key = document.getElementById("key").value.trim();
     if (!key) return;
+    try { localStorage.setItem("tt_client_key", key); } catch (e) {}
+    const slot = document.getElementById("slot").value;
     const u = new URL("https://www.tiktok.com/v2/auth/authorize/");
     u.search = new URLSearchParams({
       client_key: key, scope: BASE_SCOPES + (document.getElementById("stats").checked ? ",user.info.stats,video.list" : ""), response_type: "code",
-      redirect_uri: redirect, state: Math.random().toString(36).slice(2),
+      redirect_uri: redirect, state: "s" + slot + "-" + Math.random().toString(36).slice(2),
     });
     location.href = u.toString();
   };

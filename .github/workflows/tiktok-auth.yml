@@ -3,6 +3,8 @@ name: tiktok-auth
 # Разовая настройка: меняет код со страницы callback на refresh_token и сохраняет его в секрет TT_REFRESH_TOKEN.
 # Токен в лог не печатается.
 on:
+  repository_dispatch:
+    types: [tt_auth] # код со страницы входа присылает бот
   workflow_dispatch:
     inputs:
       code:
@@ -14,6 +16,10 @@ on:
         options: ["1", "2", "3", "4", "5"]
         default: "1"
 
+concurrency:
+  group: farm
+  cancel-in-progress: false
+
 jobs:
   exchange:
     runs-on: ubuntu-latest
@@ -23,9 +29,10 @@ jobs:
         with:
           node-version: 22
       - name: Exchange code
+        id: exchange
         run: node scripts/tiktok-auth.mjs
         env:
-          CODE: ${{ inputs.code }}
+          CODE: ${{ inputs.code || github.event.client_payload.code }}
           TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
           TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
           REDIRECT_URI: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/callback.html
@@ -35,4 +42,17 @@ jobs:
           gh secret set "$name" --repo "$GITHUB_REPOSITORY" < .tt_refresh && rm .tt_refresh && echo "Сохранено в секрет $name"
         env:
           GH_TOKEN: ${{ secrets.GH_PAT }}
-          SLOT: ${{ inputs.slot || '1' }}
+          SLOT: ${{ inputs.slot || github.event.client_payload.slot || '1' }}
+      - name: Сообщить в Телеграм
+        if: always()
+        run: |
+          [ -n "$TG_BOT_TOKEN" ] && [ -n "$TG_CHAT_ID" ] || exit 0
+          if [ -f .tt_result ]; then msg="✅ TikTok: аккаунт $(cat .tt_result) подключён в слот $SLOT."
+          else msg="❌ TikTok: не получилось подключить аккаунт (слот $SLOT). Код одноразовый — открой страницу входа и попробуй ещё раз."; fi
+          curl -s "https://api.telegram.org/bot$(echo -n "$TG_BOT_TOKEN" | tr -d '[:space:]')/sendMessage" \
+            --data-urlencode "chat_id=$TG_CHAT_ID" --data-urlencode "message_thread_id=$TG_TOPIC_STATS" --data-urlencode "text=$msg" | jq -c '{ok}'
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ vars.TG_CHAT_ID }}
+          TG_TOPIC_STATS: ${{ vars.TG_TOPIC_STATS }}
+          SLOT: ${{ inputs.slot || github.event.client_payload.slot || '1' }}

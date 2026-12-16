@@ -8,8 +8,32 @@
 
 const MAX_BYTES = 20 * 1024 * 1024; // больше Bot API скачать не даёт
 
+const PAGES_ORIGIN = "https://lildisseek.github.io";
+const cors = { "access-control-allow-origin": PAGES_ORIGIN, "access-control-allow-methods": "POST, OPTIONS", "access-control-allow-headers": "content-type" };
+
+// Страница входа TikTok (GitHub Pages) присылает сюда разовый код — воркер запускает tiktok-auth.
+async function tiktokCode(req, env) {
+  if (req.method === "OPTIONS") return new Response(null, { headers: cors });
+  const body = await req.json().catch(() => ({}));
+  const code = String(body.code || "");
+  const slot = String(body.slot || "1");
+  if (code.length < 10 || code.length > 1000 || !/^[1-5]$/.test(slot)) {
+    return new Response(JSON.stringify({ ok: false, error: "bad request" }), { status: 400, headers: cors });
+  }
+  const gh = await fetch(`https://api.github.com/repos/${env.GH_REPO}/dispatches`, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${env.GH_PAT}`, accept: "application/vnd.github+json",
+      "user-agent": "tiktok-farm-bot", "content-type": "application/json",
+    },
+    body: JSON.stringify({ event_type: "tt_auth", client_payload: { code, slot } }),
+  });
+  return new Response(JSON.stringify({ ok: gh.ok, status: gh.status }), { status: gh.ok ? 200 : 502, headers: cors });
+}
+
 export default {
   async fetch(req, env) {
+    if (new URL(req.url).pathname === "/tiktok-code") return tiktokCode(req, env);
     if (req.method !== "POST") return new Response("tiktok-farm bot relay: ok");
     if (req.headers.get("X-Telegram-Bot-Api-Secret-Token") !== env.TG_WEBHOOK_SECRET) {
       return new Response("forbidden", { status: 403 });

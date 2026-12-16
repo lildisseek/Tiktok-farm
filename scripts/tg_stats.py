@@ -41,8 +41,8 @@ def save_secret(name, value):
 
 
 def user_info(at):
-    full = "open_id,display_name,avatar_url,profile_deep_link,follower_count,following_count,likes_count,video_count"
-    for fields in (full, "open_id,display_name,profile_deep_link"):
+    full = "open_id,display_name,avatar_url,follower_count,following_count,likes_count,video_count"
+    for fields in (full, "open_id,display_name,avatar_url"):
         r = requests.get(f"{API}/user/info/", params={"fields": fields}, timeout=30,
                          headers={"Authorization": f"Bearer {at}"})
         j = r.json()

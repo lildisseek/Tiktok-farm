@@ -8,8 +8,12 @@ on:
   workflow_dispatch:
     inputs:
       video:
-        description: "Видео из репозитория для проверки (в Телеграм ничего не уходит)"
+        description: "Видео из репозитория для проверки"
         default: "tests/sample_whatif.mp4"
+      telegram:
+        description: "Отправить в группу: бот загрузит видео в «Описание» и разберёт его"
+        type: boolean
+        default: true
   push:
     branches: [main]
     paths: [".github/selftest-describe"]
@@ -56,14 +60,25 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
 
+      - name: Проверка в Телеграме
+        if: github.event_name == 'workflow_dispatch' && inputs.telegram
+        run: python3 scripts/describe.py --selftest "${{ inputs.video }}"
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ vars.TG_CHAT_ID }}
+          TG_TOPIC_DESC: ${{ vars.TG_TOPIC_DESC }}
+          HASHTAGS: ${{ vars.HASHTAGS }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+
       - name: Проверка нейронки
-        if: github.event_name != 'repository_dispatch'
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.telegram)
         run: python3 scripts/describe.py --video "${{ inputs.video || 'tests/sample_whatif.mp4' }}" --note "проверка"
         env:
           HASHTAGS: ${{ vars.HASHTAGS }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
-      - if: github.event_name != 'repository_dispatch'
+      - if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.telegram)
         uses: actions/upload-artifact@v4
         with:
           name: describe-test

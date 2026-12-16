@@ -381,9 +381,17 @@ def main():
     ap.add_argument("--farm")
     ap.add_argument("--video")
     ap.add_argument("--note", default="")
+    ap.add_argument("--selftest", help="загрузить это видео ботом в тему «Описание» и разобрать его")
     ap.add_argument("--out", default="out/describe")
     a = ap.parse_args()
-    if a.payload:
+    if a.selftest:
+        chat, thread = os.environ["TG_CHAT_ID"].strip(), (os.environ.get("TG_TOPIC_DESC") or "").strip() or None
+        with open(a.selftest, "rb") as fh:
+            m = tg.call("sendVideo", files={"video": fh}, chat_id=chat, message_thread_id=thread,
+                        caption="🧪 Проверка бота: разбираю это видео")
+        run_telegram(json.dumps({"chat_id": int(chat), "thread_id": int(thread) if thread else None,
+                                 "message_id": m["message_id"], "file_id": m["video"]["file_id"], "note": a.note}))
+    elif a.payload:
         run_telegram(a.payload)
     elif a.farm:
         run_farm(a.farm)

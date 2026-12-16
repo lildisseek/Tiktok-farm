@@ -320,6 +320,37 @@ def analyze(video, note=""):
     return data, frames[idx]
 
 
+BOT_API_LIMIT = 20 * 1024 * 1024
+
+
+def download_video(file_id: str, size: int, dest: str) -> str:
+    """До 20 МБ — обычным Bot API. Больше — через MTProto от имени того же бота (до 2 ГБ):
+    нужны TG_API_ID и TG_API_HASH с my.telegram.org."""
+    if size and size <= BOT_API_LIMIT:
+        try:
+            return tg.download(file_id, dest)
+        except RuntimeError as e:
+            if "too big" not in str(e).lower():
+                raise
+    api_id = (os.environ.get("TG_API_ID") or "").strip()
+    api_hash = (os.environ.get("TG_API_HASH") or "").strip()
+    if not api_id or not api_hash:
+        raise RuntimeError("видео больше 20 МБ, а ключи TG_API_ID / TG_API_HASH для больших файлов не добавлены")
+    import asyncio
+    from pyrogram import Client
+
+    async def run():
+        app = Client("farm-bot", api_id=int(api_id), api_hash=api_hash, bot_token=tg.token(),
+                     in_memory=True, no_updates=True)
+        async with app:
+            return await app.download_media(file_id, file_name=dest)
+    path = asyncio.run(run())
+    if not path or not os.path.exists(path):
+        raise RuntimeError("не удалось скачать видео через MTProto")
+    log(f"скачано через MTProto: {os.path.getsize(path) / 1e6:.1f} МБ")
+    return path
+
+
 def run_telegram(payload_json: str):
     p = json.loads(payload_json)
     chat, src_thread = p.get("chat_id"), p.get("thread_id")
@@ -331,7 +362,7 @@ def run_telegram(payload_json: str):
     ack = p.get("ack_id")
     work = tempfile.mkdtemp()
     try:
-        video = tg.download(p["file_id"], os.path.join(work, "in.mp4"))
+        video = download_video(p["file_id"], int(p.get("file_size") or 0), os.path.join(work, "in.mp4"))
         data, frame = analyze(video, p.get("note") or "")
         cover = make_cover(frame, str(data.get("title") or ""), os.path.join(work, "cover.jpg"))
         head = [f"🎬 <b>{tg.esc(str(data.get('title') or '').replace('|', ' '))}</b>"]

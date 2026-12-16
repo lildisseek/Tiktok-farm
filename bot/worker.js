@@ -6,7 +6,7 @@
 //   TG_BOT_TOKEN, TG_WEBHOOK_SECRET, GH_PAT
 // Переменные: GH_REPO ("owner/repo"), TG_CHAT_ID ("none", пока группа не привязана)
 
-const MAX_BYTES = 20 * 1024 * 1024; // больше Bot API скачать не даёт
+const MAX_BYTES = 2000 * 1024 * 1024; // больше 20 МБ качается через MTProto в GitHub Actions
 
 const PAGES_ORIGIN = "https://lildisseek.github.io";
 const cors = { "access-control-allow-origin": PAGES_ORIGIN, "access-control-allow-methods": "POST, OPTIONS", "access-control-allow-headers": "content-type" };
@@ -68,7 +68,7 @@ export default {
         "• /setup — в группе с темами: создам темы «Статистика» и «Описание»\n" +
         "• /here статистика или /here описание — сделать текущую тему нужной\n" +
         "• /stats — статистика аккаунтов прямо сейчас\n" +
-        "• пришли видео (до 20 МБ) — пришлю описание, хештеги и обложку в «Описание»"
+        "• пришли видео (любым способом, до 2 ГБ) — пришлю описание, хештеги и обложку в «Описание»"
       );
       return new Response("ok");
     }
@@ -89,10 +89,10 @@ export default {
       const media = m.video || doc || m.animation;
       if (!media || m.from?.is_bot) return new Response("ok");
       if ((media.file_size || 0) > MAX_BYTES) {
-        await reply("Видео больше 20 МБ — Телеграм не даст боту его скачать. Пришли сжатым (обычной отправкой, не «файлом»).");
+        await reply("Видео больше 2 ГБ — такое бот не скачает.");
         return new Response("ok");
       }
-      const ack = await reply("⏳ Смотрю видео. Описание и обложка придут в тему «Описание» примерно через 2 минуты.");
+      const ack = await reply("⏳ Смотрю видео. Описание и обложка придут в тему «Описание» через 2–4 минуты.");
       event = "tg_video";
       payload = {
         ...base, file_id: media.file_id, file_size: media.file_size || 0,

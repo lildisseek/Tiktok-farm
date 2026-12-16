@@ -54,6 +54,8 @@ jobs:
         env:
           PAYLOAD: ${{ toJson(github.event.client_payload) }}
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_API_ID: ${{ vars.TG_API_ID || secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
           TG_CHAT_ID: ${{ vars.TG_CHAT_ID }}
           TG_TOPIC_DESC: ${{ vars.TG_TOPIC_DESC }}
           HASHTAGS: ${{ vars.HASHTAGS }}

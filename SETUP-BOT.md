@@ -18,7 +18,7 @@
 ## 3. Cloudflare (5 минут, бесплатно, без карты)
 1. Зарегистрируйся на **dash.cloudflare.com**.
 2. Слева открой **Compute → Workers & Pages** (или просто **Workers & Pages**). Один раз зайти нужно обязательно: так создаётся адрес для бота.
-3. Там же справа найди **Account ID** → скопируй → секрет GitHub `CLOUDFLARE_ACCOUNT_ID`.
+3. Там же справа найди **Account ID** → скопируй → переменная GitHub `CLOUDFLARE_ACCOUNT_ID` (вкладка Variables).
 4. Справа вверху иконка профиля → **Profile → API Tokens → Create Token** → шаблон **Edit Cloudflare Workers** → **Use template**.
    - В **Permissions** нажми **+ Add more** → `Account` | `Workers AI` | `Edit`. Это доступ к нейронке.
    - **Account Resources**: свой аккаунт. **Zone Resources**: All zones.

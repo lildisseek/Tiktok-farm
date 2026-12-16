@@ -125,7 +125,33 @@ async function preflight(s: Script) {
 
 type Job = { file: string; item: Item };
 
+/** --notify id1,id2: только обложка и текст в Телеграм для уже загруженных серий (без TTS, рендера и TikTok). */
+async function notifyOnly(ids: string[]) {
+  if (!ids.length) return;
+  const serveUrl = await bundle({ entryPoint: path.resolve("src/index.ts"), publicDir: path.resolve("public") });
+  for (const id of ids) {
+    try {
+      const raw = JSON.parse(await readFile(path.resolve("queue", "done", `${id}.json`), "utf8"));
+      const story = WhatIf.parse(raw);
+      const item: Item = { kind: "whatif", id, story };
+      const coverFile = path.resolve("out", `${id}.cover.jpg`);
+      const comp = await selectComposition({ serveUrl, id: "WhatIfCover", inputProps: { story } });
+      await renderStill({ composition: comp, serveUrl, inputProps: { story }, output: coverFile, imageFormat: "jpeg", jpegQuality: 92 });
+      await writeFile(
+        path.resolve("out", `${id}.tg.json`),
+        JSON.stringify({ id, mode: "inbox", coverSec: 1, cover: coverFile, caption: caption(item), title: story.hook }),
+      );
+      log(`notify: ${id} готов к отправке в Телеграм`);
+    } catch (e) {
+      log(`notify ${id}: ${e instanceof Error ? e.message : e}`);
+    }
+  }
+}
+
 async function main() {
+  await mkdir(path.resolve("out"), { recursive: true });
+  await notifyOnly(argVal("--notify", "").split(",").map((x) => x.trim()).filter(Boolean));
+  if (MAX <= 0) return;
   const recovered = await recoverStale(STALE_MIN);
   if (recovered.length) log("recovered:", recovered.join("; "));
 

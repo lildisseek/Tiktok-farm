@@ -15,6 +15,9 @@ on:
         description: "Отправлять в TikTok (снять галочку = только собрать видео)"
         type: boolean
         default: true
+      notify:
+        description: "Только обложка и текст в Телеграм для уже загруженных серий (id через запятую)"
+        default: ""
       mode:
         description: "Режим на этот запуск: пусто = из переменной TT_MODE, direct или inbox"
         default: ""
@@ -61,7 +64,7 @@ jobs:
       - run: npx remotion browser ensure
 
       - name: Render & post
-        run: npx tsx scripts/render.ts --max "${{ inputs.max || '1' }}" ${{ (github.event_name == 'workflow_dispatch' && !inputs.post) && '--no-post' || '' }}
+        run: npx tsx scripts/render.ts --max "${{ inputs.max || '1' }}" --notify "${{ inputs.notify }}" ${{ (github.event_name == 'workflow_dispatch' && !inputs.post) && '--no-post' || '' }}
         env:
           TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
           TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}

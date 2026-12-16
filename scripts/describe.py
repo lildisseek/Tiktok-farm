@@ -335,7 +335,8 @@ def download_video(file_id: str, size: int, dest: str) -> str:
     api_id = (os.environ.get("TG_API_ID") or "").strip()
     api_hash = (os.environ.get("TG_API_HASH") or "").strip()
     if not api_id or not api_hash:
-        raise RuntimeError("видео больше 20 МБ, а ключи TG_API_ID / TG_API_HASH для больших файлов не добавлены")
+        raise RuntimeError("видео больше 20 МБ — Телеграм не даёт ботам такие файлы. "
+                           "Загрузи его на Яндекс Диск, Google Диск или Dropbox и пришли ссылку")
     import asyncio
     from pyrogram import Client
 
@@ -351,6 +352,96 @@ def download_video(file_id: str, size: int, dest: str) -> str:
     return path
 
 
+MAX_DOWNLOAD = 2000 * 1024 * 1024
+UA = {"user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131 Safari/537.36"}
+
+
+def _direct_url(url: str) -> str:
+    """Публичная ссылка облака → прямая ссылка на файл."""
+    from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
+    u = urlparse(url)
+    host = u.netloc.lower()
+    if "yandex." in host or host.endswith("yadi.sk"):
+        api = "https://cloud-api.yandex.net/v1/disk/public/resources"
+        r = requests.get(api, params={"public_key": url, "limit": 200}, timeout=30)
+        if r.status_code != 200:
+            raise RuntimeError(f"Яндекс Диск не открыл ссылку ({r.status_code}) — проверь, что доступ открыт всем, у кого есть ссылка")
+        meta = r.json()
+        if meta.get("type") == "dir":
+            vids = [i for i in meta.get("_embedded", {}).get("items", [])
+                    if i.get("type") == "file" and (i.get("media_type") == "video" or str(i.get("mime_type", "")).startswith("video/"))]
+            if not vids:
+                raise RuntimeError("в папке на Яндекс Диске нет видео")
+            vids.sort(key=lambda i: i.get("modified", ""), reverse=True)
+            log(f"Яндекс Диск: папка, беру {vids[0].get('name')}")
+            if vids[0].get("file"):
+                return vids[0]["file"]
+            r = requests.get(api + "/download", params={"public_key": url, "path": vids[0]["path"]}, timeout=30)
+        else:
+            r = requests.get(api + "/download", params={"public_key": url}, timeout=30)
+        r.raise_for_status()
+        return r.json()["href"]
+    if "drive.google.com" in host:
+        m = re.search(r"/d/([\w-]{10,})", u.path) or re.search(r"(?:^|&)id=([\w-]{10,})", u.query)
+        if not m:
+            raise RuntimeError("не понял ссылку Google Диска — нужна ссылка на сам файл, не на папку")
+        return f"https://drive.usercontent.google.com/download?id={m.group(1)}&export=download&confirm=t"
+    if "dropbox" in host:
+        q = parse_qs(u.query)
+        q.pop("dl", None)
+        q["dl"] = ["1"]
+        return urlunparse(u._replace(query=urlencode(q, doseq=True)))
+    return url
+
+
+def _has_video(path: str) -> bool:
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=codec_type",
+                        "-of", "csv=p=0", path], capture_output=True, text=True)
+    return "video" in r.stdout
+
+
+def download_url(url: str, dest: str) -> str:
+    """Видео по ссылке: Яндекс Диск, Google Диск, Dropbox, прямая ссылка; если не вышло — yt-dlp."""
+    err = None
+    try:
+        src = _direct_url(url)
+        with requests.get(src, stream=True, timeout=60, headers=UA, allow_redirects=True) as r:
+            r.raise_for_status()
+            if "text/html" in r.headers.get("content-type", ""):
+                raise RuntimeError("по ссылке страница, а не файл")
+            got = 0
+            with open(dest, "wb") as f:
+                for chunk in r.iter_content(1 << 20):
+                    got += len(chunk)
+                    if got > MAX_DOWNLOAD:
+                        raise RuntimeError("файл больше 2 ГБ")
+                    f.write(chunk)
+        if _has_video(dest):
+            log(f"скачано по ссылке: {os.path.getsize(dest) / 1e6:.1f} МБ")
+            return dest
+        err = "по ссылке не видео"
+    except RuntimeError as e:
+        if "Яндекс Диск" in str(e) or "Google Диска" in str(e) or "нет видео" in str(e) or "2 ГБ" in str(e):
+            raise
+        err = str(e)
+    except requests.RequestException as e:
+        err = str(e)
+    log(f"прямое скачивание не вышло ({err}) — пробую yt-dlp")
+    import yt_dlp
+    tmpl = os.path.join(os.path.dirname(dest), "dl.%(ext)s")
+    try:
+        with yt_dlp.YoutubeDL({"outtmpl": tmpl, "format": "best[ext=mp4]/best", "quiet": True,
+                               "noplaylist": True, "max_filesize": MAX_DOWNLOAD}) as ydl:
+            ydl.download([url])
+    except Exception as e:  # noqa: BLE001
+        raise RuntimeError(f"не смог скачать видео по ссылке — проверь, что доступ открыт по ссылке ({str(e)[:120]})")
+    got = [f for f in glob.glob(os.path.join(os.path.dirname(dest), "dl.*")) if _has_video(f)]
+    if not got:
+        raise RuntimeError("по ссылке не нашлось видео — проверь, что доступ открыт по ссылке")
+    log(f"скачано через yt-dlp: {os.path.getsize(got[0]) / 1e6:.1f} МБ")
+    return got[0]
+
+
 def run_telegram(payload_json: str):
     p = json.loads(payload_json)
     chat, src_thread = p.get("chat_id"), p.get("thread_id")
@@ -362,7 +453,10 @@ def run_telegram(payload_json: str):
     ack = p.get("ack_id")
     work = tempfile.mkdtemp()
     try:
-        video = download_video(p["file_id"], int(p.get("file_size") or 0), os.path.join(work, "in.mp4"))
+        if p.get("url"):
+            video = download_url(p["url"], os.path.join(work, "in.mp4"))
+        else:
+            video = download_video(p["file_id"], int(p.get("file_size") or 0), os.path.join(work, "in.mp4"))
         data, frame = analyze(video, p.get("note") or "")
         cover = make_cover(frame, str(data.get("title") or ""), os.path.join(work, "cover.jpg"))
         head = [f"🎬 <b>{tg.esc(str(data.get('title') or '').replace('|', ' '))}</b>"]

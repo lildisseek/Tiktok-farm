@@ -4,9 +4,30 @@
 //
 // Секреты воркера (их ставит воркфлоу deploy-bot, руками ничего не надо):
 //   TG_BOT_TOKEN, TG_WEBHOOK_SECRET, GH_PAT
-// Переменные: GH_REPO ("owner/repo"), TG_CHAT_ID ("none", пока группа не привязана)
+// Переменные: GH_REPO ("owner/repo"), TG_CHAT_ID ("none", пока группа не привязана),
+//   BIG_FILES ("1", если в GitHub есть TG_API_ID/TG_API_HASH — тогда файлы >20 МБ качаются через MTProto)
 
-const MAX_BYTES = 2000 * 1024 * 1024; // больше 20 МБ качается через MTProto в GitHub Actions
+const MAX_BYTES = 2000 * 1024 * 1024;
+const BOT_API_LIMIT = 20 * 1024 * 1024; // больше — только через MTProto (BIG_FILES=1) или по ссылке
+
+// Ссылка на видео в облаке: Яндекс Диск, Google Диск, Dropbox или прямая ссылка на файл.
+const VIDEO_HOSTS = /(^|\.)(disk\.yandex\.[a-z]+|yadi\.sk|drive\.google\.com|dropbox\.com|dropboxusercontent\.com)$/i;
+function videoLink(m) {
+  const text = m.text || m.caption || "";
+  const urls = [];
+  for (const e of m.entities || m.caption_entities || []) {
+    if (e.type === "text_link" && e.url) urls.push(e.url);
+    if (e.type === "url") urls.push(text.slice(e.offset, e.offset + e.length));
+  }
+  urls.push(...(text.match(/https?:\/\/[^\s<>"']+/gi) || []));
+  for (const u of urls) {
+    try {
+      const x = new URL(/^https?:/i.test(u) ? u : "https://" + u);
+      if (VIDEO_HOSTS.test(x.hostname) || /\.(mp4|mov|m4v|webm|mkv)$/i.test(x.pathname)) return { url: x.toString(), raw: u };
+    } catch {}
+  }
+  return null;
+}
 
 const PAGES_ORIGIN = "https://lildisseek.github.io";
 const cors = { "access-control-allow-origin": PAGES_ORIGIN, "access-control-allow-methods": "POST, OPTIONS", "access-control-allow-headers": "content-type" };
@@ -68,7 +89,8 @@ export default {
         "• /setup — в группе с темами: создам темы «Статистика» и «Описание»\n" +
         "• /here статистика или /here описание — сделать текущую тему нужной\n" +
         "• /stats — статистика аккаунтов прямо сейчас\n" +
-        "• пришли видео (любым способом, до 2 ГБ) — пришлю описание, хештеги и обложку в «Описание»"
+        "• пришли видео до 20 МБ — пришлю описание, хештеги и обложку в «Описание»\n" +
+        "• видео больше — пришли ссылку на него (Яндекс Диск, Google Диск, Dropbox), разберу так же"
       );
       return new Response("ok");
     }
@@ -87,16 +109,26 @@ export default {
     } else {
       const doc = m.document && /^video\//.test(m.document.mime_type || "") ? m.document : null;
       const media = m.video || doc || m.animation;
-      if (!media || m.from?.is_bot) return new Response("ok");
-      if ((media.file_size || 0) > MAX_BYTES) {
+      const link = media ? null : videoLink(m);
+      if ((!media && !link) || m.from?.is_bot) return new Response("ok");
+      const size = media ? media.file_size || 0 : 0;
+      if (size > MAX_BYTES) {
         await reply("Видео больше 2 ГБ — такое бот не скачает.");
+        return new Response("ok");
+      }
+      if (size > BOT_API_LIMIT && env.BIG_FILES !== "1") {
+        await reply(
+          "Видео больше 20 МБ — Телеграм не даёт ботам скачивать такие файлы.\n" +
+          "Загрузи его на Яндекс Диск, Google Диск или Dropbox, открой доступ по ссылке и пришли ссылку сюда (подпись можно в том же сообщении) — разберу так же."
+        );
         return new Response("ok");
       }
       const ack = await reply("⏳ Смотрю видео. Описание и обложка придут в тему «Описание» через 2–4 минуты.");
       event = "tg_video";
+      const note = media ? m.caption || "" : (m.text || m.caption || "").replace(link.raw, " ").replace(/\s+/g, " ").trim();
       payload = {
-        ...base, file_id: media.file_id, file_size: media.file_size || 0,
-        note: (m.caption || "").slice(0, 300), ack_id: ack?.result?.message_id ?? null,
+        ...base, note: note.slice(0, 300), ack_id: ack?.result?.message_id ?? null,
+        ...(media ? { file_id: media.file_id, file_size: size } : { url: link.url }),
       };
     }
     if (!event) return new Response("ok");

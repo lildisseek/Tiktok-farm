@@ -68,19 +68,19 @@
   {
     "id": "wi_004",
     "file": "wi_004.json",
-    "status": "rendered",
+    "status": "done",
     "attempts": 1,
     "claimedAt": "2026-12-16T01:29:17.611Z",
     "sponsorAsset": "windrop/banner_four.webm",
     "renderedAt": "2026-12-16T01:49:33.757Z",
-    "durationSec": 42.9
+    "durationSec": 42.9,
+    "postStatus": "UPLOADED (прогон #13 отменён во время ожидания статуса)"
   },
   {
     "id": "wi_005",
     "file": "wi_005.json",
-    "status": "rendering",
+    "status": "pending",
     "attempts": 1,
-    "claimedAt": "2026-12-16T01:29:57.235Z",
     "sponsorAsset": "windrop/banner_three.webm"
   }
 ]

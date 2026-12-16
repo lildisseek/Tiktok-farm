@@ -334,7 +334,7 @@ def run_telegram(payload_json: str):
         video = tg.download(p["file_id"], os.path.join(work, "in.mp4"))
         data, frame = analyze(video, p.get("note") or "")
         cover = make_cover(frame, str(data.get("title") or ""), os.path.join(work, "cover.jpg"))
-        head = [f"🎬 <b>{tg.esc(data.get('title'))}</b>"]
+        head = [f"🎬 <b>{tg.esc(str(data.get('title') or '').replace('|', ' '))}</b>"]
         if data.get("series"):
             head.append(f"📺 {tg.esc(data['series'])}")
         if data.get("who"):

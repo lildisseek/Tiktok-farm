@@ -26,6 +26,8 @@ def call(method: str, files=None, **params):
         retry = (j.get("parameters") or {}).get("retry_after")
         if retry and attempt < 2:
             time.sleep(int(retry) + 1)
+            for fh in (files or {}).values():  # файлы уже прочитаны — отмотать к началу перед повтором
+                fh.seek(0)
             continue
         raise RuntimeError(f"Telegram {method}: {j.get('description')}")
 

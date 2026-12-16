@@ -479,16 +479,38 @@ def run_telegram(payload_json: str):
         raise
 
 
-def send_video_file(chat, thread, video, caption):
-    """Готовый ролик в Телеграм: до 50 МБ — видео (сохраняется в галерею одним нажатием), больше — не влезет в Bot API."""
+def send_album(chat, thread, video, cover, head_lines, tiktok_text):
+    """Одно сообщение: альбом из видео и обложки, подпись — заголовок и текст для TikTok (нажми — скопируется)."""
     size = os.path.getsize(video)
-    if size > 50 * 1024 * 1024:
-        tg.send_text(chat, thread, f"{caption}\n⚠️ Видео {size / 1e6:.0f} МБ — больше лимита бота 50 МБ, забери его в GitHub → Actions → farm → Artifacts.")
-        return None
-    w, h, dur = 1080, 1920, int(round(duration(video)))
-    with open(video, "rb") as fh:
-        return tg.call("sendVideo", files={"video": fh}, chat_id=chat, message_thread_id=thread, caption=caption,
-                       parse_mode="HTML", supports_streaming=True, width=w, height=h, duration=dur)
+    if size > 50 * 1024 * 1024:  # лимит Bot API на отправку
+        head_lines = head_lines + [f"⚠️ Видео {size / 1e6:.0f} МБ — больше лимита бота 50 МБ, забери его в GitHub → Actions → farm → Artifacts"]
+        return send_result(chat, thread, cover, head_lines, tiktok_text)
+    body = "\n\n<b>Текст для TikTok</b> (нажми — скопируется):\n" + f"<code>{tg.esc(tiktok_text)}</code>"
+    visible = lambda h: len(re.sub(r"<[^>]+>", "", h))  # noqa: E731
+    cap = "\n".join(head_lines) + body
+    if visible(cap) > 1024:
+        cap = head_lines[0] + body
+    extra = None
+    if visible(cap) > 1024:  # текст не влез в подпись альбома — отдельным сообщением следом
+        cap, extra = "\n".join(head_lines)[:1000], body.strip()
+    media = [
+        {"type": "video", "media": "attach://video", "cover": "attach://vcover", "caption": cap, "parse_mode": "HTML",
+         "supports_streaming": True, "width": 1080, "height": 1920, "duration": int(round(duration(video)))},
+        {"type": "photo", "media": "attach://cover"},
+    ]
+    try:
+        with open(video, "rb") as fv, open(cover, "rb") as fc, open(cover, "rb") as fvc:
+            m = tg.call("sendMediaGroup", files={"video": fv, "cover": fc, "vcover": fvc},
+                        chat_id=chat, message_thread_id=thread, media=media)
+    except RuntimeError as e:  # если Телеграм не принял обложку превью у видео — без неё
+        log(f"альбом с обложкой превью не ушёл ({e}) — шлю без неё")
+        media[0].pop("cover", None)
+        with open(video, "rb") as fv, open(cover, "rb") as fc:
+            m = tg.call("sendMediaGroup", files={"video": fv, "cover": fc},
+                        chat_id=chat, message_thread_id=thread, media=media)
+    if extra:
+        tg.send_text(chat, thread, extra)
+    return m[0] if isinstance(m, list) and m else m
 
 
 def run_farm(outdir: str):
@@ -506,11 +528,12 @@ def run_farm(outdir: str):
                                os.path.join(outdir, f"{meta['id']}.frame-cover.jpg"))
         mode = meta.get("mode")
         where = {"inbox": "черновик: TikTok → Входящие → Системные уведомления",
-                 "telegram": "видео выше: сохрани его, выложи в TikTok, обложка — эта картинка"}.get(mode, "опубликовано напрямую")
+                 "telegram": "сохрани видео и обложку, выложи в TikTok"}.get(mode, "опубликовано напрямую")
         head = [f"🎬 <b>{tg.esc(meta.get('title') or meta['id'])}</b>", f"📥 {where}", f"🆔 {tg.esc(meta['id'])}"]
         if mode == "telegram":
-            send_video_file(chat, thread, video, f"🎬 <b>{tg.esc(meta.get('title') or meta['id'])}</b>")
-        send_result(chat, thread, cover, head, meta["caption"])
+            send_album(chat, thread, video, cover, head, meta["caption"])
+        else:
+            send_result(chat, thread, cover, head, meta["caption"])
         os.remove(meta_path)
         log(f"отправлено в Телеграм: {meta['id']}")
 

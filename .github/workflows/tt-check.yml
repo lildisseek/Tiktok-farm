@@ -1,0 +1,26 @@
+name: tt-check
+
+# Диагностика: статусы последних загрузок в TikTok.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: farm
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install requests==2.32.5
+      - run: python3 scripts/tt_check.py
+        env:
+          GH_PAT: ${{ secrets.GH_PAT }}
+          TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+          TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+          TT_REFRESH_TOKEN: ${{ secrets.TT_REFRESH_TOKEN }}

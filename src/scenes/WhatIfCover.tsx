@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { AbsoluteFill, cancelRender, continueRender, delayRender, staticFile } from "remotion";
 import { coverBeat, type BeatView, type WhatIf } from "../whatif";
-import { StageView } from "./Stage";
+import { StageView, thingXFor } from "./Stage";
 
 /**
  * Обложка ролика «Что если…»: чистый кадр самого жуткого момента (без субтитров, плашек и баннера),
@@ -11,15 +11,23 @@ export type WhatIfCoverProps = { story: WhatIf };
 
 const FONT = "CoverFont";
 
-function useCoverFont() {
+/** Грузит шрифт и подбирает кегль по реальной ширине строк: самая широкая = 980 px, но не больше 150. */
+function useCoverFont(lines: string[]): number {
   const [handle] = useState(() => delayRender("cover font"));
+  const [size, setSize] = useState(120);
+  const key = lines.join("|");
   useEffect(() => {
     const face = new FontFace(FONT, `url(${staticFile("fonts/Montserrat.ttf")})`, { weight: "100 900" });
     face.load().then((f) => {
       document.fonts.add(f);
+      const ctx = document.createElement("canvas").getContext("2d")!;
+      ctx.font = `900 100px ${FONT}`;
+      const widest = Math.max(...key.split("|").map((l) => ctx.measureText(l).width - l.length));
+      setSize(Math.floor(Math.min(150, (980 * 100) / Math.max(widest, 1))));
       continueRender(handle);
     }).catch((e) => cancelRender(e));
-  }, [handle]);
+  }, [handle, key]);
+  return size;
 }
 
 function coverLines(story: WhatIf): string[] {
@@ -31,22 +39,26 @@ function coverLines(story: WhatIf): string[] {
 }
 
 export const WhatIfCover: React.FC<WhatIfCoverProps> = ({ story }) => {
-  useCoverFont();
-  const b = story.beats[coverBeat(story)];
-  const view: BeatView = {
-    scene: b.scene, hero: b.hero, dog: b.dog, light: b.light, xray: b.xray, shot: "close", screen: b.screen,
-  } as BeatView;
   const lines = coverLines(story);
-  // каждая строка — ровно в одну строку шириной ≤ 980 px (Montserrat Black капсом ≈ 0,7 em на букву)
-  const size = Math.round(Math.min(150, ...lines.map((l) => 980 / (Math.max(l.length, 4) * 0.7))));
+  const size = useCoverFont(lines);
+  const b = story.beats[coverBeat(story)];
+  // мигание на обложке = темнота, иначе нечто может попасть в «светлый» кадр и пропасть
+  const view: BeatView = {
+    scene: b.scene, hero: b.hero, dog: b.dog, thing: b.thing, open: b.open, light: b.light === "flicker" ? "dark" : b.light,
+    xray: b.xray, shot: b.thing === "shadow" ? "wide" : "close", screen: b.screen,
+  } as BeatView;
+  // кадрирование под героя кадра: высокая тень — общий план, двойник — крупный без доп. зума, пёс — крупно
+  const frame = b.thing === "shadow"
+    ? { scale: 1.15, ty: 20, tx: Math.max(-81, Math.min(81, -(thingXFor(b.scene, b.thing, b.hero) - 540) * 1.15)) }
+    : b.thing === "double" ? { scale: 1, ty: 40, tx: 0 } : { scale: 1.3, ty: -150, tx: 0 };
 
   return (
     <AbsoluteFill style={{ background: "#000" }}>
       {/* сцена чуть крупнее и выше: персонаж в центре зоны 3:4, под ним место для надписи */}
-      <AbsoluteFill style={{ transform: "translateY(-150px) scale(1.3)", transformOrigin: "50% 45%", filter: "brightness(1.25) contrast(1.08)" }}>
+      <AbsoluteFill style={{ transform: `translate(${frame.tx}px, ${frame.ty}px) scale(${frame.scale})`, transformOrigin: "50% 45%", filter: "brightness(1.25) contrast(1.08)" }}>
         <StageView view={view} durFrames={1} />
       </AbsoluteFill>
-      {b.light === "red" && (
+      {view.light === "red" && (
         <AbsoluteFill style={{ background: "radial-gradient(circle at 50% 42%, rgba(255,40,50,.35) 0%, transparent 45%)", mixBlendMode: "screen" }} />
       )}
       <AbsoluteFill

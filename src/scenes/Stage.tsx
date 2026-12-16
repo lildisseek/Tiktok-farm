@@ -117,7 +117,9 @@ const Limb: React.FC<{
 export type HeroPose = "walk" | "idle" | "look" | "scared";
 
 /** Герой («ты»): вид сбоку, тёмные волосы, зелёная куртка. Origin — точка между ступнями. */
-export const Hero: React.FC<{ pose: HeroPose; x: number; dir?: 1 | -1; dark?: boolean }> = ({ pose, x, dir = 1, dark }) => {
+export const Hero: React.FC<{ pose: HeroPose; x: number; dir?: 1 | -1; dark?: boolean; eerie?: boolean; glowOnly?: boolean }> = ({
+  pose, x, dir = 1, dark, eerie, glowOnly,
+}) => {
   const { t } = useT();
   const ph = t * Math.PI * 2 * 1.35;
   const walk = pose === "walk";
@@ -135,6 +137,18 @@ export const Hero: React.FC<{ pose: HeroPose; x: number; dir?: 1 | -1; dark?: bo
   if (pose === "look") headTurn = Math.sin(t * 1.4) * 10;
   const tremble = pose === "scared" ? Math.sin(t * 40) * 1.6 : 0;
   const col = (c: string) => (dark ? "#07080c" : c);
+
+  if (glowOnly) {
+    // только светящиеся глаза двойника — рисуются поверх затемнения
+    return (
+      <g transform={`translate(${x} ${FLOOR}) scale(${dir} 1)`}>
+        <g transform={`translate(0 ${-bob}) translate(4 -372)`}>
+          <circle cx={24} cy={-2} r={34} fill="url(#glow-ffef9a)" opacity={0.9} />
+          <circle cx={24} cy={-2} r={6.5} fill="#fffbe6" />
+        </g>
+      </g>
+    );
+  }
 
   return (
     <g transform={`translate(${x + tremble} ${FLOOR}) scale(${dir} 1)`}>
@@ -157,8 +171,10 @@ export const Hero: React.FC<{ pose: HeroPose; x: number; dir?: 1 | -1; dark?: bo
           <rect x={-12} y={20} width={24} height={22} fill={col("#cfa889")} />
           <circle cx={0} cy={0} r={38} fill={col(P.skin)} />
           <path d="M-40 6 C-44 -34 -6 -52 26 -38 C40 -30 42 -14 38 -6 C20 -18 2 -14 -10 -2 C-18 8 -26 16 -40 6 Z" fill={col(P.hair)} />
-          {!dark && <circle cx={24} cy={-2} r={4.2} fill="#1b1b1b" />}
-          {!dark && pose === "scared" && <ellipse cx={30} cy={20} rx={5} ry={7} fill="#3a1b1b" />}
+          {!dark && !eerie && <circle cx={24} cy={-2} r={4.2} fill="#1b1b1b" />}
+          {!dark && !eerie && pose === "scared" && <ellipse cx={30} cy={20} rx={5} ry={7} fill="#3a1b1b" />}
+          {eerie && <circle cx={24} cy={-2} r={6.5} fill="#fffbe6" />}
+          {eerie && <path d="M4 16 C14 30 30 30 40 12" stroke={dark ? "#d9d2c0" : "#2a0d0d"} strokeWidth={4} fill="none" strokeLinecap="round" />}
         </g>
         {/* передняя рука */}
         <Limb x={8} y={-300} a1={armF} a2={elbF} l1={78} l2={70} w={28} c1={col(P.jacket)}
@@ -273,9 +289,53 @@ export const Dog: React.FC<{ pose: DogPose; x: number; dir?: 1 | -1; xray?: bool
   );
 };
 
+/** Тень: высокая худая фигура с длинными руками и светящимися глазами. Origin — точка между ступнями. */
+export const Shadow: React.FC<{ x: number; glowOnly?: boolean; red?: boolean }> = ({ x, glowOnly, red }) => {
+  const { t } = useT();
+  const sway = Math.sin(t * 0.9) * 1.6;
+  const breathe = 1 + Math.sin(t * 1.7) * 0.012;
+  const eye = red ? "#ffd2d2" : "#fff3c4";
+  const eyes = (
+    <g>
+      {[-17, 17].map((dx) => (
+        <g key={dx}>
+          <circle cx={dx} cy={-566} r={30} fill={red ? "url(#glow-ff2b2b)" : "url(#glow-ffef9a)"} opacity={0.9} />
+          <ellipse cx={dx} cy={-566} rx={7} ry={4.5} fill={eye} />
+        </g>
+      ))}
+    </g>
+  );
+  return (
+    <g transform={`translate(${x} ${FLOOR}) rotate(${sway} 0 0) scale(1 ${breathe})`}>
+      {glowOnly ? eyes : (
+        <>
+          <ellipse cx={0} cy={4} rx={80} ry={12} fill="#000" opacity={0.35} />
+          {/* дымка по краю силуэта */}
+          <g filter="url(#soft)" opacity={0.55}>
+            <path d="M-80 -480 C-60 -520 60 -520 80 -480 L60 -250 L40 0 L-40 0 L-60 -250 Z" fill="#05060a" />
+          </g>
+          <g fill="#040509">
+            <ellipse cx={0} cy={-560} rx={40} ry={54} />
+            <rect x={-12} y={-515} width={24} height={40} />
+            <path d="M-74 -478 C-50 -500 50 -500 74 -478 L52 -250 L-52 -250 Z" />
+            <path d="M-46 -260 L-34 0 L-16 0 L-6 -250 Z" />
+            <path d="M46 -260 L34 0 L16 0 L6 -250 Z" />
+            {/* длинные руки до колен и пальцы */}
+            <path d="M-70 -472 C-96 -380 -102 -260 -98 -150 L-84 -150 C-82 -260 -72 -380 -54 -460 Z" />
+            <path d="M70 -472 C96 -380 102 -260 98 -150 L84 -150 C82 -260 72 -380 54 -460 Z" />
+            {[-104, -97, -90, -83].map((fx, i) => <rect key={`l${i}`} x={fx} y={-152} width={5} height={58 - i * 6} rx={2.5} />)}
+            {[79, 86, 93, 100].map((fx, i) => <rect key={`r${i}`} x={fx} y={-152} width={5} height={40 + i * 6} rx={2.5} />)}
+          </g>
+          {eyes}
+        </>
+      )}
+    </g>
+  );
+};
+
 /* ───────────────────────── окружения ───────────────────────── */
 
-type EnvProps = { light: BeatView["light"] };
+type EnvProps = { light: BeatView["light"]; screen?: string; open?: boolean };
 
 const StreetFog: React.FC<EnvProps> = () => {
   const { t } = useT();
@@ -383,7 +443,7 @@ const Apartment: React.FC<EnvProps> = ({ light }) => (
   </svg>
 );
 
-const Kitchen: React.FC<EnvProps> = ({ light }) => (
+const Kitchen: React.FC<EnvProps> = ({ light, open }) => (
   <svg width={W} height={H} style={{ position: "absolute" }}>
     <Defs colors={["#ffffff", P.warm, "#ffef9a", "#ff2b2b", P.cool]} />
     <rect width={W} height={H} fill="#1a2132" />
@@ -401,13 +461,23 @@ const Kitchen: React.FC<EnvProps> = ({ light }) => (
     <rect x={700} y={420} width={300} height={FLOOR - 420} rx={22} fill="#c8cfdb" />
     <rect x={700} y={420} width={300} height={FLOOR - 420} rx={22} fill="#0b0f1a" opacity={0.35} />
     <line x1={700} y1={620} x2={1000} y2={620} stroke="#8a93a6" strokeWidth={6} />
-    {light !== "dark" && <rect x={700} y={624} width={10} height={FLOOR - 630} fill="#fff1c9" />}
-    {light !== "dark" && <Glow x={700} y={850} r={220} color={P.warm} o={0.5} />}
+    {!open && light !== "dark" && <rect x={700} y={624} width={10} height={FLOOR - 630} fill="#fff1c9" />}
+    {!open && light !== "dark" && <Glow x={700} y={850} r={220} color={P.warm} o={0.5} />}
+    {open && (
+      <g>
+        {/* распахнутый холодильник: внутри пусто, только свет */}
+        <rect x={712} y={432} width={276} height={FLOOR - 444} rx={14} fill="#fff4dc" />
+        <rect x={712} y={432} width={276} height={FLOOR - 444} rx={14} fill="url(#glow-ffcf8a)" />
+        <Glow x={850} y={760} r={520} color={P.warm} o={0.9} />
+        <polygon points={`1000,420 1080,370 1080,${FLOOR + 40} 1000,${FLOOR}`} fill="#aab2c0" />
+        <polygon points={`700,${FLOOR} 1000,${FLOOR} 1080,${FLOOR + 260} 560,${FLOOR + 260}`} fill="#ffe2b0" opacity={0.25} filter="url(#soft)" />
+      </g>
+    )}
     <rect x={0} y={FLOOR} width={W} height={H - FLOOR} fill="#171b27" />
   </svg>
 );
 
-const Elevator: React.FC<EnvProps> = () => (
+const Elevator: React.FC<EnvProps> = ({ screen }) => (
   <svg width={W} height={H} style={{ position: "absolute" }}>
     <Defs colors={["#ffffff", P.warm, "#ffef9a", "#ff2b2b", "#d7f0ff"]} />
     <rect width={W} height={H} fill="#3a3f45" />
@@ -421,6 +491,12 @@ const Elevator: React.FC<EnvProps> = () => (
     {Array.from({ length: 8 }).map((_, i) => (
       <circle key={i} cx={910 + (i % 2) * 50} cy={600 + Math.floor(i / 2) * 60} r={16} fill={i === 6 ? "#ff3b3b" : "#9aa3ad"} />
     ))}
+    {/* табло этажа */}
+    <rect x={420} y={240} width={240} height={130} rx={14} fill="#120507" stroke="#24272c" strokeWidth={10} />
+    {screen && <Glow x={540} y={305} r={170} color="#ff2b2b" o={0.55} />}
+    {screen && (
+      <text x={540} y={340} fontFamily="Arial Black, Arial" fontWeight={900} fontSize={92} fill="#ff4a4a" textAnchor="middle">{screen}</text>
+    )}
     <rect x={0} y={FLOOR} width={W} height={H - FLOOR} fill="#2b2d30" />
   </svg>
 );
@@ -502,13 +578,22 @@ const Question: React.FC = () => {
 
 /* ───────────────────────── сборка кадра ───────────────────────── */
 
+/** Где стоит нечто в сцене (по x). */
+export const thingXFor = (scene: BeatView["scene"], thing: BeatView["thing"], hero: BeatView["hero"]): number =>
+  thing === "double"
+    ? (hero !== "none" ? 770 : 600)
+    : ({ kitchen: 850, corridor: 540, elevator: 700, stairwell: 765, apartment: 760, "street-fog": 800, phone: 540, question: 540 } as const)[scene];
+
+/** Мигающий свет: true — лампа погасла (в эти моменты и видно нечто). */
+export const flickerOff = (f: number) => random(`fl${Math.floor(f / 3)}`) > 0.72;
+
 /** Свет поверх окружения: мигание, темнота, красный. Персонажи рисуются ниже этого слоя и тоже окрашиваются. */
 const LightGrade: React.FC<{ light: BeatView["light"] }> = ({ light }) => {
   const { f } = useT();
   if (light === "normal") return null;
   if (light === "dark") return <AbsoluteFill style={{ background: "rgba(3,5,12,.62)" }} />;
   if (light === "flicker") {
-    const off = random(`fl${Math.floor(f / 3)}`) > 0.72;
+    const off = flickerOff(f);
     return <AbsoluteFill style={{ background: off ? "rgba(2,3,8,.82)" : "rgba(2,3,8,.15)" }} />;
   }
   // red: монохромный красный, как от аварийной лампы
@@ -524,6 +609,7 @@ const LightGrade: React.FC<{ light: BeatView["light"] }> = ({ light }) => {
 export const StageView: React.FC<{ view: BeatView; durFrames: number }> = ({ view, durFrames }) => {
   const { f } = useT();
   const { scene, hero, dog, light, xray, shot, screen } = view;
+  const thing = view.thing ?? "none";
 
   if (scene === "phone") return <PhoneScene screen={screen} light={light} />;
   if (scene === "question") return <Question />;
@@ -535,20 +621,27 @@ export const StageView: React.FC<{ view: BeatView; durFrames: number }> = ({ vie
   const heroX = hero === "walk" ? interpolate(p, [0, 1], [180, 470]) : 330;
   const dogX = dog === "walk" ? interpolate(p, [0, 1], [880, 640]) : 720;
   const heroDark = light === "dark" || light === "red";
-  const focusX = hero !== "none" && dog === "none" ? heroX : dog !== "none" && hero === "none" ? dogX - 30 : (heroX + dogX) / 2;
+  const thingX = thingXFor(scene, thing, hero);
+  // при мигающем свете нечто видно только в темноте
+  const thingOn = thing !== "none" && (light !== "flicker" || flickerOff(f));
+  const focusX = thing !== "none" && dog === "none"
+    ? (hero !== "none" ? (heroX + thingX) / 2 : thingX)
+    : hero !== "none" && dog === "none" ? heroX : dog !== "none" && hero === "none" ? dogX - 30 : (heroX + dogX) / 2;
   const zoom = shot === "close" ? 1.6 : 1;
-  const ox = shot === "close" ? W / 2 - focusX * zoom : 0;
+  const ox = shot === "close" ? Math.min(0, Math.max(W - W * zoom, W / 2 - focusX * zoom)) : 0;
   const oy = shot === "close" ? 820 - (FLOOR - 200) * zoom : 0;
 
   return (
     <AbsoluteFill>
       <AbsoluteFill style={{ transform: `translate(${ox}px, ${oy}px) scale(${zoom})`, transformOrigin: "0 0" }}>
-        <Env light={light} />
+        <Env light={light} screen={screen} open={view.open} />
         <svg width={W} height={H} style={{ position: "absolute" }}>
           <Defs colors={["#ffef9a", "#ff2b2b"]} />
           {dog !== "none" && (
             <Dog pose={dog} x={dogX} dir={-1} xray={xray && light === "red"} dark={heroDark && !xray} eyes={light === "dark"} />
           )}
+          {thingOn && thing === "shadow" && <Shadow x={thingX} red={light === "red"} />}
+          {thingOn && thing === "double" && <Hero pose="idle" x={thingX} dir={-1} dark={heroDark} eerie />}
           {hero !== "none" && <Hero pose={hero} x={heroX} dir={1} dark={heroDark} />}
         </svg>
         {/* передний туман в уличной сцене поверх персонажей */}
@@ -557,6 +650,30 @@ export const StageView: React.FC<{ view: BeatView; durFrames: number }> = ({ vie
         )}
       </AbsoluteFill>
       <LightGrade light={light} />
+      {/* табло лифта светится и в темноте */}
+      {scene === "elevator" && screen && light !== "normal" && (
+        <AbsoluteFill style={{ transform: `translate(${ox}px, ${oy}px) scale(${zoom})`, transformOrigin: "0 0" }}>
+          <svg width={W} height={H} style={{ position: "absolute" }}>
+            <Defs colors={["#ff2b2b"]} />
+            <Glow x={540} y={305} r={190} color="#ff2b2b" o={0.6} />
+            <text x={540} y={340} fontFamily="Arial Black, Arial" fontWeight={900} fontSize={92} fill="#ff5a5a" textAnchor="middle">{screen}</text>
+          </svg>
+        </AbsoluteFill>
+      )}
+      {/* нечто поверх затемнения: силуэт проступает в темноте, глаза светятся всегда */}
+      {thingOn && (
+        <AbsoluteFill style={{ transform: `translate(${ox}px, ${oy}px) scale(${zoom})`, transformOrigin: "0 0" }}>
+          <svg width={W} height={H} style={{ position: "absolute" }}>
+            <Defs colors={["#ffef9a", "#ff2b2b"]} />
+            {light === "flicker" && (
+              <g opacity={0.6}>
+                {thing === "shadow" ? <Shadow x={thingX} /> : <Hero pose="idle" x={thingX} dir={-1} dark eerie />}
+              </g>
+            )}
+            {thing === "shadow" ? <Shadow x={thingX} glowOnly red={light === "red"} /> : light !== "normal" && <Hero pose="idle" x={thingX} dir={-1} glowOnly />}
+          </svg>
+        </AbsoluteFill>
+      )}
       {/* в красном свете кости видны поверх грейда — рисуем их ещё раз без окрашивания */}
       {xray && light === "red" && dog !== "none" && (
         <AbsoluteFill style={{ transform: `translate(${ox}px, ${oy}px) scale(${zoom})`, transformOrigin: "0 0", mixBlendMode: "screen" }}>

@@ -14,7 +14,7 @@ console.log("dur", comp.durationInFrames / 30, "sponsor", tl.sponsor?.start);
 const frames: number[] = [5, 30];
 for (const s of tl.segments) frames.push(Math.round((s.start + s.dur * 0.55) * 30));
 for (const fr of frames) {
-  await renderStill({ composition: comp, serveUrl, inputProps, frame: fr, output: `/tmp/st/f${String(fr).padStart(4, "0")}.jpeg`, imageFormat: "jpeg", scale: 0.33 });
+  await renderStill({ composition: comp, serveUrl, inputProps, frame: fr, output: `${process.argv[3] ?? "/tmp/st"}/f${String(fr).padStart(4, "0")}.jpeg`, imageFormat: "jpeg", scale: 0.33 });
 }
 console.log("ok", frames.join(","));
 };

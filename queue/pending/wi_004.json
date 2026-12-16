@@ -1,0 +1,93 @@
+{
+  "id": "wi_004",
+  "format": "whatif",
+  "hook": "Что если холодильник гудит… хотя ты выдернул его из розетки?",
+  "hookScene": "kitchen",
+  "cover": "ОН ВЫКЛЮЧЕН|НО ГУДИТ",
+  "beats": [
+    {
+      "text": "Холодильник на кухне гудит каждую ночь. Громко, как мотор.",
+      "scene": "kitchen",
+      "hero": "look",
+      "light": "dark",
+      "sfx": "fridge_open_hum"
+    },
+    {
+      "text": "В три часа ты не выдерживаешь и выдёргиваешь вилку.",
+      "scene": "kitchen",
+      "hero": "idle",
+      "light": "dark",
+      "sfx": "plug_pull_fridge_off",
+      "emph": "выдёргиваешь"
+    },
+    {
+      "text": "Тишина. Наконец-то можно спать.",
+      "scene": "apartment",
+      "hero": "none",
+      "light": "dark"
+    },
+    {
+      "text": "Через час гул возвращается. Ещё громче.",
+      "scene": "apartment",
+      "hero": "none",
+      "light": "dark",
+      "sfx": "fridge_open_hum",
+      "emph": "громче"
+    },
+    {
+      "text": "Ты идёшь на кухню. Вилка так и лежит на полу.",
+      "scene": "kitchen",
+      "hero": "look",
+      "light": "dark"
+    },
+    {
+      "text": "А из щели холодильника льётся красный свет.",
+      "scene": "kitchen",
+      "hero": "scared",
+      "light": "red",
+      "emph": "красный"
+    },
+    {
+      "text": "Дверца медленно открывается сама.",
+      "scene": "kitchen",
+      "hero": "scared",
+      "light": "red",
+      "sfx": "door_knock_creak",
+      "open": true
+    },
+    {
+      "text": "Внутри нет полок. Оттуда кто-то выходит. И дышит.",
+      "scene": "kitchen",
+      "hero": "none",
+      "light": "red",
+      "thing": "shadow",
+      "shot": "close",
+      "emph": "дышит",
+      "sfx": "monster_howl",
+      "open": true
+    },
+    {
+      "text": "Утром приходит сообщение от мастера.",
+      "scene": "phone",
+      "hero": "none",
+      "screen": "Холодильник забрал в ремонт ещё вчера, как договаривались. Ключ под ковриком"
+    },
+    {
+      "text": "Тогда что всю ночь гудело у тебя на кухне?",
+      "scene": "kitchen",
+      "hero": "none",
+      "light": "dark",
+      "thing": "shadow",
+      "emph": "что"
+    },
+    {
+      "text": "Ты бы открыл дверцу?",
+      "scene": "question",
+      "hero": "none"
+    }
+  ],
+  "cliff": 5,
+  "sponsor": {
+    "asset": "windrop/"
+  }
+}

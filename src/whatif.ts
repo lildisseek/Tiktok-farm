@@ -31,9 +31,14 @@ export const Beat = z.object({
   light: z.enum(["normal", "flicker", "dark", "red"]).default("normal"),
   /** Рентген: в красном свете у собаки видны кости — главный приём твиста. */
   xray: z.boolean().default(false),
+  /** Нечто в кадре: shadow — высокая тень со светящимися глазами, double — твой двойник с жуткой улыбкой.
+   *  При light: "flicker" видно только в моменты, когда свет гаснет. */
+  thing: z.enum(["none", "shadow", "double"]).default("none"),
+  /** Открыто: на кухне — холодильник распахнут, внутри свет. */
+  open: z.boolean().default(false),
   /** Крупный план на персонаже. */
   shot: z.enum(["wide", "close"]).default("wide"),
-  /** Текст на экране телефона (для scene: "phone"). */
+  /** Текст на экране телефона (scene: "phone") или цифры на табло лифта (scene: "elevator"). */
   screen: z.string().max(80).optional(),
   /** Звук из библиотеки в начале бита. */
   sfx: z.enum(SFX).optional(),
@@ -54,13 +59,22 @@ export const WhatIf = z.object({
   publishAt: z.string().optional(),
   /** Надпись на обложку: 2–6 слов, строки через «|», последняя строка выделяется цветом. Пример: "ОН ВЕРНУЛСЯ|НО ЭТО НЕ ОН". */
   cover: z.string().max(48).optional(),
+  /** Номер бита для кадра обложки (если автоматический выбор не тот). */
+  coverBeat: z.number().int().min(0).optional(),
 });
 export type WhatIf = z.infer<typeof WhatIf>;
 
 /** Кадр для обложки: самый жуткий бит (рентген в красном свете → красный свет → бит перед баннером). */
 export function coverBeat(w: WhatIf): number {
+  if (w.coverBeat !== undefined && w.coverBeat < w.beats.length) return w.coverBeat;
   const i = w.beats.findIndex((b) => b.xray && b.light === "red");
   if (i >= 0) return i;
+  const th = w.beats.findIndex((b) => b.thing !== "none" && b.light === "red");
+  if (th >= 0) return th;
+  const darkThing = w.beats.findIndex((b) => b.thing !== "none" && (b.light === "dark" || b.light === "flicker"));
+  if (darkThing >= 0) return darkThing;
+  const anyThing = w.beats.findIndex((b) => b.thing !== "none");
+  if (anyThing >= 0) return anyThing;
   const r = w.beats.findIndex((b) => b.light === "red");
   if (r >= 0) return r;
   return Math.min(w.cliff, w.beats.length - 1);
@@ -107,7 +121,7 @@ export function buildWhatIfTimeline(
         endMs: Math.round((start + x.end) * 1000),
       })),
       view: i === 0
-        ? { scene: w.hookScene, hero: "walk", dog: "none", light: "normal", xray: false, shot: "wide" }
+        ? { scene: w.hookScene, hero: "walk", dog: "none", thing: "none", open: false, light: "normal", xray: false, shot: "wide" }
         : (({ text: _t, ...rest }) => rest)(beat!),
       emph: beat?.emph,
       sfx: beat?.sfx,

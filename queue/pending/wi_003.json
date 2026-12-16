@@ -1,0 +1,97 @@
+{
+  "id": "wi_003",
+  "format": "whatif",
+  "hook": "Что если лифт привёз тебя на этаж, которого нет в доме?",
+  "hookScene": "stairwell",
+  "cover": "ДЕСЯТЫЙ ЭТАЖ|КОТОРОГО НЕТ",
+  "beats": [
+    {
+      "text": "Ты живёшь на девятом. Выше только крыша.",
+      "scene": "stairwell",
+      "hero": "walk"
+    },
+    {
+      "text": "Поздно вечером заходишь в лифт и жмёшь «девять».",
+      "scene": "elevator",
+      "hero": "idle",
+      "screen": "1"
+    },
+    {
+      "text": "Лифт едет. Девять… и не останавливается.",
+      "scene": "elevator",
+      "hero": "look",
+      "light": "flicker",
+      "screen": "9",
+      "sfx": "whoosh"
+    },
+    {
+      "text": "На табло загорается цифра десять.",
+      "scene": "elevator",
+      "hero": "scared",
+      "light": "dark",
+      "screen": "10",
+      "emph": "десять"
+    },
+    {
+      "text": "Двери открываются. Такой же подъезд, как твой. Только темно.",
+      "scene": "stairwell",
+      "hero": "look",
+      "light": "dark"
+    },
+    {
+      "text": "Из темноты кто-то зовёт тебя по имени. Голосом мамы.",
+      "scene": "corridor",
+      "hero": "none",
+      "light": "dark",
+      "sfx": "door_knock_creak",
+      "emph": "мамы"
+    },
+    {
+      "text": "Лампа мигает. И с каждой вспышкой он ближе.",
+      "scene": "corridor",
+      "hero": "none",
+      "light": "flicker",
+      "thing": "shadow",
+      "shot": "close",
+      "emph": "ближе"
+    },
+    {
+      "text": "Ты влетаешь в лифт и жмёшь все кнопки сразу.",
+      "scene": "elevator",
+      "hero": "scared",
+      "light": "flicker",
+      "screen": "10",
+      "sfx": "running_steps"
+    },
+    {
+      "text": "Двери закрываются в последний миг. Табло: девять. Ты дома.",
+      "scene": "elevator",
+      "hero": "idle",
+      "screen": "9"
+    },
+    {
+      "text": "Телефон вибрирует. Пишет мама.",
+      "scene": "phone",
+      "hero": "none",
+      "screen": "Ты где? Лифт с утра сломан, поднимайся пешком. Ужин стынет"
+    },
+    {
+      "text": "Тогда на чём ты только что приехал?",
+      "scene": "elevator",
+      "hero": "idle",
+      "light": "dark",
+      "thing": "shadow",
+      "emph": "на чём"
+    },
+    {
+      "text": "Ты бы вызвал лифт ночью?",
+      "scene": "question",
+      "hero": "none"
+    }
+  ],
+  "cliff": 6,
+  "sponsor": {
+    "asset": "windrop/"
+  },
+  "coverBeat": 10
+}

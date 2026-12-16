@@ -1,0 +1,22 @@
+{
+  "id": "wi_005",
+  "format": "whatif",
+  "hook": "Что если ночью в дверь стучишь ты сам?",
+  "hookScene": "corridor",
+  "cover": "ЗА ДВЕРЬЮ|СТОИШЬ ТЫ",
+  "beats": [
+    { "text": "Ты один дома. Час ночи. В дверь стучат.", "scene": "corridor", "hero": "idle", "sfx": "door_knocks", "emph": "стучат" },
+    { "text": "Ты подходишь и смотришь в глазок.", "scene": "corridor", "hero": "walk" },
+    { "text": "За дверью стоишь ты. В твоей куртке. С твоим лицом.", "scene": "stairwell", "hero": "none", "thing": "double", "shot": "close", "emph": "ты" },
+    { "text": "Он улыбается и говорит твоим голосом: «Открой. Это я».", "scene": "stairwell", "hero": "none", "thing": "double", "light": "dark", "shot": "close" },
+    { "text": "Ты отходишь от двери. Стук становится громче.", "scene": "corridor", "hero": "scared", "light": "dark", "sfx": "door_knocks", "emph": "громче" },
+    { "text": "Потом всё стихает. И щёлкает замок.", "scene": "corridor", "hero": "scared", "light": "dark", "sfx": "door_knock_creak", "emph": "щёлкает" },
+    { "text": "Дверь открывается. На площадке никого.", "scene": "stairwell", "hero": "look", "light": "flicker" },
+    { "text": "Ты выдыхаешь. Свет мигает. И рядом с тобой стоит он.", "scene": "stairwell", "hero": "scared", "light": "flicker", "thing": "double", "emph": "рядом" },
+    { "text": "Приходит сообщение. С твоего же номера.", "scene": "phone", "hero": "none", "screen": "Не впускай его. Настоящий я заперт в ванной" },
+    { "text": "Так кто из вас настоящий?", "scene": "stairwell", "hero": "idle", "light": "dark", "thing": "double", "emph": "настоящий" },
+    { "text": "Ты бы открыл дверь?", "scene": "question", "hero": "none" }
+  ],
+  "cliff": 5,
+  "sponsor": { "asset": "windrop/" }
+}

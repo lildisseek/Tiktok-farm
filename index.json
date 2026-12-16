@@ -51,5 +51,36 @@
     "postedAt": "2026-12-15T17:38:25.892Z",
     "publishId": "v_inbox_file~v2.7719583613934913558",
     "postStatus": "TIMEOUT_POLLING"
+  },
+  {
+    "id": "wi_003",
+    "file": "wi_003.json",
+    "status": "posted",
+    "attempts": 1,
+    "claimedAt": "2026-12-16T01:28:24.587Z",
+    "sponsorAsset": "windrop/banner_three.webm",
+    "renderedAt": "2026-12-16T01:32:19.734Z",
+    "durationSec": 48.7,
+    "postedAt": "2026-12-16T01:47:57.301Z",
+    "publishId": "v_inbox_file~v2.7719705409929594902",
+    "postStatus": "TIMEOUT_POLLING (последний статус PROCESSING_UPLOAD)"
+  },
+  {
+    "id": "wi_004",
+    "file": "wi_004.json",
+    "status": "rendered",
+    "attempts": 1,
+    "claimedAt": "2026-12-16T01:29:17.611Z",
+    "sponsorAsset": "windrop/banner_four.webm",
+    "renderedAt": "2026-12-16T01:49:33.757Z",
+    "durationSec": 42.9
+  },
+  {
+    "id": "wi_005",
+    "file": "wi_005.json",
+    "status": "rendering",
+    "attempts": 1,
+    "claimedAt": "2026-12-16T01:29:57.235Z",
+    "sponsorAsset": "windrop/banner_three.webm"
   }
 ]

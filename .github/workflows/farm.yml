@@ -114,8 +114,7 @@ jobs:
           echo "В очереди осталось эпизодов: $left"
           echo "**В очереди осталось эпизодов: $left**" >> "$GITHUB_STEP_SUMMARY"
           if [ "$left" -eq 0 ]; then
-            echo "::error::Очередь пуста — публиковать нечего. Добавь сценарии в queue/pending."
-            exit 1
+            echo "::notice::Очередь пуста — публиковать нечего (новые серии ждут в queue/hold)."
           elif [ "$left" -le 2 ]; then
             echo "::warning::В очереди $left эпизод(а) — скоро закончится."
           fi

@@ -257,6 +257,21 @@ async function main() {
       const tl = (composition.props as { timeline: Timeline }).timeline;
       const first = tl.segments[0];
       const coverMs = Math.round((first.start + first.dur * 0.6) * 1000);
+
+      // TT_MODE=telegram: в TikTok API не идём, готовое видео + обложка + текст уходят в Телеграм (шаг «Описание в Телеграм»).
+      if (process.env.TT_MODE === "telegram") {
+        await writeFile(
+          path.resolve("out", `${id}.tg.json`),
+          JSON.stringify({
+            id, mode: "telegram", coverSec: coverMs / 1000, cover: coverFile, caption: caption(item),
+            title: item.kind === "whatif" ? item.story.hook : id,
+          }),
+        );
+        await updateIndex(id, { status: "delivered", postedAt: new Date().toISOString(), error: undefined });
+        await stage(id, "done", "готовое видео — в Телеграм");
+        await finish(file, "done");
+        continue;
+      }
       await stage(id, "post", process.env.TT_MODE === "direct" ? "direct" : "inbox");
       try {
         const r = await postWithFallback(

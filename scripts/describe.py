@@ -479,6 +479,18 @@ def run_telegram(payload_json: str):
         raise
 
 
+def send_video_file(chat, thread, video, caption):
+    """Готовый ролик в Телеграм: до 50 МБ — видео (сохраняется в галерею одним нажатием), больше — не влезет в Bot API."""
+    size = os.path.getsize(video)
+    if size > 50 * 1024 * 1024:
+        tg.send_text(chat, thread, f"{caption}\n⚠️ Видео {size / 1e6:.0f} МБ — больше лимита бота 50 МБ, забери его в GitHub → Actions → farm → Artifacts.")
+        return None
+    w, h, dur = 1080, 1920, int(round(duration(video)))
+    with open(video, "rb") as fh:
+        return tg.call("sendVideo", files={"video": fh}, chat_id=chat, message_thread_id=thread, caption=caption,
+                       parse_mode="HTML", supports_streaming=True, width=w, height=h, duration=dur)
+
+
 def run_farm(outdir: str):
     chat = (os.environ.get("TG_CHAT_ID") or "").strip()
     thread = (os.environ.get("TG_TOPIC_DESC") or "").strip()
@@ -492,9 +504,12 @@ def run_farm(outdir: str):
         if not cover or not os.path.exists(cover):
             cover = make_cover(frame_at(video, float(meta.get("coverSec", 1))), "",
                                os.path.join(outdir, f"{meta['id']}.frame-cover.jpg"))
-        where = "черновик: TikTok → Входящие → Системные уведомления" if meta.get("mode") == "inbox" \
-            else "опубликовано напрямую"
+        mode = meta.get("mode")
+        where = {"inbox": "черновик: TikTok → Входящие → Системные уведомления",
+                 "telegram": "видео выше: сохрани его, выложи в TikTok, обложка — эта картинка"}.get(mode, "опубликовано напрямую")
         head = [f"🎬 <b>{tg.esc(meta.get('title') or meta['id'])}</b>", f"📥 {where}", f"🆔 {tg.esc(meta['id'])}"]
+        if mode == "telegram":
+            send_video_file(chat, thread, video, f"🎬 <b>{tg.esc(meta.get('title') or meta['id'])}</b>")
         send_result(chat, thread, cover, head, meta["caption"])
         os.remove(meta_path)
         log(f"отправлено в Телеграм: {meta['id']}")

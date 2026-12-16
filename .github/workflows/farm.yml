@@ -19,7 +19,7 @@ on:
         description: "Только обложка и текст в Телеграм для уже загруженных серий (id через запятую)"
         default: ""
       mode:
-        description: "Режим на этот запуск: пусто = из переменной TT_MODE, direct или inbox"
+        description: "Куда: пусто = telegram (готовое видео в Телеграм), inbox (черновик TikTok), direct"
         default: ""
 
 # Один запуск за раз: очередь на файлах и index.json не переживут параллельные раннеры.
@@ -69,7 +69,7 @@ jobs:
           TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
           TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
           TT_REFRESH_TOKEN: ${{ secrets.TT_REFRESH_TOKEN }}
-          TT_MODE: ${{ inputs.mode || vars.TT_MODE || 'inbox' }}
+          TT_MODE: ${{ inputs.mode || 'telegram' }}  # пока загрузка в TikTok по API висит — видео идут в Телеграм
           TT_PRIVACY: ${{ vars.TT_PRIVACY || 'SELF_ONLY' }}
           HASHTAGS: ${{ vars.HASHTAGS }}
           SPONSOR_THIRD_PARTY: ${{ vars.SPONSOR_THIRD_PARTY || '0' }}

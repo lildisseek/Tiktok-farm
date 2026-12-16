@@ -10,7 +10,7 @@ const dir = (d: "pending" | "rendering" | "done" | "failed") => path.join(Q, d);
 const INDEX = path.resolve("index.json");
 const MAX_ATTEMPTS = 3;
 
-export type Status = "rendering" | "rendered" | "posted" | "failed";
+export type Status = "rendering" | "rendered" | "posted" | "delivered" | "failed";
 export type IndexRec = {
   id: string;
   file: string;

@@ -79,8 +79,14 @@
   {
     "id": "wi_005",
     "file": "wi_005.json",
-    "status": "pending",
-    "attempts": 1,
-    "sponsorAsset": "windrop/banner_three.webm"
+    "status": "posted",
+    "attempts": 2,
+    "sponsorAsset": "windrop/banner_two.webm",
+    "claimedAt": "2026-12-16T01:56:46.538Z",
+    "renderedAt": "2026-12-16T01:58:40.599Z",
+    "durationSec": 42.2,
+    "postedAt": "2026-12-16T02:01:52.981Z",
+    "publishId": "v_inbox_file~v2.7719714670910851094",
+    "postStatus": "TIMEOUT_POLLING (последний статус PROCESSING_UPLOAD)"
   }
 ]

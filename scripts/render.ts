@@ -1,6 +1,6 @@
 // Конвейер: claim из queue/pending -> TTS -> bundle -> render (CLI-рендерер) -> TikTok -> index.json.
 // Запуск: npx tsx scripts/render.ts [--max 1] [--no-post]
-import { access, appendFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { access, appendFile, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { bundle } from "@remotion/bundler";
 import { renderMedia, renderStill, selectComposition } from "@remotion/renderer";
@@ -245,7 +245,7 @@ async function main() {
         }
       }
       await updateIndex(id, { status: "rendered", renderedAt: new Date().toISOString(), durationSec });
-      log(`render ok: ${out} (${durationSec}s)`);
+      log(`render ok: ${out} (${durationSec}s, ${(await stat(out)).size} байт)`);
 
       if (NO_POST) {
         await stage(id, "done", "пробный прогон, эпизод возвращён в очередь");

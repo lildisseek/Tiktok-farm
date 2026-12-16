@@ -11,3 +11,11 @@ export async function durationOf(file: string): Promise<number> {
   if (!Number.isFinite(d) || d <= 0) throw new Error(`ffprobe: нет длительности у ${file}`);
   return d;
 }
+
+/** moov-атом в начало файла (+faststart) без перекодирования — так видео принимают все площадки. */
+export async function faststart(file: string): Promise<void> {
+  const tmp = file.replace(/\.mp4$/, ".fs.mp4");
+  await run("ffmpeg", ["-v", "error", "-y", "-i", file, "-c", "copy", "-movflags", "+faststart", tmp]);
+  const { rename } = await import("node:fs/promises");
+  await rename(tmp, file);
+}

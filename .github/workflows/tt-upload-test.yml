@@ -1,0 +1,27 @@
+name: tt-upload-test
+
+# Эксперимент с загрузкой в TikTok (создаёт 3 тестовых черновика «ТЕСТ … удалить»).
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: farm
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install requests==2.32.5
+      - run: which ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - run: python3 scripts/tt_upload_test.py
+        env:
+          GH_PAT: ${{ secrets.GH_PAT }}
+          TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+          TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+          TT_REFRESH_TOKEN: ${{ secrets.TT_REFRESH_TOKEN }}

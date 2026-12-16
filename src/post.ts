@@ -51,10 +51,11 @@ type CreatorInfo = {
 };
 
 function chunking(size: number) {
-  // ≤64MB — одним куском; больше — по 10MB, последний кусок забирает остаток.
-  if (size <= 64 * MB) return { chunk_size: size, total_chunk_count: 1 };
-  const chunk = 10 * MB;
-  return { chunk_size: chunk, total_chunk_count: Math.floor(size / chunk) };
+  // По правилам TikTok: меньше 5 МБ — одним куском; иначе куски по 5 МБ, хвост доливается в последний.
+  // Раньше файлы 8–10 МБ уходили одним куском, и TikTok застревал в PROCESSING_UPLOAD с недогруженными байтами.
+  if (size < 5 * MB) return { chunk_size: size, total_chunk_count: 1 };
+  const chunk = 5 * MB;
+  return { chunk_size: chunk, total_chunk_count: Math.min(1000, Math.floor(size / chunk)) };
 }
 
 export type PostOptions = {
@@ -140,7 +141,13 @@ export async function postToTikTok(file: string, o: PostOptions, mode: "direct" 
       },
       body,
     });
+    const lastChunk = i === total_chunk_count - 1;
+    console.log(`${new Date().toISOString()} upload ${i + 1}/${total_chunk_count}: HTTP ${res.status} ${res.headers.get("content-range") ?? ""}`);
     if (!res.ok) throw new Error(`Upload chunk ${i + 1}/${total_chunk_count}: ${res.status} ${await res.text()}`);
+    // Промежуточные куски — 206, последний — 201 «все части загружены». Иначе TikTok получил не всё.
+    if (lastChunk && res.status !== 201) {
+      throw new Error(`Upload: TikTok не подтвердил загрузку целиком (HTTP ${res.status}, ${res.headers.get("content-range")})`);
+    }
   }
 
   // Лимит 6 запросов/мин на токен — опрашиваем раз в 12 с, максимум ~15 мин.

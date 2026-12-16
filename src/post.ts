@@ -145,7 +145,10 @@ export async function postToTikTok(file: string, o: PostOptions, mode: "direct" 
 
   // Лимит 6 запросов/мин на токен — опрашиваем раз в 12 с, максимум ~15 мин.
   let last = "";
-  for (let i = 0; i < 75; i++) {
+  // Файл уже у TikTok. В черновики подтверждение часто висит в PROCESSING_UPLOAD дольше, чем стоит ждать:
+  // ждём до TT_POLL_SEC (по умолчанию 3 минуты), дальше считаем отправленным и идём к следующей серии.
+  const polls = Math.max(1, Math.ceil(Number(process.env.TT_POLL_SEC || 180) / 12));
+  for (let i = 0; i < polls; i++) {
     await new Promise((r) => setTimeout(r, 12_000));
     const s = await api<{ status: string; fail_reason?: string; publicaly_available_post_id?: (string | number)[] }>(
       token, "/post/publish/status/fetch/", { publish_id: init.publish_id },

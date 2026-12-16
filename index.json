@@ -89,5 +89,16 @@
     "postedAt": "2026-12-16T17:45:08.958Z",
     "publishId": "v_inbox_file~v2.7719714670910851094",
     "postStatus": "TIMEOUT_POLLING (последний статус PROCESSING_UPLOAD)"
+  },
+  {
+    "id": "wi_006",
+    "file": "wi_006.json",
+    "status": "delivered",
+    "attempts": 1,
+    "claimedAt": "2026-12-16T19:38:53.443Z",
+    "sponsorAsset": "windrop/banner_four.webm",
+    "renderedAt": "2026-12-16T19:41:13.012Z",
+    "durationSec": 46.6,
+    "postedAt": "2026-12-16T19:41:13.015Z"
   }
 ]

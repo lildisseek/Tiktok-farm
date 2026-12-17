@@ -104,11 +104,15 @@
   {
     "id": "wi_007",
     "file": "wi_007.json",
-    "status": "failed",
-    "attempts": 1,
-    "claimedAt": "2026-12-16T23:13:42.676Z",
-    "sponsorAsset": "windrop/banner_five.webm",
-    "error": "Озвучка упала: \u001b[0;93m2026-12-16 23:13:43.634925991 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at \"/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171\" because filename \"5620e0c7-8062-4dce-aeb7-520c7ef76171\" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+\u001b[m\nTraceback (most recent call last):\n  File \"/home/runner/work/Tiktok-farm/Tiktok-farm/scripts/tts_local.py\", line 135, in <module>\n    main()\n  File \"/home/runner/work/Tiktok-farm/Tiktok-farm/scripts/tts_local.py\", line 117, in main\n    synth(job, wav)\n  File \"/home/runner/work/Tiktok-farm/Tiktok-farm/scripts/tts_local.py\", line 59, in synth\n    return synth_vosk(job, wav)\n           ^^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/Tiktok-farm/Tiktok-farm/scripts/tts_local.py\", line 42, in synth_vosk\n    _vosk[path].synth(clean_for_tts(job[\"text\"]), wav, speaker_id=int(job.get(\"speaker\", 4)),\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/vosk_tts/synth.py\", line 130, in synth\n    audio = self.synth_audio(text, speaker_id, noise_level, speech_rate, duration_noise_level, scale)\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/vosk_tts/synth.py\", line 86, in synth_audio\n    phoneme_ids = self.g2p_noembed(text)\n                  ^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/vosk_tts/synth.py\", line 232, in g2p_noembed\n    phoneme_ids.extend(phoneme_id_map[phonemes[i]])\n                       ~~~~~~~~~~~~~~^^^^^^^^^^^^^\nKeyError: '3'\n"
+    "status": "posted",
+    "attempts": 2,
+    "claimedAt": "2026-12-17T03:58:38.950Z",
+    "sponsorAsset": "windrop/banner_two.webm",
+    "renderedAt": "2026-12-17T04:01:15.934Z",
+    "durationSec": 45,
+    "postedAt": "2026-12-17T04:04:25.218Z",
+    "publishId": "v_inbox_file~v2.7720117914640107542",
+    "postStatus": "TIMEOUT_POLLING (последний статус PROCESSING_UPLOAD)"
   },
   {
     "id": "wi_008",

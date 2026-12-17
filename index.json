@@ -135,5 +135,16 @@
     "renderedAt": "2026-12-17T16:04:42.821Z",
     "durationSec": 43.1,
     "postedAt": "2026-12-17T16:04:42.825Z"
+  },
+  {
+    "id": "wi_010",
+    "file": "wi_010.json",
+    "status": "delivered",
+    "attempts": 1,
+    "claimedAt": "2026-12-17T20:44:36.400Z",
+    "sponsorAsset": "windrop/banner_three.webm",
+    "renderedAt": "2026-12-17T20:46:47.485Z",
+    "durationSec": 40.7,
+    "postedAt": "2026-12-17T20:46:47.488Z"
   }
 ]

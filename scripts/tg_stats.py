@@ -93,7 +93,7 @@ def delta(cur, prev):
 def main():
     chat = (os.environ.get("TG_CHAT_ID") or "").strip()
     thread = (os.environ.get("TG_TOPIC_STATS") or "").strip() or None
-    p = json.loads(os.environ.get("PAYLOAD") or "{}")
+    p = json.loads(os.environ.get("PAYLOAD") or "{}") or {}  # по расписанию payload = null
     if p.get("chat_id") and chat and str(p["chat_id"]) != chat:
         print("команда не из нашей группы")
         return

@@ -128,12 +128,12 @@
   {
     "id": "wi_009",
     "file": "wi_009.json",
-    "status": "rendered",
-    "attempts": 1,
-    "claimedAt": "2026-12-17T03:53:21.020Z",
-    "sponsorAsset": "windrop/banner_three.webm",
-    "renderedAt": "2026-12-17T03:56:04.646Z",
-    "durationSec": 42.7,
-    "error": "post: TikTok /post/publish/inbox/video/init/: 400 invalid_params The chunk size is invalid log_id=2026121703560517CF0689BE49FE2824C2"
+    "status": "delivered",
+    "attempts": 2,
+    "claimedAt": "2026-12-17T16:01:45.392Z",
+    "sponsorAsset": "windrop/banner_five.webm",
+    "renderedAt": "2026-12-17T16:04:42.821Z",
+    "durationSec": 43.1,
+    "postedAt": "2026-12-17T16:04:42.825Z"
   }
 ]

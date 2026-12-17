@@ -120,5 +120,16 @@
     "renderedAt": "2026-12-16T23:17:37.880Z",
     "durationSec": 39.5,
     "postedAt": "2026-12-16T23:17:37.883Z"
+  },
+  {
+    "id": "wi_009",
+    "file": "wi_009.json",
+    "status": "rendered",
+    "attempts": 1,
+    "claimedAt": "2026-12-17T03:53:21.020Z",
+    "sponsorAsset": "windrop/banner_three.webm",
+    "renderedAt": "2026-12-17T03:56:04.646Z",
+    "durationSec": 42.7,
+    "error": "post: TikTok /post/publish/inbox/video/init/: 400 invalid_params The chunk size is invalid log_id=2026121703560517CF0689BE49FE2824C2"
   }
 ]

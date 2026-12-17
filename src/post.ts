@@ -51,10 +51,10 @@ type CreatorInfo = {
 };
 
 function chunking(size: number) {
-  // По правилам TikTok: меньше 5 МБ — одним куском; иначе куски по 5 МБ, хвост доливается в последний.
-  // Раньше файлы 8–10 МБ уходили одним куском, и TikTok застревал в PROCESSING_UPLOAD с недогруженными байтами.
-  if (size < 5 * MB) return { chunk_size: size, total_chunk_count: 1 };
-  const chunk = 5 * MB;
+  // До 64 МБ — одним куском (chunk_size = размер файла). Иначе куски по 10 МБ, последний добирает остаток.
+  // 16.12: файл 8,7 МБ кусками по 5 МБ TikTok отклонил на init: «The chunk size is invalid».
+  if (size <= 64 * MB) return { chunk_size: size, total_chunk_count: 1 };
+  const chunk = 10 * MB;
   return { chunk_size: chunk, total_chunk_count: Math.min(1000, Math.floor(size / chunk)) };
 }
 

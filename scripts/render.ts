@@ -285,11 +285,14 @@ async function main() {
           error: r.fallbackError ? `direct не удался, ушло в черновик: ${r.fallbackError}` : undefined,
         });
         if (r.mode === "inbox") await saveCaption(id, caption(item));
-        // Для бота: шаг «Описание в Телеграм» в farm.yml пришлёт текст и обложку в тему «Описание».
+        // TikTok принял файл, но не довёл до черновика за отведённое время — серия не теряется: видео идёт в Телеграм.
+        const stuck = r.mode === "inbox" && r.status !== "SEND_TO_USER_INBOX";
+        if (stuck) log(`${id}: TikTok не обработал загрузку (${r.status}) — отправляю видео в Телеграм`);
+        // Для бота: шаг «Описание в Телеграм» в farm.yml пришлёт текст и обложку (или видео целиком) в тему «Описание».
         await writeFile(
           path.resolve("out", `${id}.tg.json`),
           JSON.stringify({
-            id, mode: r.mode, coverSec: coverMs / 1000, cover: coverFile, caption: caption(item),
+            id, mode: stuck ? "telegram" : r.mode, coverSec: coverMs / 1000, cover: coverFile, caption: caption(item),
             title: item.kind === "whatif" ? item.story.hook : id,
           }),
         );

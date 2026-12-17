@@ -1,8 +1,9 @@
-// Постинг в TikTok через Content Posting API.
-// TT_MODE=direct — сразу в профиль (scope video.publish). Публично — только после аудита приложения,
-//                  до аудита TikTok принудительно делает пост SELF_ONLY.
+// Постинг в TikTok через Content Posting API или Zernio API (бесплатный тариф с одобренным приложением TikTok).
+// TT_MODE=zernio — публичный автопостинг через Zernio (zernio.com, $0/мес до 2 аккаунтов).
+// TT_MODE=direct — сразу в профиль через свой TikTok API (до аудита приложения — только SELF_ONLY).
 // TT_MODE=inbox  — в черновики/входящие приложения TikTok (scope video.upload), публикуешь руками.
 import { readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
 
 const API = "https://open.tiktokapis.com/v2";
 const MB = 1024 * 1024;
@@ -62,16 +63,28 @@ export type PostOptions = {
   caption: string;
   durationSec: number;
   branded: boolean; // в ролике есть баннер спонсора
-  coverMs: number; // кадр обложки. Отдельную картинку-обложку Content Posting API не принимает
+  coverMs: number; // кадр обложки (мс). Content Posting API отдельную картинку не принимает, Zernio — принимает
+  coverFile?: string; // путь к отдельной обложке .jpg (используется в TT_MODE=zernio)
 };
 
-export type PostResult = { publishId: string; status: string; postId?: string; mode: "direct" | "inbox"; fallbackError?: string };
+export type PostResult = {
+  publishId: string;
+  status: string;
+  postId?: string;
+  postUrl?: string;
+  mode: "direct" | "inbox" | "zernio";
+  fallbackError?: string;
+};
 
 /**
+ * TT_MODE=zernio: публичный пост через Zernio API (одобренное TikTok-приложение, бесплатный план).
  * TT_MODE=direct: сразу в профиль. Если не вышло — пишет в лог "fallback to draft" и отправляет в черновики.
  * TT_MODE=inbox: сразу в черновики. Ошибка черновика пробрасывается — её обработает render.ts.
  */
 export async function postWithFallback(file: string, o: PostOptions, log: (m: string) => void): Promise<PostResult> {
+  if (process.env.TT_MODE === "zernio") {
+    return postViaZernio(file, o, log);
+  }
   const mode = process.env.TT_MODE === "direct" ? "direct" : "inbox";
   if (mode === "direct") {
     try {
@@ -171,4 +184,185 @@ export async function postToTikTok(file: string, o: PostOptions, mode: "direct" 
   }
   // Видео загружено, TikTok ещё обрабатывает: обычно оно всё равно приходит позже.
   return { publishId: init.publish_id, status: `TIMEOUT_POLLING (последний статус ${last})`, mode };
+}
+
+type ZernioAccount = { _id?: string; id?: string; platform?: string; username?: string; name?: string };
+type ZernioPlatformStatus = {
+  platform?: string;
+  accountId?: string;
+  status?: string;
+  platformPostId?: string | null;
+  platformPostUrl?: string | null;
+  errorMessage?: string;
+  error?: { code?: string; message?: string };
+};
+type ZernioPostObj = {
+  _id?: string;
+  id?: string;
+  status?: string;
+  platforms?: ZernioPlatformStatus[];
+};
+
+async function zernioReq<T>(apiKey: string, baseUrl: string, method: string, endpoint: string, body?: unknown): Promise<T> {
+  const res = await fetch(`${baseUrl}${endpoint}`, {
+    method,
+    headers: {
+      authorization: `Bearer ${apiKey}`,
+      ...(body !== undefined ? { "content-type": "application/json" } : {}),
+    },
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+  });
+  const text = await res.text();
+  let json: Record<string, unknown> = {};
+  try {
+    json = text ? (JSON.parse(text) as Record<string, unknown>) : {};
+  } catch {
+    if (!res.ok) throw new Error(`Zernio ${method} ${endpoint}: HTTP ${res.status} ${text.slice(0, 200)}`);
+  }
+  if (!res.ok) {
+    const err = json.error ?? json.message ?? text.slice(0, 200);
+    const code = json.code ? ` (${String(json.code)})` : "";
+    throw new Error(`Zernio ${method} ${endpoint}: HTTP ${res.status}${code} ${typeof err === "string" ? err : JSON.stringify(err)}`);
+  }
+  return json as T;
+}
+
+async function resolveZernioTikTokAccount(apiKey: string, baseUrl: string, log: (m: string) => void): Promise<string> {
+  const explicit = process.env.ZERNIO_ACCOUNT_ID?.trim();
+  if (explicit) return explicit;
+  const raw = await zernioReq<{ accounts?: ZernioAccount[]; data?: ZernioAccount[] } | ZernioAccount[]>(
+    apiKey, baseUrl, "GET", "/accounts",
+  );
+  const list = Array.isArray(raw) ? raw : raw.accounts ?? raw.data ?? [];
+  const tt = list.find((a) => String(a.platform ?? "").toLowerCase() === "tiktok");
+  const id = tt?._id ?? tt?.id;
+  if (!id) {
+    throw new Error("В Zernio не найден подключённый аккаунт TikTok — привяжи SHM_PROJECT в панели zernio.com");
+  }
+  log(`Zernio: найден аккаунт TikTok ${tt?.username || tt?.name || id}`);
+  return id;
+}
+
+async function uploadToZernio(apiKey: string, baseUrl: string, localFile: string, contentType: string): Promise<string> {
+  const buf = await readFile(localFile);
+  const presign = await zernioReq<{
+    uploadUrl?: string;
+    publicUrl?: string;
+    data?: { uploadUrl?: string; publicUrl?: string };
+  }>(apiKey, baseUrl, "POST", "/media/presign", {
+    filename: path.basename(localFile),
+    contentType,
+  });
+  const uploadUrl = presign.uploadUrl ?? presign.data?.uploadUrl;
+  const publicUrl = presign.publicUrl ?? presign.data?.publicUrl;
+  if (!uploadUrl || !publicUrl) {
+    throw new Error("Zernio /media/presign не вернул uploadUrl/publicUrl");
+  }
+  // На presigned URL облачного хранилища заголовок Authorization передавать нельзя.
+  const put = await fetch(uploadUrl, {
+    method: "PUT",
+    headers: {
+      "content-type": contentType,
+      "content-length": String(buf.length),
+    },
+    body: buf,
+  });
+  if (!put.ok) {
+    throw new Error(`Zernio upload PUT (${path.basename(localFile)}): HTTP ${put.status} ${(await put.text()).slice(0, 200)}`);
+  }
+  return publicUrl;
+}
+
+function inspectZernioPost(raw: { post?: ZernioPostObj } & ZernioPostObj) {
+  const p = raw.post ?? raw;
+  const pl = p.platforms?.find((x) => String(x.platform ?? "").toLowerCase() === "tiktok") ?? p.platforms?.[0];
+  const status = String(pl?.status ?? p.status ?? "unknown").toLowerCase();
+  const errMsg = pl?.error?.message ?? pl?.errorMessage;
+  return {
+    publishId: String(p._id ?? p.id ?? ""),
+    status,
+    postId: pl?.platformPostId ? String(pl.platformPostId) : undefined,
+    postUrl: pl?.platformPostUrl ? String(pl.platformPostUrl) : undefined,
+    errMsg,
+  };
+}
+
+/** Публикация в TikTok через Zernio API (тариф Free: до 2 аккаунтов, без лимита постов). */
+export async function postViaZernio(file: string, o: PostOptions, log: (m: string) => void): Promise<PostResult> {
+  const apiKey = process.env.ZERNIO_API_KEY?.trim();
+  if (!apiKey) throw new Error("ZERNIO_API_KEY не задан");
+  const baseUrl = (process.env.ZERNIO_API_URL?.trim() || "https://zernio.com/api/v1").replace(/\/+$/, "");
+
+  const accountId = await resolveZernioTikTokAccount(apiKey, baseUrl, log);
+  log(`Zernio: загружаю видео ${path.basename(file)}…`);
+  const videoUrl = await uploadToZernio(apiKey, baseUrl, file, "video/mp4");
+
+  let coverUrl: string | undefined;
+  if (o.coverFile) {
+    try {
+      coverUrl = await uploadToZernio(apiKey, baseUrl, o.coverFile, "image/jpeg");
+      log("Zernio: обложка загружена");
+    } catch (e) {
+      log(`Zernio: отдельная обложка не загрузилась (${e instanceof Error ? e.message : e}), использую кадр ${o.coverMs} мс`);
+    }
+  }
+
+  const privacy = process.env.ZERNIO_PRIVACY?.trim() || "PUBLIC_TO_EVERYONE";
+  const third = process.env.SPONSOR_THIRD_PARTY === "1";
+  const commercialContentType = o.branded ? (third ? "brand_content" : "brand_organic") : "none";
+
+  const created = await zernioReq<{ post?: ZernioPostObj } & ZernioPostObj>(apiKey, baseUrl, "POST", "/posts", {
+    content: o.caption,
+    mediaItems: [{ type: "video", url: videoUrl }],
+    platforms: [{ platform: "tiktok", accountId }],
+    tiktokSettings: {
+      privacy_level: privacy,
+      allow_comment: true,
+      allow_duet: true,
+      allow_stitch: true,
+      video_cover_timestamp_ms: o.coverMs,
+      ...(coverUrl ? { video_cover_image_url: coverUrl } : {}),
+      video_made_with_ai: true,
+      commercialContentType,
+      content_preview_confirmed: true,
+      express_consent_given: true,
+    },
+    publishNow: true,
+  });
+
+  let info = inspectZernioPost(created);
+  if (!info.publishId) throw new Error("Zernio /posts не вернул id созданного поста");
+  if (info.status === "failed") {
+    throw new Error(`Zernio TikTok FAILED: ${info.errMsg ?? "причина не указана"}`);
+  }
+  if (info.status === "published") {
+    return { publishId: info.publishId, status: "PUBLISHED", postId: info.postId, postUrl: info.postUrl, mode: "zernio" };
+  }
+
+  const polls = Math.max(1, Math.ceil(Number(process.env.ZERNIO_POLL_SEC || 120) / 6));
+  let last = info.status;
+  for (let i = 0; i < polls; i++) {
+    await new Promise((r) => setTimeout(r, 6_000));
+    const check = await zernioReq<{ post?: ZernioPostObj } & ZernioPostObj>(
+      apiKey, baseUrl, "GET", `/posts/${encodeURIComponent(info.publishId)}`,
+    );
+    info = inspectZernioPost(check);
+    if (info.status !== last) {
+      log(`Zernio статус: ${info.status}`);
+      last = info.status;
+    }
+    if (info.status === "failed") {
+      throw new Error(`Zernio TikTok FAILED: ${info.errMsg ?? "причина не указана"}`);
+    }
+    if (info.status === "published") {
+      return { publishId: info.publishId, status: "PUBLISHED", postId: info.postId, postUrl: info.postUrl, mode: "zernio" };
+    }
+  }
+  return {
+    publishId: info.publishId,
+    status: `PROCESSING (${last})`,
+    postId: info.postId,
+    postUrl: info.postUrl,
+    mode: "zernio",
+  };
 }

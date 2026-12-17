@@ -442,6 +442,97 @@ def download_url(url: str, dest: str) -> str:
     return got[0]
 
 
+def zernio_publish(video_path: str, cover_path: str, caption: str) -> dict:
+    """Публикует видео и обложку в TikTok через бесплатный API Zernio (zernio.com/api/v1)."""
+    import time
+    api_key = (os.environ.get("ZERNIO_API_KEY") or "").strip()
+    if not api_key:
+        raise RuntimeError("секрет ZERNIO_API_KEY ещё не добавлен в GitHub")
+    base = (os.environ.get("ZERNIO_API_URL") or "https://zernio.com/api/v1").rstrip("/")
+    hdr = {"Authorization": f"Bearer {api_key}"}
+
+    acc_id = (os.environ.get("ZERNIO_ACCOUNT_ID") or "").strip()
+    if not acc_id:
+        r = requests.get(f"{base}/accounts", headers=hdr, timeout=30)
+        if not r.ok:
+            raise RuntimeError(f"Zernio /accounts: HTTP {r.status_code} {r.text[:180]}")
+        raw = r.json()
+        accs = raw if isinstance(raw, list) else (raw.get("accounts") or raw.get("data") or [])
+        tt = next((a for a in accs if str(a.get("platform") or "").lower() == "tiktok"), None)
+        acc_id = (tt or {}).get("_id") or (tt or {}).get("id")
+        if not acc_id:
+            raise RuntimeError("в Zernio не подключён аккаунт TikTok (привяжи SHM_PROJECT на zernio.com)")
+
+    def _upload(local_file: str, ctype: str) -> str:
+        pr = requests.post(f"{base}/media/presign", headers=hdr, timeout=30,
+                           json={"filename": os.path.basename(local_file), "contentType": ctype})
+        if not pr.ok:
+            raise RuntimeError(f"Zernio /media/presign: HTTP {pr.status_code} {pr.text[:180]}")
+        pj = pr.json()
+        up_url = pj.get("uploadUrl") or (pj.get("data") or {}).get("uploadUrl")
+        pub_url = pj.get("publicUrl") or (pj.get("data") or {}).get("publicUrl")
+        if not up_url or not pub_url:
+            raise RuntimeError("Zernio /media/presign не вернул uploadUrl/publicUrl")
+        with open(local_file, "rb") as fh:
+            put = requests.put(up_url, data=fh, headers={"Content-Type": ctype}, timeout=300)
+        if not put.ok:
+            raise RuntimeError(f"Zernio upload PUT: HTTP {put.status_code} {put.text[:180]}")
+        return pub_url
+
+    video_url = _upload(video_path, "video/mp4")
+    cover_url = None
+    if cover_path and os.path.exists(cover_path):
+        try:
+            cover_url = _upload(cover_path, "image/jpeg")
+        except Exception as e:  # noqa: BLE001
+            log(f"Zernio обложка не загрузилась ({e}), пойдёт кадр из видео")
+
+    tt_settings = {
+        "privacy_level": (os.environ.get("ZERNIO_PRIVACY") or "PUBLIC_TO_EVERYONE").strip(),
+        "allow_comment": True, "allow_duet": True, "allow_stitch": True,
+        "video_cover_timestamp_ms": 1500,
+        "video_made_with_ai": True,
+        "commercialContentType": "brand_content" if os.environ.get("SPONSOR_THIRD_PARTY") == "1" else "brand_organic",
+        "content_preview_confirmed": True, "express_consent_given": True,
+    }
+    if cover_url:
+        tt_settings["video_cover_image_url"] = cover_url
+
+    cr = requests.post(f"{base}/posts", headers=hdr, timeout=60, json={
+        "content": caption[:2200],
+        "mediaItems": [{"type": "video", "url": video_url}],
+        "platforms": [{"platform": "tiktok", "accountId": acc_id}],
+        "tiktokSettings": tt_settings,
+        "publishNow": True,
+    })
+    if not cr.ok:
+        raise RuntimeError(f"Zernio /posts: HTTP {cr.status_code} {cr.text[:200]}")
+
+    def _inspect(obj: dict) -> tuple[str, str, str | None, str | None]:
+        post = obj.get("post") or obj
+        pid = str(post.get("_id") or post.get("id") or "")
+        pls = post.get("platforms") or []
+        pl = next((x for x in pls if str(x.get("platform") or "").lower() == "tiktok"), pls[0] if pls else {})
+        st = str(pl.get("status") or post.get("status") or "unknown").lower()
+        url = pl.get("platformPostUrl")
+        err = (pl.get("error") or {}).get("message") or pl.get("errorMessage")
+        return pid, st, url, err
+
+    pid, st, post_url, err = _inspect(cr.json())
+    if st == "failed":
+        raise RuntimeError(f"Zernio TikTok FAILED: {err or 'причина не указана'}")
+    for _ in range(20):
+        if st == "published" or not pid:
+            break
+        time.sleep(6)
+        chk = requests.get(f"{base}/posts/{pid}", headers=hdr, timeout=30)
+        if chk.ok:
+            pid, st, post_url, err = _inspect(chk.json())
+            if st == "failed":
+                raise RuntimeError(f"Zernio TikTok FAILED: {err or 'причина не указана'}")
+    return {"publishId": pid, "status": st, "postUrl": post_url}
+
+
 def run_telegram(payload_json: str):
     p = json.loads(payload_json)
     chat, src_thread = p.get("chat_id"), p.get("thread_id")
@@ -451,13 +542,16 @@ def run_telegram(payload_json: str):
         return
     out_thread = (os.environ.get("TG_TOPIC_DESC") or "").strip() or src_thread
     ack = p.get("ack_id")
+    raw_note = (p.get("note") or "").strip()
+    want_post = bool(re.match(r"^(/post|пост|опубликовать)\b", raw_note, re.I))
+    clean_note = re.sub(r"^(/post|пост|опубликовать)\b[\s:—-]*", "", raw_note, flags=re.I).strip()
     work = tempfile.mkdtemp()
     try:
         if p.get("url"):
             video = download_url(p["url"], os.path.join(work, "in.mp4"))
         else:
             video = download_video(p["file_id"], int(p.get("file_size") or 0), os.path.join(work, "in.mp4"))
-        data, frame = analyze(video, p.get("note") or "")
+        data, frame = analyze(video, clean_note)
         cover = make_cover(frame, str(data.get("title") or ""), os.path.join(work, "cover.jpg"))
         head = [f"🎬 <b>{tg.esc(str(data.get('title') or '').replace('|', ' '))}</b>"]
         if data.get("series"):
@@ -469,9 +563,18 @@ def run_telegram(payload_json: str):
         if p.get("message_id"):
             head.append(f'🎞 <a href="{tg.msg_link(chat, src_thread, p["message_id"])}">исходник</a>'
                         + ("" if data.get("model") else f" · ⚠️ без ИИ: {tg.esc(str(data.get('llm_error'))[:150])}"))
+        post_note = ""
+        if want_post:
+            try:
+                zr = zernio_publish(video, cover, data["tiktok_text"])
+                link = f' (<a href="{tg.esc(zr["postUrl"])}">открыть пост</a>)' if zr.get("postUrl") else ""
+                head.append(f"🚀 <b>Опубликовано в TikTok через Zernio</b>{link}")
+                post_note = " и опубликовано в TikTok"
+            except Exception as ze:  # noqa: BLE001
+                head.append(f"⚠️ Автопостинг Zernio не прошёл: <code>{tg.esc(str(ze)[:200])}</code>")
         m = send_result(chat, out_thread, cover, head, data["tiktok_text"])
         if ack:
-            tg.edit_text(chat, ack, f'✅ Готово: <a href="{tg.msg_link(chat, out_thread, m["message_id"])}">описание и обложка</a>')
+            tg.edit_text(chat, ack, f'✅ Готово{post_note}: <a href="{tg.msg_link(chat, out_thread, m["message_id"])}">описание и обложка</a>')
         log(json.dumps({k: v for k, v in data.items() if k != "tiktok_text"}, ensure_ascii=False))
     except Exception as e:
         if ack:
@@ -527,9 +630,14 @@ def run_farm(outdir: str):
             cover = make_cover(frame_at(video, float(meta.get("coverSec", 1))), "",
                                os.path.join(outdir, f"{meta['id']}.frame-cover.jpg"))
         mode = meta.get("mode")
+        post_url = (meta.get("postUrl") or "").strip()
+        zernio_msg = "опубликовано в TikTok через Zernio" + (f' (<a href="{tg.esc(post_url)}">открыть</a>)' if post_url else "")
         where = {"inbox": "черновик: TikTok → Входящие → Системные уведомления",
-                 "telegram": "сохрани видео и обложку, выложи в TikTok"}.get(mode, "опубликовано напрямую")
+                 "telegram": "сохрани видео и обложку, выложи в TikTok",
+                 "zernio": zernio_msg}.get(mode, "опубликовано напрямую")
         head = [f"🎬 <b>{tg.esc(meta.get('title') or meta['id'])}</b>", f"📥 {where}", f"🆔 {tg.esc(meta['id'])}"]
+        if meta.get("postError"):
+            head.append(f"⚠️ Автопостинг не прошёл: <code>{tg.esc(str(meta['postError']))}</code>")
         if mode == "telegram":
             send_album(chat, thread, video, cover, head, meta["caption"])
         else:

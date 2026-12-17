@@ -13,17 +13,18 @@
 - `npm run studio` — Remotion Studio для просмотра сцен.
 - `npx tsx scripts/render.ts --max 1 --no-post` — собрать одну серию без отправки (нужны голоса: `bash scripts/fetch_voices.sh`).
 - `npx tsx scripts/dev/covers.mts` — только обложки серий из очереди.
+- `npm run post -- <видео.mp4> --caption "Текст" [--cover cover.jpg]` — прямая бесплатная публикация готового ролика (например, «Васи») в TikTok через Zernio API.
 
 ## Как устроено
 - Очередь — файлы: `queue/pending → rendering → done | failed`, `queue/hold` — отложенные. Статусы — `index.json`.
 - Серия «Что если…» — схема `WhatIf` в `src/whatif.ts`. Пример — любой `queue/done/wi_*.json`.
-- Доставка — `TT_MODE` в `farm.yml`: `telegram` (по умолчанию сейчас), `inbox`, `direct`. Загрузка в TikTok — `src/post.ts`.
+- Доставка — `TT_MODE` в `farm.yml`: `telegram` (по умолчанию до теста), `zernio` (бесплатный публичный автопостинг через zernio.com, включается для расписания переменной `TT_DEFAULT_MODE=zernio`), `inbox`, `direct`. Загрузка — `src/post.ts`.
 - Телеграм-бот: `bot/worker.js` (Cloudflare Worker) → `repository_dispatch` → воркфлоу `tg-*`.
 
 ## Правила
 - Секреты только через `secrets.*` в воркфлоу. Никогда не коммитить токены, не печатать их в логи.
 - Ферма сама коммитит состояние очереди — перед push делай `git pull --rebase`.
 - Изменение в конвейере проверяй прогоном воркфлоу `farm` с `max=1` и чтением лога.
-- TikTok: файл ≤64 МБ шлётся одним куском (`chunk_size` = размер файла). Публиковать только через официальный API или upload-post.com, не через автоматизацию сайта TikTok.
+- TikTok: файл ≤64 МБ шлётся одним куском (`chunk_size` = размер файла). Публиковать только через официальный API или сервис с одобренным TikTok приложением (zernio.com / upload-post.com), не через автоматизацию сайта TikTok.
 - Vosk TTS не читает цифры — `scripts/tts_local.py` переводит их в слова; новые символы в тексте проверяй на озвучке.
 - Тексты к видео: обязательные хештеги `#shm_project #WinDrop`.

@@ -272,11 +272,12 @@ async function main() {
         await finish(file, "done");
         continue;
       }
-      await stage(id, "post", process.env.TT_MODE === "direct" ? "direct" : "inbox");
+      const postMode = process.env.TT_MODE === "zernio" ? "zernio" : process.env.TT_MODE === "direct" ? "direct" : "inbox";
+      await stage(id, "post", postMode);
       try {
         const r = await postWithFallback(
           out,
-          { caption: caption(item), durationSec, branded: !!sponsorOf(item), coverMs },
+          { caption: caption(item), durationSec, branded: !!sponsorOf(item), coverMs, coverFile },
           (m) => log(`${id}: ${m}`),
         );
         await updateIndex(id, {
@@ -293,14 +294,29 @@ async function main() {
           path.resolve("out", `${id}.tg.json`),
           JSON.stringify({
             id, mode: stuck ? "telegram" : r.mode, coverSec: coverMs / 1000, cover: coverFile, caption: caption(item),
-            title: item.kind === "whatif" ? item.story.hook : id,
+            title: item.kind === "whatif" ? item.story.hook : id, postUrl: r.postUrl,
           }),
         );
         await stage(id, "done", `${r.mode}${r.fallbackError ? " (fallback to draft)" : ""}, ${r.status}`);
         await finish(file, "done");
       } catch (e) {
-        // Даже черновик не ушёл: ролик собран, джоб не роняем, эпизод вернётся в очередь (до 3 попыток).
         const msg = e instanceof Error ? e.message : String(e);
+        // Если Zernio не сработал (ключ истёк / сервис недоступен) — серия не пропадает, отправляем видео в Телеграм как раньше.
+        if (process.env.TT_MODE === "zernio") {
+          log(`${id}: Zernio не сработал (${msg}) — отправляю готовое видео в Телеграм`);
+          await writeFile(
+            path.resolve("out", `${id}.tg.json`),
+            JSON.stringify({
+              id, mode: "telegram", coverSec: coverMs / 1000, cover: coverFile, caption: caption(item),
+              title: item.kind === "whatif" ? item.story.hook : id, postError: msg.slice(0, 220),
+            }),
+          );
+          await updateIndex(id, { status: "delivered", postedAt: new Date().toISOString(), error: `zernio fallback: ${msg}` });
+          await stage(id, "done", `zernio не прошёл → отправлено в Телеграм: ${msg.slice(0, 180)}`);
+          await finish(file, "done");
+          continue;
+        }
+        // Даже черновик не ушёл: ролик собран, джоб не роняем, эпизод вернётся в очередь (до 3 попыток).
         const attempts = (await readIndex()).find((r) => r.id === id)?.attempts ?? 1;
         const giveUp = attempts >= 3;
         await updateIndex(id, { status: giveUp ? "failed" : "rendered", error: `post: ${msg}` });

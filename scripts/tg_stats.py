@@ -227,7 +227,7 @@ def main_videos():
             old = snap.get(vid) or {}
             er = f"{(lk + cm + sh) / vw * 100:.1f}%" if vw else "—"
             when = dt.datetime.fromtimestamp(int(v.get("create_time") or 0), MSK).strftime("%d.%m")
-            link = v.get("share_url")
+            link = (v.get("share_url") or "").split("?")[0]  # без utm-меток с ключом приложения
             title = f'<a href="{tg.esc(link)}">{tg.esc(_title(v))}</a>' if link else tg.esc(_title(v))
             rows.append(f'<tr><td>{when}</td><td align="left">{title}</td>'
                         f'<td align="right">{cell(vw, old.get("v"))}</td><td align="right">{cell(lk, old.get("l"))}</td>'

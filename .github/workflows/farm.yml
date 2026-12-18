@@ -71,7 +71,7 @@ jobs:
           TT_REFRESH_TOKEN: ${{ secrets.TT_REFRESH_TOKEN }}
           ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
           ZERNIO_ACCOUNT_ID: ${{ vars.ZERNIO_ACCOUNT_ID }}
-          TT_MODE: ${{ inputs.mode || vars.TT_DEFAULT_MODE || 'telegram' }}  # тест: mode=zernio; для автопостинга по расписанию — TT_DEFAULT_MODE=zernio
+          TT_MODE: ${{ inputs.mode || vars.TT_DEFAULT_MODE || 'zernio' }}  # по умолчанию публично через бесплатный Zernio API
           TT_PRIVACY: ${{ vars.TT_PRIVACY || 'SELF_ONLY' }}
           HASHTAGS: ${{ vars.HASHTAGS }}
           SPONSOR_THIRD_PARTY: ${{ vars.SPONSOR_THIRD_PARTY || '0' }}

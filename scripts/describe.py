@@ -638,7 +638,7 @@ def run_farm(outdir: str):
         head = [f"🎬 <b>{tg.esc(meta.get('title') or meta['id'])}</b>", f"📥 {where}", f"🆔 {tg.esc(meta['id'])}"]
         if meta.get("postError"):
             head.append(f"⚠️ Автопостинг не прошёл: <code>{tg.esc(str(meta['postError']))}</code>")
-        if mode == "telegram":
+        if os.path.exists(video):
             send_album(chat, thread, video, cover, head, meta["caption"])
         else:
             send_result(chat, thread, cover, head, meta["caption"])

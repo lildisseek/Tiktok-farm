@@ -176,12 +176,14 @@
   {
     "id": "wi_013",
     "file": "wi_013.json",
-    "status": "delivered",
+    "status": "posted",
     "attempts": 1,
     "claimedAt": "2026-12-18T15:56:37.163Z",
     "sponsorAsset": "windrop/banner_three.webm",
     "renderedAt": "2026-12-18T15:59:06.215Z",
     "durationSec": 41.7,
-    "postedAt": "2026-12-18T15:59:06.218Z"
+    "postedAt": "2026-12-18T17:22:54.329427+00:00",
+    "publishId": "6b256bca5ee3de0f34e20956",
+    "postStatus": "PUBLISHED"
   }
 ]

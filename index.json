@@ -146,5 +146,17 @@
     "renderedAt": "2026-12-17T20:46:47.485Z",
     "durationSec": 40.7,
     "postedAt": "2026-12-17T20:46:47.488Z"
+  },
+  {
+    "id": "wi_011",
+    "file": "wi_011.json",
+    "status": "delivered",
+    "attempts": 1,
+    "claimedAt": "2026-12-18T00:17:29.458Z",
+    "sponsorAsset": "windrop/banner_five.webm",
+    "renderedAt": "2026-12-18T00:20:06.276Z",
+    "durationSec": 42.8,
+    "postedAt": "2026-12-18T00:20:06.535Z",
+    "error": "zernio fallback: Zernio GET /accounts: HTTP 401 (invalid_credentials) Invalid, revoked or expired API key or OAuth access token."
   }
 ]

@@ -1,12 +1,19 @@
 name: tg-stats
 
 # Статистика аккаунтов TikTok → тема «Статистика». Каждый день + по команде /stats.
+# /statvideo — таблица по последним видео (просмотры, лайки, комменты, репосты, ER) в тему, где написали команду.
 on:
   schedule:
     - cron: "7 18 * * *" # 21:07 МСК
   repository_dispatch:
-    types: [tg_stats]
+    types: [tg_stats, tg_statvideo]
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "stats — сводка по аккаунтам, videos — таблица по последним видео"
+        type: choice
+        options: [stats, videos]
+        default: stats
 
 # Та же очередь, что у фермы: обе обновляют refresh-токены, параллельно нельзя.
 concurrency:
@@ -23,8 +30,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pip install requests==2.32.5
-      - run: python3 scripts/tg_stats.py
+      - run: python3 scripts/tg_stats.py $([ "$MODE" = videos ] && echo --videos)
         env:
+          MODE: ${{ github.event.action == 'tg_statvideo' && 'videos' || inputs.mode || 'stats' }}
           PAYLOAD: ${{ toJson(github.event.client_payload) }}
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TG_CHAT_ID: ${{ vars.TG_CHAT_ID }}
@@ -41,7 +49,7 @@ jobs:
         run: |
           git config user.name "farm-bot"
           git config user.email "farm-bot@users.noreply.github.com"
-          git add stats/history.json
+          git add stats/
           git diff --cached --quiet && exit 0
           git commit -m "stats: $(date -u +%F)"
           for i in 1 2 3; do git pull --rebase -q && git push -q && exit 0; sleep 5; done

@@ -53,6 +53,18 @@ async function tiktokCode(req, env) {
 }
 
 export default {
+  // Таймер (bot/wrangler.toml → [triggers]): плановая проверка папки Google Диска.
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(fetch(`https://api.github.com/repos/${env.GH_REPO}/dispatches`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${env.GH_PAT}`, accept: "application/vnd.github+json",
+        "user-agent": "tiktok-farm-bot", "content-type": "application/json",
+      },
+      body: JSON.stringify({ event_type: "tg_drive", client_payload: { auto: true } }),
+    }));
+  },
+
   async fetch(req, env) {
     if (new URL(req.url).pathname === "/tiktok-code") return tiktokCode(req, env);
     if (req.method !== "POST") return new Response("tiktok-farm bot relay: ok");
@@ -165,6 +177,7 @@ export default {
         "• /setup — в группе с темами: создам темы «Статистика» и «Описание»\n" +
         "• /here статистика или /here описание — сделать текущую тему нужной\n" +
         "• /stats — статистика аккаунтов прямо сейчас\n" +
+        "• /statvideo — таблица по последним видео: просмотры, лайки, комменты, репосты\n" +
         "• /drive — проверить папку Google Диска и разобрать новые серии\n" +
         "• пришли видео до 20 МБ (или ссылку с Яндекс/Google Диска, Dropbox) — пришлю описание, хештеги и обложку в «Описание»\n" +
         "• поставь реакцию (👍 / 🔥 / ❤) на карточку серии в «Описании» — сразу выложу в TikTok как есть (если озвучка уже внутри)\n" +
@@ -189,6 +202,10 @@ export default {
       return new Response("ok"); // чужие чаты игнорируем
     } else if (cmd === "/stats") {
       event = "tg_stats";
+    } else if (cmd === "/statvideo") {
+      const ack = await reply("⏳ Собираю статистику по последним видео (~1 мин)…");
+      event = "tg_statvideo";
+      payload = { ...base, ack_id: ack?.result?.message_id ?? null };
     } else if (cmd === "/drive") {
       const ack = await reply("⏳ Проверяю папку Google Диска на новые серии (1–3 мин)…");
       event = "tg_drive";

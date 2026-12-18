@@ -159,7 +159,7 @@ def sync_folder(folder_ref: str, max_items: int = 3, payload_json: str = ""):
     chat = (str(p.get("chat_id") or os.environ.get("TG_CHAT_ID") or "")).strip()
     out_thread = (os.environ.get("TG_TOPIC_DESC") or "").strip() or p.get("thread_id")
     ack = p.get("ack_id")
-    manual = bool(p)
+    manual = bool(p) and not p.get("auto")  # auto — плановая проверка по таймеру воркера, без лишних сообщений
 
     folder_id = extract_folder_id(folder_ref or os.environ.get("GDRIVE_FOLDER") or DEFAULT_FOLDER)
     try:

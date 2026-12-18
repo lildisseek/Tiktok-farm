@@ -4,7 +4,10 @@
 Аккаунты = секреты TT_REFRESH_TOKEN (основной, с него постит ферма), TT_REFRESH_TOKEN_2 … _5.
 Каждый добавляется через воркфлоу tiktok-auth с номером слота. Нужны разрешения
 user.info.basic, user.info.stats, video.list (без них покажет то, что есть, и скажет, чего не хватает).
-История для «+N за сутки» хранится в stats/history.json."""
+История для «+N за сутки» хранится в stats/history.json.
+
+--videos (команда /statvideo): таблица по последним видео каждого аккаунта — просмотры, лайки, комментарии,
+репосты, вовлечённость; прирост считается от прошлой такой таблицы (снимок в stats/videos.json)."""
 import datetime as dt
 import json
 import os
@@ -19,6 +22,8 @@ import tg  # noqa: E402
 API = "https://open.tiktokapis.com/v2"
 SLOTS = ["TT_REFRESH_TOKEN"] + [f"TT_REFRESH_TOKEN_{i}" for i in range(2, 6)]
 HIST = "stats/history.json"
+VSNAP = "stats/videos.json"
+LAST_N = 15
 MSK = dt.timezone(dt.timedelta(hours=3))
 
 
@@ -167,5 +172,90 @@ def main():
     print(text)
 
 
+def _title(v) -> str:
+    t = (v.get("title") or v.get("video_description") or "").strip().split("\n")[0]
+    t = " ".join(w for w in t.split() if not w.startswith("#")) or "без названия"
+    return t if len(t) <= 34 else t[:33].rstrip() + "…"
+
+
+def main_videos():
+    import tg_post  # noqa: PLC0415
+
+    chat = (os.environ.get("TG_CHAT_ID") or "").strip()
+    p = json.loads(os.environ.get("PAYLOAD") or "{}") or {}
+    if p.get("chat_id") and chat and str(p["chat_id"]) != chat:
+        print("команда не из нашей группы")
+        return
+    # Ответ — в ту тему, где написали /statvideo; при ручном запуске — в «Статистику».
+    thread = p.get("thread_id") if p else (os.environ.get("TG_TOPIC_STATS") or "").strip() or None
+    thread = int(thread) if thread else None
+    snap = json.load(open(VSNAP, encoding="utf-8")) if os.path.exists(VSNAP) else {}
+    prev_at = snap.get("_at")
+    now = dt.datetime.now(MSK)
+    parts, problems, new_snap = [], [], {"_at": now.strftime("%d.%m %H:%M")}
+
+    def cell(cur, old):
+        d = "" if old is None or int(cur or 0) == int(old) else f" <i>{'+' if int(cur or 0) > int(old) else '−'}{n(abs(int(cur or 0) - int(old)))}</i>"
+        return f"{n(cur)}{d}"
+
+    for slot in SLOTS:
+        rt = (os.environ.get(slot) or "").strip()
+        if not rt:
+            continue
+        try:
+            tok = refresh(rt)
+            if tok.get("refresh_token") and tok["refresh_token"] != rt:
+                save_secret(slot, tok["refresh_token"])
+            u, _ = user_info(tok["access_token"])
+            vids = videos(tok["access_token"], pages=1)
+        except Exception as e:
+            problems.append(f"⚠️ {slot}: {tg.esc(e)}")
+            continue
+        name = tg.esc(u.get("display_name") or slot)
+        if vids is None:
+            problems.append(f"⚠️ {name}: нет разрешения video.list — переавторизуй аккаунт")
+            continue
+        vids = sorted(vids, key=lambda v: -int(v.get("create_time") or 0))[:LAST_N]
+        if not vids:
+            problems.append(f"{name}: публичных видео пока нет")
+            continue
+        rows = ['<tr><th>Дата</th><th align="left">Видео</th><th>👁</th><th>❤️</th><th>💬</th><th>🔁</th><th>ER</th></tr>']
+        tot = {"v": 0, "l": 0, "c": 0, "s": 0}
+        for v in vids:
+            vid = str(v.get("id"))
+            vw, lk, cm, sh = (int(v.get(k) or 0) for k in ("view_count", "like_count", "comment_count", "share_count"))
+            old = snap.get(vid) or {}
+            er = f"{(lk + cm + sh) / vw * 100:.1f}%" if vw else "—"
+            when = dt.datetime.fromtimestamp(int(v.get("create_time") or 0), MSK).strftime("%d.%m")
+            link = v.get("share_url")
+            title = f'<a href="{tg.esc(link)}">{tg.esc(_title(v))}</a>' if link else tg.esc(_title(v))
+            rows.append(f'<tr><td>{when}</td><td align="left">{title}</td>'
+                        f'<td align="right">{cell(vw, old.get("v"))}</td><td align="right">{cell(lk, old.get("l"))}</td>'
+                        f'<td align="right">{n(cm)}</td><td align="right">{n(sh)}</td><td align="right">{er}</td></tr>')
+            new_snap[vid] = {"v": vw, "l": lk}
+            tot = {"v": tot["v"] + vw, "l": tot["l"] + lk, "c": tot["c"] + cm, "s": tot["s"] + sh}
+        er = f"{(tot['l'] + tot['c'] + tot['s']) / tot['v'] * 100:.1f}%" if tot["v"] else "—"
+        rows.append(f'<tr><td></td><td align="left"><b>Итого за {len(vids)}</b></td><td align="right"><b>{n(tot["v"])}</b></td>'
+                    f'<td align="right"><b>{n(tot["l"])}</b></td><td align="right"><b>{n(tot["c"])}</b></td>'
+                    f'<td align="right"><b>{n(tot["s"])}</b></td><td align="right"><b>{er}</b></td></tr>')
+        parts.append(f"<h3>👤 {name}</h3><table bordered striped>{''.join(rows)}</table>")
+
+    head = f"<h2>🎬 Последние видео на {now.strftime('%d.%m, %H:%M')} МСК</h2>"
+    note = (f"<p><i>курсив</i> — прирост с прошлой таблицы ({prev_at}). ER — (лайки + комменты + репосты) / просмотры.</p>"
+            if prev_at else "<p>ER — (лайки + комменты + репосты) / просмотры. Прирост появится со следующей таблицы.</p>")
+    body = head + "".join(parts) + (note if parts else "") + "".join(f"<p>{x}</p>" for x in problems)
+    print(body)
+    if chat:
+        tg_post.send_rich(int(chat), thread, body, reply_to=p.get("message_id"))
+        if p.get("ack_id"):
+            try:
+                tg.call("deleteMessage", chat_id=chat, message_id=int(p["ack_id"]))
+            except Exception:  # noqa: BLE001
+                pass
+    if parts:
+        os.makedirs("stats", exist_ok=True)
+        json.dump(new_snap, open(VSNAP, "w", encoding="utf-8"), ensure_ascii=False)
+
+
 if __name__ == "__main__":
-    main()
+    main_videos() if "--videos" in sys.argv else main()

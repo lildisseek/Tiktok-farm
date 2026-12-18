@@ -2,3 +2,7 @@ name = "tiktok-farm-bot"
 main = "worker.js"
 compatibility_date = "2026-11-01"
 workers_dev = true
+
+# Плановая проверка папки Google Диска: раз в час с 15:00 до 00:00 МСК (время cron — UTC, МСК = UTC+3).
+[triggers]
+crons = ["0 12-21 * * *"]

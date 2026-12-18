@@ -73,6 +73,22 @@ class _Flat(HTMLParser):
         return re.sub(r"\n{3,}", "\n\n", "".join(self.out)).strip()
 
 
+def send_rich(chat, thread, content: str, reply_to=None) -> dict:
+    """Rich Message с таблицами; если Телеграм его не примет — обычный HTML, таблицы моноширинным текстом."""
+    try:
+        m = tg.call("sendRichMessage", chat_id=chat, message_thread_id=thread,
+                    rich_message={"html": content, "skip_entity_detection": True},
+                    reply_parameters={"message_id": int(reply_to), "allow_sending_without_reply": True} if reply_to else None)
+        print(f"Rich Message отправлено, message_id={m.get('message_id')}")
+    except RuntimeError as e:
+        print(f"Rich Message не принято ({e}) — отправляю обычным HTML")
+        p = _Flat()
+        p.feed(content)
+        m = tg.send_text(chat, thread, p.text()[:4000], reply_to=reply_to)
+        print(f"HTML-сообщение отправлено, message_id={m.get('message_id')}")
+    return m
+
+
 def main():
     content = base64.b64decode(os.environ["HTML_B64"]).decode("utf-8")
     chat = int(os.environ["TG_CHAT_ID"])
@@ -80,16 +96,7 @@ def main():
     thread = {"general": None, "stats": os.environ.get("TG_TOPIC_STATS"),
               "desc": os.environ.get("TG_TOPIC_DESC")}.get(topic)
     thread = int(thread) if thread else None
-    try:
-        m = tg.call("sendRichMessage", chat_id=chat, message_thread_id=thread,
-                    rich_message={"html": content, "skip_entity_detection": True})
-        print(f"Rich Message отправлено, message_id={m.get('message_id')}")
-    except RuntimeError as e:
-        print(f"Rich Message не принято ({e}) — отправляю обычным HTML")
-        p = _Flat()
-        p.feed(content)
-        m = tg.send_text(chat, thread, p.text())
-        print(f"HTML-сообщение отправлено, message_id={m.get('message_id')}")
+    send_rich(chat, thread, content)
 
 
 if __name__ == "__main__":

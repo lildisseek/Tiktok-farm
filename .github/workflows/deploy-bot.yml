@@ -104,6 +104,7 @@ jobs:
           curl -s "https://api.telegram.org/bot$T/setMyCommands" -H 'content-type: application/json' -d '{"commands":[
             {"command":"drive","description":"забрать новые серии с Google Диска"},
             {"command":"stats","description":"статистика аккаунтов сейчас"},
+            {"command":"statvideo","description":"таблица по последним видео"},
             {"command":"setup","description":"создать темы Статистика и Описание"},
             {"command":"here","description":"/here статистика | /here описание"},
             {"command":"help","description":"что умеет бот"}]}' | jq -c '{ok}'

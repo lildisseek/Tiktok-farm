@@ -89,6 +89,7 @@ export default {
         "• /setup — в группе с темами: создам темы «Статистика» и «Описание»\n" +
         "• /here статистика или /here описание — сделать текущую тему нужной\n" +
         "• /stats — статистика аккаунтов прямо сейчас\n" +
+        "• /drive — проверить папку Google Диска и разобрать новые серии\n" +
         "• пришли видео до 20 МБ (или ссылку с Яндекс/Google Диска, Dropbox) — пришлю описание, хештеги и обложку в «Описание»\n" +
         "• ответь (Reply) голосовым или аудиофайлом на карточку серии в «Описании» — вклею обложку со звуком в начало ролика и опубликую в TikTok"
       );
@@ -111,6 +112,10 @@ export default {
       return new Response("ok"); // чужие чаты игнорируем
     } else if (cmd === "/stats") {
       event = "tg_stats";
+    } else if (cmd === "/drive") {
+      const ack = await reply("⏳ Проверяю папку Google Диска на новые серии (1–3 мин)…");
+      event = "tg_drive";
+      payload = { ...base, ack_id: ack?.result?.message_id ?? null };
     } else if (m.reply_to_message && (audioMedia || replyPostNoVoice) && !m.from?.is_bot) {
       const aSize = audioMedia ? audioMedia.file_size || 0 : 0;
       if (aSize > BOT_API_LIMIT) {

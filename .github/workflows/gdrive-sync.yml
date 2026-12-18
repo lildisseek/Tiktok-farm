@@ -1,0 +1,75 @@
+name: gdrive-sync
+
+# Автопроверка папки Google Диска: находит новые видео, сам определяет сериал/серию (Whisper + ИИ),
+# делает обложку и отправляет видео + карточку в тему «📝 Описание» на озвучку обложки.
+on:
+  schedule:
+    - cron: "17 * * * *"
+  repository_dispatch:
+    types: [tg_drive]
+  workflow_dispatch:
+    inputs:
+      max:
+        description: "Сколько новых видео разобрать за один запуск"
+        default: "3"
+      folder:
+        description: "Ссылка на папку Google Диска (пусто = папка проекта по умолчанию)"
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gdrive-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: scripts/requirements-bot.txt
+      - run: pip install -r scripts/requirements-bot.txt
+      - run: which ffprobe || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: whisper-base-v1
+
+      - name: Проверить папку Google Диска и разобрать новые серии
+        run: |
+          if [ "$EVENT" = "repository_dispatch" ]; then
+            python3 scripts/gdrive_sync.py --max 3 --payload "$PAYLOAD"
+          else
+            python3 scripts/gdrive_sync.py --max "${MAX_ITEMS:-3}" --folder "$INPUT_FOLDER"
+          fi
+        env:
+          EVENT: ${{ github.event_name }}
+          PAYLOAD: ${{ toJson(github.event.client_payload) }}
+          MAX_ITEMS: ${{ inputs.max }}
+          INPUT_FOLDER: ${{ inputs.folder }}
+          GDRIVE_FOLDER: ${{ vars.GDRIVE_FOLDER || 'https://drive.google.com/drive/folders/1H9-aq0H0gJKuCORK123FWt6PwNR8kIz0' }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ vars.TG_CHAT_ID }}
+          TG_TOPIC_DESC: ${{ vars.TG_TOPIC_DESC }}
+          HASHTAGS: ${{ vars.HASHTAGS }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Сохранить список разобранных файлов (gdrive_seen.json)
+        if: always()
+        run: |
+          [ -f gdrive_seen.json ] || exit 0
+          git config user.name "farm-bot"
+          git config user.email "farm-bot@users.noreply.github.com"
+          git add gdrive_seen.json
+          git diff --cached --quiet && exit 0
+          git commit -m "gdrive: update seen videos"
+          for i in 1 2 3; do git pull --rebase && git push && exit 0; sleep 4; done
+          exit 1

@@ -102,8 +102,9 @@ jobs:
             --data-urlencode 'allowed_updates=["message"]' | jq -c '{ok, description}'
           rm .wh
           curl -s "https://api.telegram.org/bot$T/setMyCommands" -H 'content-type: application/json' -d '{"commands":[
-            {"command":"setup","description":"создать темы Статистика и Описание"},
+            {"command":"drive","description":"забрать новые серии с Google Диска"},
             {"command":"stats","description":"статистика аккаунтов сейчас"},
+            {"command":"setup","description":"создать темы Статистика и Описание"},
             {"command":"here","description":"/here статистика | /here описание"},
             {"command":"help","description":"что умеет бот"}]}' | jq -c '{ok}'
           sleep 3

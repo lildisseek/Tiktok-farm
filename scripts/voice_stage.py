@@ -140,6 +140,15 @@ def fetch_staged(reply_to_id: int, work_dir: str) -> dict | None:
 
     meta_file = _dl(meta_asset, os.path.join(work_dir, "meta.json"))
     meta = json.load(open(meta_file, encoding="utf-8"))
+    if meta.get("posted"):
+        return {
+            "id": meta.get("id") or "",
+            "posted": True,
+            "post_url": meta.get("post_url") or "",
+            "title": meta.get("title") or "",
+            "caption_msg_id": meta.get("caption_msg_id"),
+            "raw_meta": meta,
+        }
     v_asset = assets.get(meta.get("video_asset") or "")
     c_asset = assets.get(meta.get("cover_asset") or "")
     if not v_asset:
@@ -149,10 +158,27 @@ def fetch_staged(reply_to_id: int, work_dir: str) -> dict | None:
     cover_local = _dl(c_asset, os.path.join(work_dir, "staged.cover.jpg")) if c_asset else None
     return {
         "id": meta.get("id") or "",
+        "posted": False,
         "video": video_local,
         "cover": cover_local,
         "caption": meta.get("caption") or "",
         "title": meta.get("title") or "",
         "caption_msg_id": meta.get("caption_msg_id"),
         "sent_caption": meta.get("sent_caption") or "",
+        "raw_meta": meta,
     }
+
+
+def mark_staged_posted(raw_meta: dict | None, post_url: str | None = None):
+    if not raw_meta:
+        return
+    repo = (os.environ.get("GITHUB_REPOSITORY") or "").strip()
+    token = (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_PAT") or "").strip()
+    msg_ids = raw_meta.get("msg_ids") or []
+    if not repo or not token or not msg_ids:
+        return
+    updated = {**raw_meta, "posted": True, "post_url": post_url or "", "posted_at": datetime.now(timezone.utc).isoformat()}
+    data = json.dumps(updated, ensure_ascii=False).encode("utf-8")
+    rel = _ensure_release(repo, token)
+    for mid in {int(x) for x in msg_ids if x}:
+        _upload_asset(repo, token, rel, f"msg_{mid}.json", data, "application/json")

@@ -223,7 +223,7 @@ def sync_folder(folder_ref: str, max_items: int = 3, payload_json: str = ""):
             if data.get("about"):
                 head.append(f"📖 {tg.esc(data['about'])}")
             head.append(
-                "🎙 <b>Ждёт озвучку обложки:</b> ответь (Reply) голосовым или аудиофайлом — вклею обложку со звуком в начало и выложу в TikTok"
+                "🎙 <b>В TikTok:</b> поставь реакцию 👍 (если озвучка уже есть) или ответь голосовым для говорящей обложки"
             )
 
             sent = describe.send_album(chat, out_thread, local_video, cover, head, data["tiktok_text"])

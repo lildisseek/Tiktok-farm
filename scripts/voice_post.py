@@ -195,6 +195,13 @@ def run_telegram_voice(payload_json: str):
 
     try:
         staged = voice_stage.fetch_staged(reply_to_id, work)
+        if staged and staged.get("posted"):
+            log(f"серия {staged.get('id')} уже опубликована — повторно не отправляю")
+            if ack:
+                p_url = staged.get("post_url") or ""
+                link = f' (<a href="{tg.esc(p_url)}">открыть пост</a>)' if p_url else ""
+                tg.edit_text(chat, ack, f"ℹ️ Эта серия уже загружена в TikTok{link}.")
+            return
         if staged:
             video = staged["video"]
             cover = staged["cover"]
@@ -263,13 +270,23 @@ def run_telegram_voice(payload_json: str):
         mark_original_uploaded(chat, orig_msg_id, orig_cap, title, item_id, caption, zr.get("postUrl"))
         if p.get("message_id"):
             tg.react(chat, p["message_id"])
+        try:
+            voice_stage.mark_staged_posted((staged or {}).get("raw_meta"), zr.get("postUrl"))
+        except Exception as mse:  # noqa: BLE001
+            log(f"mark_staged_posted: {mse}")
 
-        sent = describe.send_album(chat, out_thread, final_video, cover, head, caption)
-        if ack:
-            tg.edit_text(
-                chat, ack,
-                f'✅ Загружено в TikTok: <a href="{tg.msg_link(chat, out_thread, sent["message_id"])}">готовое видео в «Описании»</a>',
-            )
+        if audio_id:
+            sent = describe.send_album(chat, out_thread, final_video, cover, head, caption)
+            if ack:
+                tg.edit_text(
+                    chat, ack,
+                    f'✅ Загружено в TikTok: <a href="{tg.msg_link(chat, out_thread, sent["message_id"])}">склеенное видео в «Описании»</a>{link}',
+                )
+        else:
+            # Видео не менялось (выкладка по реакции 👍 или слову «пост») — не дублируем ролик в чате, галочка уже на карточке
+            if ack:
+                card_link = f'<a href="{tg.msg_link(chat, out_thread, orig_msg_id)}">{tg.esc(title)}</a>' if orig_msg_id else tg.esc(title)
+                tg.edit_text(chat, ack, f"✅ Загружено в TikTok: {card_link}{link}")
 
         # Если это серия из index.json фермы — отметим статус posted
         idx_path = os.path.join(describe.ROOT, "index.json")

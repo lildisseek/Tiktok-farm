@@ -588,7 +588,7 @@ def run_telegram(payload_json: str):
             except Exception as ze:  # noqa: BLE001
                 head.append(f"⚠️ Автопостинг Zernio не прошёл: <code>{tg.esc(str(ze)[:200])}</code>")
         else:
-            head.append("🎙 <b>Ждёт озвучку обложки:</b> ответь (Reply) голосовым или аудиофайлом — вклею обложку со звуком в начало и выложу в TikTok")
+            head.append("🎙 <b>В TikTok:</b> поставь реакцию 👍 (если озвучка уже есть) или ответь голосовым для говорящей обложки")
         m = send_album(chat, out_thread, video, cover, head, data["tiktok_text"]) if p.get("url") else send_result(chat, out_thread, cover, head, data["tiktok_text"])
         if not want_post:
             try:
@@ -665,7 +665,7 @@ def run_farm(outdir: str):
         post_url = (meta.get("postUrl") or "").strip()
         zernio_msg = "✅ <b>ЗАГРУЖЕНО В TIKTOK</b>" + (f' (<a href="{tg.esc(post_url)}">открыть</a>)' if post_url else "")
         where = {"inbox": "📥 черновик: TikTok → Входящие → Системные уведомления",
-                 "telegram": "🎙 Ждёт озвучку обложки: ответь (Reply) голосовым или аудиофайлом — вклею обложку со звуком в начало и выложу в TikTok",
+                 "telegram": "🎙 В TikTok: поставь реакцию 👍 (если озвучка уже есть) или ответь голосовым для говорящей обложки",
                  "zernio": zernio_msg}.get(mode, "✅ <b>ЗАГРУЖЕНО В TIKTOK</b>")
         title_prefix = "✅ 🎬" if mode in ("zernio", "direct") else "🎬"
         head = [f"{title_prefix} <b>{tg.esc(meta.get('title') or meta['id'])}</b>", where, f"🆔 {tg.esc(meta['id'])}"]

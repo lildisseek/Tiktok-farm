@@ -60,6 +60,82 @@ export default {
       return new Response("forbidden", { status: 403 });
     }
     const update = await req.json().catch(() => ({}));
+
+    // Реакция на карточку серии в «Описании» (👍 / 🔥 / ❤ и др.) = выложить как есть со своей озвучкой
+    const mr = update.message_reaction;
+    if (mr && mr.chat && mr.message_id && !mr.user?.is_bot) {
+      const bound = env.TG_CHAT_ID && env.TG_CHAT_ID !== "none" ? String(env.TG_CHAT_ID) : "";
+      if (bound && bound !== String(mr.chat.id)) return new Response("ok");
+      const oldList = Array.isArray(mr.old_reaction) ? mr.old_reaction : [];
+      const newList = Array.isArray(mr.new_reaction) ? mr.new_reaction : [];
+      if (newList.length <= oldList.length || newList.length === 0) return new Response("ok");
+      const added = newList[newList.length - 1];
+      const neg = new Set(["👎", "❌", "💩", "🤬", "🤮"]);
+      if (added?.type === "emoji" && neg.has(added.emoji)) return new Response("ok");
+
+      // Проверяем за доли секунды, что реакция поставлена именно на карточку серии из voice-staging
+      const rel = await fetch(`https://api.github.com/repos/${env.GH_REPO}/releases/tags/voice-staging`, {
+        headers: {
+          authorization: `Bearer ${env.GH_PAT}`,
+          accept: "application/vnd.github+json",
+          "user-agent": "tiktok-farm-bot",
+        },
+      }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      const names = new Set((rel?.assets || []).map((a) => a.name));
+      const mid = Number(mr.message_id);
+      if (!names.has(`msg_${mid}.json`) && !names.has(`msg_${mid - 1}.json`) && !names.has(`msg_${mid + 1}.json`)) {
+        return new Response("ok"); // обычное сообщение чата, не карточка серии
+      }
+
+      const tgCall = (method, body) =>
+        fetch(`https://api.telegram.org/bot${env.TG_BOT_TOKEN}/${method}`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+        }).then((r) => r.json()).catch(() => ({}));
+
+      const ack = await tgCall("sendMessage", {
+        chat_id: mr.chat.id,
+        text: "⏳ Принял реакцию! Публикую серию в TikTok через Zernio (со своей озвучкой)…",
+        parse_mode: "HTML",
+        reply_parameters: { message_id: mid, allow_sending_without_reply: true },
+      });
+
+      const gh = await fetch(`https://api.github.com/repos/${env.GH_REPO}/dispatches`, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${env.GH_PAT}`,
+          accept: "application/vnd.github+json",
+          "user-agent": "tiktok-farm-bot",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          event_type: "tg_voice_post",
+          client_payload: {
+            chat_id: mr.chat.id,
+            thread_id: ack?.result?.message_thread_id ?? null,
+            message_id: null,
+            ack_id: ack?.result?.message_id ?? null,
+            reply_to_id: mid,
+            audio_file_id: null,
+            audio_size: 0,
+            from_reaction: true,
+            note: "",
+          },
+        }),
+      });
+      if (!gh.ok && ack?.result?.message_id) {
+        const t = await gh.text();
+        await tgCall("editMessageText", {
+          chat_id: mr.chat.id,
+          message_id: ack.result.message_id,
+          text: `❌ GitHub не принял запуск (${gh.status}): <code>${t.slice(0, 180).replace(/</g, "&lt;")}</code>`,
+          parse_mode: "HTML",
+        });
+      }
+      return new Response("ok");
+    }
+
     const m = update.message;
     if (!m || !m.chat) return new Response("ok");
 
@@ -91,7 +167,8 @@ export default {
         "• /stats — статистика аккаунтов прямо сейчас\n" +
         "• /drive — проверить папку Google Диска и разобрать новые серии\n" +
         "• пришли видео до 20 МБ (или ссылку с Яндекс/Google Диска, Dropbox) — пришлю описание, хештеги и обложку в «Описание»\n" +
-        "• ответь (Reply) голосовым или аудиофайлом на карточку серии в «Описании» — вклею обложку со звуком в начало ролика и опубликую в TikTok"
+        "• поставь реакцию (👍 / 🔥 / ❤) на карточку серии в «Описании» — сразу выложу в TikTok как есть (если озвучка уже внутри)\n" +
+        "• или ответь (Reply) голосовым/аудиофайлом — вклею говорящую обложку в начало и опубликую в TikTok"
       );
       return new Response("ok");
     }

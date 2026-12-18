@@ -1,0 +1,125 @@
+"""Загрузка готовых видео в папку «TikTok» на Google Диске с раскладкой по подпапкам.
+
+Куда что идёт (подпапки внутри «TikTok»):
+  «Что если…» (id wi_*, ферма)         → Что если/<ГГГГ-ММ>/
+  «Вася» (в имени vasya / вася)        → Вася/
+  «Туман» (tuman / туман / fog)         → Туман/
+  всё остальное (баннеры, промо и т.п.) → Креативы/
+
+Загрузка идёт через веб-приложение Apps Script (scripts/gdrive_appscript.gs) в аккаунте владельца Диска:
+оно создаёт папку и сессию возобновляемой загрузки, сам файл кладётся PUT-запросом напрямую в Google Drive.
+Адрес веб-приложения — секрет GDRIVE_WEBAPP_URL.
+
+Использование:
+  python3 gdrive.py --farm out                       # серии фермы из out/*.tg.json (ссылка пишется в meta["drive"])
+  python3 gdrive.py ВИДЕО [--category Вася] [--name ...] [--description-file текст.txt]
+"""
+import argparse
+import datetime as dt
+import glob
+import json
+import mimetypes
+import os
+import re
+import sys
+
+import requests
+
+CATEGORIES = ("Что если", "Вася", "Туман", "Креативы")
+
+
+def log(*a):
+    print("[gdrive]", *a, file=sys.stderr, flush=True)
+
+
+def enabled() -> bool:
+    return bool((os.environ.get("GDRIVE_WEBAPP_URL") or "").strip())
+
+
+def route(name: str, item_id: str = "", when: dt.date | None = None) -> str:
+    """Подпапка по имени файла / id серии."""
+    s = f"{item_id} {name}".lower()
+    month = (when or dt.date.today()).strftime("%Y-%m")
+    if re.search(r"\bwi_\d+", s) or "что если" in s or "whatif" in s:
+        return f"Что если/{month}"
+    if "vasya" in s or "вася" in s:
+        return "Вася"
+    if "tuman" in s or "туман" in s or re.search(r"(^|[^a-z])fog([^a-z]|$)", s):
+        return "Туман"
+    return "Креативы"
+
+
+def clean_name(s: str, limit: int = 90) -> str:
+    s = re.sub(r'[\\/:*?"<>|#%&{}$!@`=+]', " ", s)
+    s = re.sub(r"\s+", " ", s).strip(" .")
+    return s[:limit].rstrip(" .")
+
+
+def upload(path: str, folder: str, name: str | None = None, description: str = "") -> dict:
+    """Кладёт файл в TikTok/<folder>/<name>. Повторная загрузка того же имени не дублирует файл."""
+    url = os.environ["GDRIVE_WEBAPP_URL"].strip()
+    name = name or os.path.basename(path)
+    mime = mimetypes.guess_type(name)[0] or "video/mp4"
+    size = os.path.getsize(path)
+    r = requests.post(url, json={"path": folder, "name": name, "mime": mime, "size": size,
+                                 "description": description}, timeout=90)
+    try:
+        j = r.json()
+    except ValueError:
+        raise RuntimeError(f"веб-приложение ответило не JSON ({r.status_code}): {r.text[:200]}")
+    if not j.get("ok"):
+        raise RuntimeError(f"Диск отказал: {j.get('error')}")
+    if j.get("exists"):
+        log(f"уже есть: {folder}/{name}")
+        return {"url": j["url"], "folder": j.get("folder"), "exists": True}
+    with open(path, "rb") as fh:
+        u = requests.put(j["uploadUrl"], data=fh, headers={"Content-Type": mime, "Content-Length": str(size)},
+                         timeout=1800)
+    if u.status_code not in (200, 201):
+        raise RuntimeError(f"загрузка не прошла ({u.status_code}): {u.text[:200]}")
+    res = u.json()
+    link = res.get("webViewLink") or f"https://drive.google.com/file/d/{res.get('id')}/view"
+    log(f"загружено {size / 1e6:.1f} МБ → {folder}/{name}")
+    return {"url": link, "folder": j.get("folder"), "id": res.get("id")}
+
+
+def run_farm(outdir: str):
+    if not enabled():
+        log("GDRIVE_WEBAPP_URL не задан — пропускаю Google Диск")
+        return
+    for meta_path in sorted(glob.glob(os.path.join(outdir, "*.tg.json"))):
+        meta = json.load(open(meta_path, encoding="utf-8"))
+        video = os.path.join(outdir, f"{meta['id']}.mp4")
+        if not os.path.exists(video):
+            continue
+        name = clean_name(f"{dt.date.today():%Y-%m-%d} {meta['id']} {meta.get('title') or ''}") + ".mp4"
+        try:
+            res = upload(video, route(name, meta["id"]), name, meta.get("caption") or "")
+            meta["drive"] = res["url"]
+            json.dump(meta, open(meta_path, "w", encoding="utf-8"), ensure_ascii=False)
+        except Exception as e:  # noqa: BLE001 — Диск не должен ронять ферму
+            log(f"{meta['id']}: не загрузилось на Диск: {e}")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("video", nargs="?")
+    ap.add_argument("--farm")
+    ap.add_argument("--category", choices=CATEGORIES)
+    ap.add_argument("--folder", help="точный путь внутри TikTok/, вместо --category")
+    ap.add_argument("--name")
+    ap.add_argument("--description-file")
+    a = ap.parse_args()
+    if a.farm:
+        return run_farm(a.farm)
+    if not a.video:
+        ap.error("укажи видео или --farm")
+    name = a.name or os.path.basename(a.video)
+    folder = a.folder or (route(name) if not a.category else
+                          (route("wi_0 " + name) if a.category == "Что если" else a.category))
+    desc = open(a.description_file, encoding="utf-8").read() if a.description_file else ""
+    print(json.dumps(upload(a.video, folder, name, desc), ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

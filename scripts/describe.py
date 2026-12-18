@@ -663,6 +663,8 @@ def run_farm(outdir: str):
                  "zernio": zernio_msg}.get(mode, "✅ <b>ЗАГРУЖЕНО В TIKTOK</b>")
         title_prefix = "✅ 🎬" if mode in ("zernio", "direct") else "🎬"
         head = [f"{title_prefix} <b>{tg.esc(meta.get('title') or meta['id'])}</b>", where, f"🆔 {tg.esc(meta['id'])}"]
+        if meta.get("drive"):
+            head.append(f'📁 <a href="{tg.esc(meta["drive"])}">Google Диск</a>')
         if meta.get("postError"):
             head.append(f"⚠️ Автопостинг не прошёл: <code>{tg.esc(str(meta['postError']))}</code>")
         if os.path.exists(video):

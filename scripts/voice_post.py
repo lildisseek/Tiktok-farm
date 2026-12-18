@@ -15,6 +15,7 @@ from PIL import Image, ImageOps
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import describe  # noqa: E402
+import gdrive  # noqa: E402
 import tg  # noqa: E402
 import voice_stage  # noqa: E402
 
@@ -248,6 +249,14 @@ def run_telegram_voice(payload_json: str):
         ]
         if item_id:
             head.append(f"🆔 {tg.esc(item_id)}")
+        if gdrive.enabled():
+            try:
+                dname = gdrive.clean_name(f"{datetime.now():%Y-%m-%d} {item_id or ''} {title}"
+                                          + (" (озвучено)" if audio_id else "")) + ".mp4"
+                dres = gdrive.upload(final_video, gdrive.route(dname, item_id or ""), dname, caption)
+                head.append(f'📁 <a href="{tg.esc(dres["url"])}">Google Диск</a>')
+            except Exception as de:  # noqa: BLE001 — Диск не должен ломать публикацию
+                log(f"Google Диск: {de}")
 
         # Ставим зелёную галочку на исходную карточку серии и реакцию на голосовое пользователя
         orig_msg_id = int((staged or {}).get("caption_msg_id") or reply_to_id or 0)

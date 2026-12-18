@@ -77,6 +77,13 @@ jobs:
           SPONSOR_THIRD_PARTY: ${{ vars.SPONSOR_THIRD_PARTY || '0' }}
           STALE_MIN: "0" # параллельных запусков нет, всё в rendering/ на старте — след упавшего прогона
 
+      - name: Google Диск
+        if: always()
+        continue-on-error: true
+        run: python3 scripts/gdrive.py --farm out
+        env:
+          GDRIVE_WEBAPP_URL: ${{ secrets.GDRIVE_WEBAPP_URL }}
+
       - name: Описание в Телеграм
         if: always()
         continue-on-error: true

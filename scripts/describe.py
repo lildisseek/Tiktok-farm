@@ -291,10 +291,13 @@ def send_result(chat, thread, cover, head_lines, tiktok_text):
     if len(re.sub(r"<[^>]+>", "", cap)) <= 1000:
         m = tg.send_photo(chat, thread, cover, cap)
         m["_all_ids"] = [m["message_id"]]
+        m["_sent_caption"] = cap
         return m
-    m = tg.send_photo(chat, thread, cover, "\n".join(head_lines)[:1000])
+    short_cap = "\n".join(head_lines)[:1000]
+    m = tg.send_photo(chat, thread, cover, short_cap)
     m2 = tg.send_text(chat, thread, f"<b>Текст для TikTok</b> (нажми — скопируется):\n<code>{tg.esc(tiktok_text)}</code>")
     m["_all_ids"] = [m["message_id"], m2["message_id"]]
+    m["_sent_caption"] = short_cap
     return m
 
 
@@ -572,8 +575,10 @@ def run_telegram(payload_json: str):
             try:
                 zr = zernio_publish(video, cover, data["tiktok_text"])
                 link = f' (<a href="{tg.esc(zr["postUrl"])}">открыть пост</a>)' if zr.get("postUrl") else ""
-                head.append(f"🚀 <b>Опубликовано в TikTok через Zernio</b>{link}")
-                post_note = " и опубликовано в TikTok"
+                head.insert(0, f"✅ <b>ЗАГРУЖЕНО В TIKTOK</b>{link}")
+                post_note = " и загружено в TikTok"
+                if p.get("message_id"):
+                    tg.react(chat, p["message_id"])
             except Exception as ze:  # noqa: BLE001
                 head.append(f"⚠️ Автопостинг Zernio не прошёл: <code>{tg.esc(str(ze)[:200])}</code>")
         else:
@@ -583,7 +588,8 @@ def run_telegram(payload_json: str):
             try:
                 item_id = f"tg_{p.get('message_id') or m['message_id']}"
                 voice_stage.save_staged(m.get("_all_ids") or [m["message_id"]], item_id, video, cover,
-                                        data["tiktok_text"], str(data.get("title") or "").replace("|", " "))
+                                        data["tiktok_text"], str(data.get("title") or "").replace("|", " "),
+                                        caption_msg_id=m["message_id"], sent_caption=m.get("_sent_caption") or "")
             except Exception as se:  # noqa: BLE001
                 log(f"voice_stage: {se}")
         if ack:
@@ -632,6 +638,7 @@ def send_album(chat, thread, video, cover, head_lines, tiktok_text):
     first = m[0] if isinstance(m, list) and m else m
     if isinstance(first, dict):
         first["_all_ids"] = all_ids
+        first["_sent_caption"] = cap
     return first
 
 
@@ -650,11 +657,12 @@ def run_farm(outdir: str):
                                os.path.join(outdir, f"{meta['id']}.frame-cover.jpg"))
         mode = meta.get("mode")
         post_url = (meta.get("postUrl") or "").strip()
-        zernio_msg = "опубликовано в TikTok через Zernio" + (f' (<a href="{tg.esc(post_url)}">открыть</a>)' if post_url else "")
-        where = {"inbox": "черновик: TikTok → Входящие → Системные уведомления",
+        zernio_msg = "✅ <b>ЗАГРУЖЕНО В TIKTOK</b>" + (f' (<a href="{tg.esc(post_url)}">открыть</a>)' if post_url else "")
+        where = {"inbox": "📥 черновик: TikTok → Входящие → Системные уведомления",
                  "telegram": "🎙 Ждёт озвучку обложки: ответь (Reply) голосовым или аудиофайлом — вклею обложку со звуком в начало и выложу в TikTok",
-                 "zernio": zernio_msg}.get(mode, "опубликовано напрямую")
-        head = [f"🎬 <b>{tg.esc(meta.get('title') or meta['id'])}</b>", f"{where if mode == 'telegram' else '📥 ' + where}", f"🆔 {tg.esc(meta['id'])}"]
+                 "zernio": zernio_msg}.get(mode, "✅ <b>ЗАГРУЖЕНО В TIKTOK</b>")
+        title_prefix = "✅ 🎬" if mode in ("zernio", "direct") else "🎬"
+        head = [f"{title_prefix} <b>{tg.esc(meta.get('title') or meta['id'])}</b>", where, f"🆔 {tg.esc(meta['id'])}"]
         if meta.get("postError"):
             head.append(f"⚠️ Автопостинг не прошёл: <code>{tg.esc(str(meta['postError']))}</code>")
         if os.path.exists(video):
@@ -662,7 +670,8 @@ def run_farm(outdir: str):
             if mode == "telegram":
                 try:
                     voice_stage.save_staged(sent.get("_all_ids") or [sent["message_id"]], meta["id"], video, cover,
-                                            meta["caption"], meta.get("title") or meta["id"])
+                                            meta["caption"], meta.get("title") or meta["id"],
+                                            caption_msg_id=sent["message_id"], sent_caption=sent.get("_sent_caption") or "")
                 except Exception as se:  # noqa: BLE001
                     log(f"voice_stage: {se}")
         else:

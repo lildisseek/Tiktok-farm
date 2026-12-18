@@ -69,7 +69,8 @@ def _upload_asset(repo: str, token: str, release: dict, name: str, data: bytes, 
     r.raise_for_status()
 
 
-def save_staged(msg_ids: list[int], item_id: str, video_path: str, cover_path: str, caption: str, title: str = ""):
+def save_staged(msg_ids: list[int], item_id: str, video_path: str, cover_path: str, caption: str,
+                title: str = "", caption_msg_id: int | None = None, sent_caption: str = ""):
     repo = (os.environ.get("GITHUB_REPOSITORY") or "").strip()
     token = (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_PAT") or "").strip()
     if not repo or not token or not msg_ids:
@@ -95,6 +96,8 @@ def save_staged(msg_ids: list[int], item_id: str, video_path: str, cover_path: s
             "caption": caption,
             "title": title,
             "msg_ids": [int(x) for x in msg_ids if x],
+            "caption_msg_id": int(caption_msg_id or msg_ids[0]),
+            "sent_caption": sent_caption,
             "saved_at": datetime.now(timezone.utc).isoformat(),
         },
         ensure_ascii=False,
@@ -150,4 +153,6 @@ def fetch_staged(reply_to_id: int, work_dir: str) -> dict | None:
         "cover": cover_local,
         "caption": meta.get("caption") or "",
         "title": meta.get("title") or "",
+        "caption_msg_id": meta.get("caption_msg_id"),
+        "sent_caption": meta.get("sent_caption") or "",
     }

@@ -156,6 +156,30 @@ def extract_fallback_caption(p: dict) -> str:
     return raw or "Досмотри до конца 👇"
 
 
+def mark_original_uploaded(chat, target_msg_id: int, orig_html: str, title: str, item_id: str, caption: str, post_url: str | None):
+    """Ставит зелёную галочку ✅ ЗАГРУЖЕНО В TIKTOK прямо на исходную карточку серии в Telegram."""
+    if not target_msg_id:
+        return
+    link = f' (<a href="{tg.esc(post_url)}">открыть</a>)' if post_url else ""
+    done_line = f"✅ <b>ЗАГРУЖЕНО В TIKTOK</b>{link}"
+    if orig_html:
+        updated = re.sub(r"🎙[^\n]*", done_line, orig_html, count=1)
+        if "✅" not in updated:
+            updated = f"{done_line}\n{updated}"
+        elif updated.startswith("🎬"):
+            updated = "✅ " + updated
+    else:
+        updated = f"{done_line}\n✅ 🎬 <b>{tg.esc(title)}</b>"
+        if item_id and item_id != title:
+            updated += f"\n🆔 {tg.esc(item_id)}"
+        body = f"\n\n<b>Текст для TikTok</b> (нажми — скопируется):\n<code>{tg.esc(caption)}</code>"
+        if len(re.sub(r"<[^>]+>", "", updated + body)) <= 1024:
+            updated += body
+    if len(re.sub(r"<[^>]+>", "", updated)) <= 1024:
+        tg.edit_caption(chat, target_msg_id, updated)
+    tg.react(chat, target_msg_id)
+
+
 def run_telegram_voice(payload_json: str):
     p = json.loads(payload_json)
     chat, src_thread = p.get("chat_id"), p.get("thread_id")
@@ -218,18 +242,25 @@ def run_telegram_voice(payload_json: str):
         link = f' (<a href="{tg.esc(zr["postUrl"])}">открыть пост</a>)' if zr.get("postUrl") else ""
         badge = f"🎙 Озвученная обложка: {intro_sec} с" if audio_id else "📥 Без озвучки обложки"
         head = [
+            f"✅ <b>ЗАГРУЖЕНО В TIKTOK</b>{link}",
             f"🎬 <b>{tg.esc(title)}</b>",
-            f"🚀 <b>Опубликовано в TikTok через Zernio</b>{link}",
             badge,
         ]
         if item_id:
             head.append(f"🆔 {tg.esc(item_id)}")
 
+        # Ставим зелёную галочку на исходную карточку серии и реакцию на голосовое пользователя
+        orig_msg_id = int((staged or {}).get("caption_msg_id") or reply_to_id or 0)
+        orig_cap = (staged or {}).get("sent_caption") or ""
+        mark_original_uploaded(chat, orig_msg_id, orig_cap, title, item_id, caption, zr.get("postUrl"))
+        if p.get("message_id"):
+            tg.react(chat, p["message_id"])
+
         sent = describe.send_album(chat, out_thread, final_video, cover, head, caption)
         if ack:
             tg.edit_text(
                 chat, ack,
-                f'✅ Опубликовано в TikTok: <a href="{tg.msg_link(chat, out_thread, sent["message_id"])}">итоговое видео в «Описании»</a>',
+                f'✅ Загружено в TikTok: <a href="{tg.msg_link(chat, out_thread, sent["message_id"])}">готовое видео в «Описании»</a>',
             )
 
         # Если это серия из index.json фермы — отметим статус posted

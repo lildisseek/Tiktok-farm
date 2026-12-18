@@ -69,6 +69,24 @@ def edit_text(chat, message_id, text):
         print(f"edit: {e}")
 
 
+def edit_caption(chat, message_id, caption):
+    try:
+        call("editMessageCaption", chat_id=chat, message_id=int(message_id), caption=caption, parse_mode="HTML")
+    except Exception as e:
+        print(f"edit_caption: {e}")
+
+
+def react(chat, message_id):
+    """Ставит реакцию на сообщение (пробует ✅, если Telegram не разрешает боту — ставит 👌)."""
+    for emoji in ("✅", "👌", "🔥"):
+        try:
+            call("setMessageReaction", chat_id=chat, message_id=int(message_id),
+                 reaction=[{"type": "emoji", "emoji": emoji}])
+            return
+        except Exception:  # noqa: BLE001
+            continue
+
+
 def msg_link(chat_id, thread_id, message_id) -> str:
     """Ссылка на сообщение в супергруппе: t.me/c/<id без -100>/<тема>/<сообщение>."""
     cid = str(chat_id)

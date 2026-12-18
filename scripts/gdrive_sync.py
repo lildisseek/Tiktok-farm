@@ -17,6 +17,7 @@ import requests
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import describe  # noqa: E402
+import gdrive  # noqa: E402
 import tg  # noqa: E402
 import voice_stage  # noqa: E402
 
@@ -176,8 +177,11 @@ def sync_folder(folder_ref: str, max_items: int = 3, payload_json: str = ""):
         raise
 
     seen = load_seen()
+    # Наши готовые файлы («ГГГГ-ММ-ДД …», их кладут ферма и озвучка) не разбираем повторно — иначе петля.
+    ours = [v for v in videos if gdrive.is_output(v["name"])]
+    videos = [v for v in videos if not gdrive.is_output(v["name"])]
     pending = [v for v in videos if v["id"] not in seen]
-    log(f"Google Диск: всего видео={len(videos)}, новых={len(pending)}")
+    log(f"Google Диск: исходников={len(videos)}, новых={len(pending)}, готовых (пропущено)={len(ours)}")
 
     if not pending:
         if chat and ack:

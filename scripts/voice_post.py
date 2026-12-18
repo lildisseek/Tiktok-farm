@@ -251,9 +251,8 @@ def run_telegram_voice(payload_json: str):
             head.append(f"🆔 {tg.esc(item_id)}")
         if gdrive.enabled():
             try:
-                dname = gdrive.clean_name(f"{datetime.now():%Y-%m-%d} {item_id or ''} {title}"
-                                          + (" (озвучено)" if audio_id else "")) + ".mp4"
-                dres = gdrive.upload(final_video, gdrive.route(dname, item_id or ""), dname, caption)
+                dname = gdrive.output_name(item_id or "", title, " (озвучено)" if audio_id else "")
+                dres = gdrive.upload(final_video, gdrive.folder_for(dname, item_id or ""), dname, caption)
                 head.append(f'📁 <a href="{tg.esc(dres["url"])}">Google Диск</a>')
             except Exception as de:  # noqa: BLE001 — Диск не должен ломать публикацию
                 log(f"Google Диск: {de}")

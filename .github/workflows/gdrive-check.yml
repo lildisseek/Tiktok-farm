@@ -1,0 +1,16 @@
+name: gdrive-check
+
+# Проверка связи с Google Диском: веб-приложение Apps Script отвечает и видит папку «TikTok». Ничего не загружает.
+on:
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install requests
+      - run: python3 scripts/gdrive.py --ping
+        env:
+          GDRIVE_WEBAPP_URL: ${{ secrets.GDRIVE_WEBAPP_URL }}

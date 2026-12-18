@@ -13,6 +13,10 @@
 Использование:
   python3 gdrive.py --farm out                       # серии фермы из out/*.tg.json (ссылка пишется в meta["drive"])
   python3 gdrive.py ВИДЕО [--category Вася] [--name ...] [--description-file текст.txt]
+  python3 gdrive.py --ping                           # проверить, что веб-приложение отвечает (ничего не грузит)
+
+Готовые видео называются «ГГГГ-ММ-ДД <id> <название>.mp4». По этому началу имени gdrive_sync.py
+понимает, что файл — наш результат, и не берёт его повторно в разбор (иначе была бы петля Диск → Телеграм).
 """
 import argparse
 import datetime as dt
@@ -26,6 +30,8 @@ import sys
 import requests
 
 CATEGORIES = ("Что если", "Вася", "Туман", "Креативы")
+OUTPUT_RE = re.compile(r"^\d{4}-\d{2}-\d{2} ")
+SEEN_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "gdrive_seen.json")
 
 
 def log(*a):
@@ -47,6 +53,36 @@ def route(name: str, item_id: str = "", when: dt.date | None = None) -> str:
     if "tuman" in s or "туман" in s or re.search(r"(^|[^a-z])fog([^a-z]|$)", s):
         return "Туман"
     return "Креативы"
+
+
+def is_output(name: str) -> bool:
+    """Наш готовый файл (ферма / озвучка), а не исходник, который положили на Диск руками."""
+    return bool(OUTPUT_RE.match(os.path.basename(name or "")))
+
+
+def output_name(item_id: str, title: str, suffix: str = "") -> str:
+    return clean_name(f"{dt.date.today():%Y-%m-%d} {item_id or ''} {title or ''}{suffix}") + ".mp4"
+
+
+def folder_for(name: str, item_id: str = "") -> str:
+    """Куда класть результат. Серия, взятая с Диска (gd_*), возвращается в ту же подпапку, откуда пришла."""
+    if (item_id or "").startswith("gd_") and os.path.exists(SEEN_FILE):
+        try:
+            seen = json.load(open(SEEN_FILE, encoding="utf-8"))
+            for fid, v in seen.items():
+                if fid.startswith(item_id[3:]):
+                    return v.get("folder") or route(f"{v.get('series', '')} {v.get('name', '')} {name}", item_id)
+        except Exception as e:  # noqa: BLE001
+            log(f"gdrive_seen.json: {e}")
+    return route(name, item_id)
+
+
+def ping() -> dict:
+    r = requests.get(os.environ["GDRIVE_WEBAPP_URL"].strip(), timeout=60)
+    try:
+        return r.json()
+    except ValueError:
+        return {"ok": False, "error": f"не JSON ({r.status_code}), похоже доступ к веб-приложению не «Все»"}
 
 
 def clean_name(s: str, limit: int = 90) -> str:
@@ -92,7 +128,7 @@ def run_farm(outdir: str):
         video = os.path.join(outdir, f"{meta['id']}.mp4")
         if not os.path.exists(video):
             continue
-        name = clean_name(f"{dt.date.today():%Y-%m-%d} {meta['id']} {meta.get('title') or ''}") + ".mp4"
+        name = output_name(meta["id"], meta.get("title") or "")
         try:
             res = upload(video, route(name, meta["id"]), name, meta.get("caption") or "")
             meta["drive"] = res["url"]
@@ -109,7 +145,14 @@ def main():
     ap.add_argument("--folder", help="точный путь внутри TikTok/, вместо --category")
     ap.add_argument("--name")
     ap.add_argument("--description-file")
+    ap.add_argument("--ping", action="store_true")
     a = ap.parse_args()
+    if a.ping:
+        if not enabled():
+            sys.exit("GDRIVE_WEBAPP_URL не задан")
+        res = ping()
+        print(json.dumps(res, ensure_ascii=False))
+        sys.exit(0 if res.get("ok") else 1)
     if a.farm:
         return run_farm(a.farm)
     if not a.video:

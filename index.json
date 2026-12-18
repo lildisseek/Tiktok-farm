@@ -172,5 +172,16 @@
     "publishId": "6b247e1cecee88a845e5f3f3",
     "postStatus": "PUBLISHED",
     "postId": "v_pub_url~v2.7720433871220901927"
+  },
+  {
+    "id": "wi_013",
+    "file": "wi_013.json",
+    "status": "delivered",
+    "attempts": 1,
+    "claimedAt": "2026-12-18T15:56:37.163Z",
+    "sponsorAsset": "windrop/banner_three.webm",
+    "renderedAt": "2026-12-18T15:59:06.215Z",
+    "durationSec": 41.7,
+    "postedAt": "2026-12-18T15:59:06.218Z"
   }
 ]

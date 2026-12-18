@@ -1,0 +1,37 @@
+name: tg-post
+
+# Оформленное сообщение (таблицы, заголовки) от бота в группу «SHM Ферма».
+# Содержимое — Rich HTML Телеграма, закодированное в base64 (в репозиторий не попадает).
+on:
+  workflow_dispatch:
+    inputs:
+      html_b64:
+        description: "Содержимое сообщения (Rich HTML) в base64"
+        required: true
+      topic:
+        description: "Тема группы: general, stats или desc"
+        default: general
+
+permissions:
+  contents: read
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q requests
+      - name: Отправить в Телеграм
+        working-directory: scripts
+        run: python3 tg_post.py
+        env:
+          HTML_B64: ${{ inputs.html_b64 }}
+          TOPIC: ${{ inputs.topic }}
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ vars.TG_CHAT_ID }}
+          TG_TOPIC_STATS: ${{ vars.TG_TOPIC_STATS }}
+          TG_TOPIC_DESC: ${{ vars.TG_TOPIC_DESC }}

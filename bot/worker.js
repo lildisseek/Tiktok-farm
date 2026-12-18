@@ -89,11 +89,16 @@ export default {
         "• /setup — в группе с темами: создам темы «Статистика» и «Описание»\n" +
         "• /here статистика или /here описание — сделать текущую тему нужной\n" +
         "• /stats — статистика аккаунтов прямо сейчас\n" +
-        "• пришли видео до 20 МБ — пришлю описание, хештеги и обложку в «Описание»\n" +
-        "• видео больше — пришли ссылку на него (Яндекс Диск, Google Диск, Dropbox), разберу так же"
+        "• пришли видео до 20 МБ (или ссылку с Яндекс/Google Диска, Dropbox) — пришлю описание, хештеги и обложку в «Описание»\n" +
+        "• ответь (Reply) голосовым или аудиофайлом на карточку серии в «Описании» — вклею обложку со звуком в начало ролика и опубликую в TikTok"
       );
       return new Response("ok");
     }
+
+    const audioDoc = m.document && (/^audio\//i.test(m.document.mime_type || "") || /\.(mp3|wav|ogg|oga|opus|m4a|aac|flac)$/i.test(m.document.file_name || "")) ? m.document : null;
+    const audioMedia = m.voice || m.audio || audioDoc;
+    const hasVideoAttachment = !!(m.video || m.animation || (m.document && /^video\//i.test(m.document.mime_type || "")));
+    const replyPostNoVoice = !audioMedia && !hasVideoAttachment && /^(\/post|пост|опубликовать)\b/i.test(text);
 
     if (cmd === "/setup" || cmd === "/here") {
       if (bound && bound !== chatId) {
@@ -106,6 +111,39 @@ export default {
       return new Response("ok"); // чужие чаты игнорируем
     } else if (cmd === "/stats") {
       event = "tg_stats";
+    } else if (m.reply_to_message && (audioMedia || replyPostNoVoice) && !m.from?.is_bot) {
+      const aSize = audioMedia ? audioMedia.file_size || 0 : 0;
+      if (aSize > BOT_API_LIMIT) {
+        await reply("Аудиофайл больше 20 МБ — пришли короткую запись озвучки обложки (до 20 МБ).");
+        return new Response("ok");
+      }
+      const ack = await reply(
+        audioMedia
+          ? "⏳ Принял озвучку! Вшиваю обложку со звуком в начало видео и публикую в TikTok через Zernio (1–2 мин)…"
+          : "⏳ Публикую видео в TikTok через Zernio без озвучки обложки (1 мин)…"
+      );
+      const r = m.reply_to_message;
+      const rDoc = r.document && /^video\//i.test(r.document.mime_type || "") ? r.document : null;
+      const rVid = r.video || rDoc;
+      const rPhoto = Array.isArray(r.photo) && r.photo.length ? r.photo[r.photo.length - 1] : null;
+      const rRaw = r.caption || r.text || "";
+      const rEnts = r.caption_entities || r.entities || [];
+      const codeEnt = rEnts.find((e) => e.type === "code" || e.type === "pre");
+      const rCode = codeEnt ? rRaw.slice(codeEnt.offset, codeEnt.offset + codeEnt.length) : "";
+      event = "tg_voice_post";
+      payload = {
+        ...base,
+        ack_id: ack?.result?.message_id ?? null,
+        reply_to_id: r.message_id,
+        audio_file_id: audioMedia ? audioMedia.file_id : null,
+        audio_size: aSize,
+        note: (m.text || m.caption || "").trim().slice(0, 400),
+        reply_video_id: rVid ? rVid.file_id : null,
+        reply_video_size: rVid ? rVid.file_size || 0 : 0,
+        reply_photo_id: rPhoto ? rPhoto.file_id : null,
+        reply_code: rCode.slice(0, 2200),
+        reply_text: rRaw.slice(0, 2200),
+      };
     } else {
       const doc = m.document && /^video\//.test(m.document.mime_type || "") ? m.document : null;
       const media = m.video || doc || m.animation;

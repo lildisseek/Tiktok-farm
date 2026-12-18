@@ -19,7 +19,7 @@ on:
         description: "Только обложка и текст в Телеграм для уже загруженных серий (id через запятую)"
         default: ""
       mode:
-        description: "Куда: пусто = по умолчанию (vars.TT_DEFAULT_MODE или telegram), zernio (публично бесплатно), inbox, direct"
+        description: "Куда: пусто = ожидание озвучки обложки в Telegram (telegram), zernio (сразу в TikTok), inbox, direct"
         default: ""
 
 # Один запуск за раз: очередь на файлах и index.json не переживут параллельные раннеры.
@@ -71,7 +71,7 @@ jobs:
           TT_REFRESH_TOKEN: ${{ secrets.TT_REFRESH_TOKEN }}
           ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
           ZERNIO_ACCOUNT_ID: ${{ vars.ZERNIO_ACCOUNT_ID }}
-          TT_MODE: ${{ inputs.mode || vars.TT_DEFAULT_MODE || 'zernio' }}  # по умолчанию публично через бесплатный Zernio API
+          TT_MODE: ${{ inputs.mode || vars.TT_DEFAULT_MODE || 'telegram' }}  # сначала видео+обложка в Telegram; публикация в Zernio — после ответа голосовым
           TT_PRIVACY: ${{ vars.TT_PRIVACY || 'SELF_ONLY' }}
           HASHTAGS: ${{ vars.HASHTAGS }}
           SPONSOR_THIRD_PARTY: ${{ vars.SPONSOR_THIRD_PARTY || '0' }}
@@ -82,6 +82,7 @@ jobs:
         continue-on-error: true
         run: python3 scripts/describe.py --farm out
         env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TG_CHAT_ID: ${{ vars.TG_CHAT_ID }}
           TG_TOPIC_DESC: ${{ vars.TG_TOPIC_DESC }}

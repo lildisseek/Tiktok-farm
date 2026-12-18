@@ -31,6 +31,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageStat
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import tg  # noqa: E402
+import voice_stage  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FONT = os.path.join(ROOT, "assets", "fonts", "Montserrat.ttf")
@@ -288,9 +289,12 @@ def send_result(chat, thread, cover, head_lines, tiktok_text):
     cap = "\n".join(head_lines) + "\n\n<b>Текст для TikTok</b> (нажми — скопируется):\n" + \
         f"<code>{tg.esc(tiktok_text)}</code>"
     if len(re.sub(r"<[^>]+>", "", cap)) <= 1000:
-        return tg.send_photo(chat, thread, cover, cap)
+        m = tg.send_photo(chat, thread, cover, cap)
+        m["_all_ids"] = [m["message_id"]]
+        return m
     m = tg.send_photo(chat, thread, cover, "\n".join(head_lines)[:1000])
-    tg.send_text(chat, thread, f"<b>Текст для TikTok</b> (нажми — скопируется):\n<code>{tg.esc(tiktok_text)}</code>")
+    m2 = tg.send_text(chat, thread, f"<b>Текст для TikTok</b> (нажми — скопируется):\n<code>{tg.esc(tiktok_text)}</code>")
+    m["_all_ids"] = [m["message_id"], m2["message_id"]]
     return m
 
 
@@ -442,7 +446,7 @@ def download_url(url: str, dest: str) -> str:
     return got[0]
 
 
-def zernio_publish(video_path: str, cover_path: str, caption: str) -> dict:
+def zernio_publish(video_path: str, cover_path: str, caption: str, cover_ms: int = 1500) -> dict:
     """Публикует видео и обложку в TikTok через бесплатный API Zernio (zernio.com/api/v1)."""
     import time
     api_key = (os.environ.get("ZERNIO_API_KEY") or "").strip()
@@ -490,7 +494,7 @@ def zernio_publish(video_path: str, cover_path: str, caption: str) -> dict:
     tt_settings = {
         "privacy_level": (os.environ.get("ZERNIO_PRIVACY") or "PUBLIC_TO_EVERYONE").strip(),
         "allow_comment": True, "allow_duet": True, "allow_stitch": True,
-        "video_cover_timestamp_ms": 1500,
+        "video_cover_timestamp_ms": int(cover_ms),
         "video_made_with_ai": True,
         "commercialContentType": "brand_content" if os.environ.get("SPONSOR_THIRD_PARTY") == "1" else "brand_organic",
         "content_preview_confirmed": True, "express_consent_given": True,
@@ -572,7 +576,16 @@ def run_telegram(payload_json: str):
                 post_note = " и опубликовано в TikTok"
             except Exception as ze:  # noqa: BLE001
                 head.append(f"⚠️ Автопостинг Zernio не прошёл: <code>{tg.esc(str(ze)[:200])}</code>")
-        m = send_result(chat, out_thread, cover, head, data["tiktok_text"])
+        else:
+            head.append("🎙 <b>Ждёт озвучку обложки:</b> ответь (Reply) голосовым или аудиофайлом — вклею обложку со звуком в начало и выложу в TikTok")
+        m = send_album(chat, out_thread, video, cover, head, data["tiktok_text"]) if p.get("url") else send_result(chat, out_thread, cover, head, data["tiktok_text"])
+        if not want_post:
+            try:
+                item_id = f"tg_{p.get('message_id') or m['message_id']}"
+                voice_stage.save_staged(m.get("_all_ids") or [m["message_id"]], item_id, video, cover,
+                                        data["tiktok_text"], str(data.get("title") or "").replace("|", " "))
+            except Exception as se:  # noqa: BLE001
+                log(f"voice_stage: {se}")
         if ack:
             tg.edit_text(chat, ack, f'✅ Готово{post_note}: <a href="{tg.msg_link(chat, out_thread, m["message_id"])}">описание и обложка</a>')
         log(json.dumps({k: v for k, v in data.items() if k != "tiktok_text"}, ensure_ascii=False))
@@ -611,9 +624,15 @@ def send_album(chat, thread, video, cover, head_lines, tiktok_text):
         with open(video, "rb") as fv, open(cover, "rb") as fc:
             m = tg.call("sendMediaGroup", files={"video": fv, "cover": fc},
                         chat_id=chat, message_thread_id=thread, media=media)
+    all_ids = [x["message_id"] for x in m] if isinstance(m, list) else ([m["message_id"]] if isinstance(m, dict) and "message_id" in m else [])
     if extra:
-        tg.send_text(chat, thread, extra)
-    return m[0] if isinstance(m, list) and m else m
+        ex_msg = tg.send_text(chat, thread, extra)
+        if isinstance(ex_msg, dict) and "message_id" in ex_msg:
+            all_ids.append(ex_msg["message_id"])
+    first = m[0] if isinstance(m, list) and m else m
+    if isinstance(first, dict):
+        first["_all_ids"] = all_ids
+    return first
 
 
 def run_farm(outdir: str):
@@ -633,13 +652,19 @@ def run_farm(outdir: str):
         post_url = (meta.get("postUrl") or "").strip()
         zernio_msg = "опубликовано в TikTok через Zernio" + (f' (<a href="{tg.esc(post_url)}">открыть</a>)' if post_url else "")
         where = {"inbox": "черновик: TikTok → Входящие → Системные уведомления",
-                 "telegram": "сохрани видео и обложку, выложи в TikTok",
+                 "telegram": "🎙 Ждёт озвучку обложки: ответь (Reply) голосовым или аудиофайлом — вклею обложку со звуком в начало и выложу в TikTok",
                  "zernio": zernio_msg}.get(mode, "опубликовано напрямую")
-        head = [f"🎬 <b>{tg.esc(meta.get('title') or meta['id'])}</b>", f"📥 {where}", f"🆔 {tg.esc(meta['id'])}"]
+        head = [f"🎬 <b>{tg.esc(meta.get('title') or meta['id'])}</b>", f"{where if mode == 'telegram' else '📥 ' + where}", f"🆔 {tg.esc(meta['id'])}"]
         if meta.get("postError"):
             head.append(f"⚠️ Автопостинг не прошёл: <code>{tg.esc(str(meta['postError']))}</code>")
         if os.path.exists(video):
-            send_album(chat, thread, video, cover, head, meta["caption"])
+            sent = send_album(chat, thread, video, cover, head, meta["caption"])
+            if mode == "telegram":
+                try:
+                    voice_stage.save_staged(sent.get("_all_ids") or [sent["message_id"]], meta["id"], video, cover,
+                                            meta["caption"], meta.get("title") or meta["id"])
+                except Exception as se:  # noqa: BLE001
+                    log(f"voice_stage: {se}")
         else:
             send_result(chat, thread, cover, head, meta["caption"])
         os.remove(meta_path)

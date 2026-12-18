@@ -1,0 +1,153 @@
+"""Временное хранилище черновиков серий (видео + обложка + подпись) в GitHub Release `voice-staging`.
+
+Зачем: Bot API Телеграма не даёт боту повторно скачать видео >20 МБ из истории чата, а в альбоме
+(видео + обложка) пользователь может ответить (Reply) как на само видео, так и на картинку обложки.
+При отправке карточки в «Описание» мы сохраняем видео, обложку и JSON-индекс по всем message_id
+сообщения в релиз `voice-staging` (файлы старше 14 дней чистятся автоматически).
+"""
+from datetime import datetime, timedelta, timezone
+import json
+import os
+import re
+import requests
+
+TAG = "voice-staging"
+API = "https://api.github.com"
+
+
+def _headers(token: str) -> dict:
+    h = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
+    if token:
+        h["Authorization"] = f"Bearer {token}"
+    return h
+
+
+def _ensure_release(repo: str, token: str) -> dict:
+    hdr = _headers(token)
+    r = requests.get(f"{API}/repos/{repo}/releases/tags/{TAG}", headers=hdr, timeout=30)
+    if r.status_code == 200:
+        return r.json()
+    cr = requests.post(
+        f"{API}/repos/{repo}/releases",
+        headers=hdr,
+        timeout=30,
+        json={
+            "tag_name": TAG,
+            "name": "Черновики ожидания озвучки обложки (авто)",
+            "body": "Временные файлы серий, ожидающих голосовую озвучку обложки в Telegram.",
+            "draft": False,
+            "prerelease": True,
+        },
+    )
+    cr.raise_for_status()
+    return cr.json()
+
+
+def _cleanup_old_assets(repo: str, token: str, assets: list, days: int = 14):
+    cutoff = datetime.now(timezone.utc) - timedelta(days=days)
+    hdr = _headers(token)
+    for a in assets:
+        created = a.get("created_at")
+        if not created:
+            continue
+        try:
+            dt = datetime.fromisoformat(created.replace("Z", "+00:00"))
+            if dt < cutoff:
+                requests.delete(f"{API}/repos/{repo}/releases/assets/{a['id']}", headers=hdr, timeout=20)
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def _upload_asset(repo: str, token: str, release: dict, name: str, data: bytes, content_type: str):
+    hdr = _headers(token)
+    for a in list(release.get("assets") or []):
+        if a.get("name") == name:
+            requests.delete(f"{API}/repos/{repo}/releases/assets/{a['id']}", headers=hdr, timeout=20)
+    upload_base = release["upload_url"].split("{")[0]
+    up_hdr = {**hdr, "Content-Type": content_type}
+    r = requests.post(f"{upload_base}?name={name}", headers=up_hdr, data=data, timeout=300)
+    r.raise_for_status()
+
+
+def save_staged(msg_ids: list[int], item_id: str, video_path: str, cover_path: str, caption: str, title: str = ""):
+    repo = (os.environ.get("GITHUB_REPOSITORY") or "").strip()
+    token = (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_PAT") or "").strip()
+    if not repo or not token or not msg_ids:
+        return
+    if not os.path.exists(video_path) or not os.path.exists(cover_path):
+        return
+    safe = re.sub(r"[^a-zA-Z0-9_.-]+", "_", item_id or f"tg_{msg_ids[0]}")
+    rel = _ensure_release(repo, token)
+    _cleanup_old_assets(repo, token, rel.get("assets") or [])
+
+    v_name = f"{safe}.mp4"
+    c_name = f"{safe}.cover.jpg"
+    with open(video_path, "rb") as fv:
+        _upload_asset(repo, token, rel, v_name, fv.read(), "video/mp4")
+    with open(cover_path, "rb") as fc:
+        _upload_asset(repo, token, rel, c_name, fc.read(), "image/jpeg")
+
+    meta_bytes = json.dumps(
+        {
+            "id": item_id,
+            "video_asset": v_name,
+            "cover_asset": c_name,
+            "caption": caption,
+            "title": title,
+            "msg_ids": [int(x) for x in msg_ids if x],
+            "saved_at": datetime.now(timezone.utc).isoformat(),
+        },
+        ensure_ascii=False,
+    ).encode("utf-8")
+
+    # Перечитываем список ассетов на случай повторной перезаписи тех же msg_id
+    rel = _ensure_release(repo, token)
+    for mid in {int(x) for x in msg_ids if x}:
+        _upload_asset(repo, token, rel, f"msg_{mid}.json", meta_bytes, "application/json")
+
+
+def fetch_staged(reply_to_id: int, work_dir: str) -> dict | None:
+    repo = (os.environ.get("GITHUB_REPOSITORY") or "").strip()
+    token = (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_PAT") or "").strip()
+    if not repo or not reply_to_id:
+        return None
+    hdr = _headers(token)
+    r = requests.get(f"{API}/repos/{repo}/releases/tags/{TAG}", headers=hdr, timeout=30)
+    if r.status_code != 200:
+        return None
+    assets = {a["name"]: a for a in (r.json().get("assets") or []) if a.get("name")}
+
+    # Пробуем точный message_id, а также соседние (-1 / +1) на случай ответа на второй элемент альбома
+    meta_asset = None
+    for cand in (int(reply_to_id), int(reply_to_id) - 1, int(reply_to_id) + 1):
+        if f"msg_{cand}.json" in assets:
+            meta_asset = assets[f"msg_{cand}.json"]
+            break
+    if not meta_asset:
+        return None
+
+    def _dl(asset: dict, dest: str) -> str:
+        dl_hdr = {**hdr, "Accept": "application/octet-stream"}
+        with requests.get(asset["url"], headers=dl_hdr, stream=True, timeout=300, allow_redirects=True) as resp:
+            resp.raise_for_status()
+            with open(dest, "wb") as out:
+                for chunk in resp.iter_content(1 << 20):
+                    out.write(chunk)
+        return dest
+
+    meta_file = _dl(meta_asset, os.path.join(work_dir, "meta.json"))
+    meta = json.load(open(meta_file, encoding="utf-8"))
+    v_asset = assets.get(meta.get("video_asset") or "")
+    c_asset = assets.get(meta.get("cover_asset") or "")
+    if not v_asset:
+        return None
+
+    video_local = _dl(v_asset, os.path.join(work_dir, "staged.mp4"))
+    cover_local = _dl(c_asset, os.path.join(work_dir, "staged.cover.jpg")) if c_asset else None
+    return {
+        "id": meta.get("id") or "",
+        "video": video_local,
+        "cover": cover_local,
+        "caption": meta.get("caption") or "",
+        "title": meta.get("title") or "",
+    }

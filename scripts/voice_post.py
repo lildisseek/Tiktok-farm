@@ -1,0 +1,276 @@
+#!/usr/bin/env python3
+"""Принимает ответ (Reply) пользователя в Telegram с голосовым/аудиофайлом озвучки обложки,
+вшивает анимированную обложку со звуком в самое начало ролика и публикует его в TikTok через Zernio.
+"""
+import argparse
+from datetime import datetime, timezone
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+
+from PIL import Image, ImageOps
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import describe  # noqa: E402
+import tg  # noqa: E402
+import voice_stage  # noqa: E402
+
+FFMPEG = os.environ.get("FFMPEG") or "ffmpeg"
+FFPROBE = os.environ.get("FFPROBE") or "ffprobe"
+REQUIRED_TAGS = ["#shm_project", "#WinDrop"]
+
+
+def log(*a):
+    print(*a, flush=True)
+
+
+def _run_ff(args: list[str]):
+    cwd = os.path.dirname(FFMPEG) if os.path.isabs(FFMPEG) and os.path.exists(os.path.join(os.path.dirname(FFMPEG), "libavcodec.dylib")) else None
+    cmd = [f"./{os.path.basename(args[0])}", *args[1:]] if cwd else args
+    return subprocess.run(cmd, cwd=cwd, check=True, capture_output=True, text=True)
+
+
+def probe_media(path: str) -> dict:
+    raw = _run_ff(
+        [FFPROBE, "-v", "error", "-show_entries", "stream=codec_type,width,height,r_frame_rate:format=duration",
+         "-of", "json", path],
+    ).stdout
+    info = json.loads(raw or "{}")
+    streams = info.get("streams") or []
+    v_stream = next((s for s in streams if s.get("codec_type") == "video"), {})
+    has_audio = any(s.get("codec_type") == "audio" for s in streams)
+    vw = int(v_stream.get("width") or 1080)
+    vh = int(v_stream.get("height") or 1920)
+    vw = max(2, (vw // 2) * 2)
+    vh = max(2, (vh // 2) * 2)
+
+    fps = 30
+    rfr = str(v_stream.get("r_frame_rate") or "30/1")
+    if "/" in rfr:
+        n, d = rfr.split("/", 1)
+        if float(d or 1) > 0:
+            fps = int(round(float(n) / float(d)))
+    else:
+        fps = int(round(float(rfr or 30)))
+    fps = min(60, max(24, fps))
+
+    dur = float((info.get("format") or {}).get("duration") or 0.0)
+    return {"width": vw, "height": vh, "fps": fps, "has_audio": has_audio, "duration": dur}
+
+
+def ensure_required_tags(caption: str) -> str:
+    extra = [t for t in (os.environ.get("HASHTAGS") or "").split() if t.startswith("#")]
+    base = (caption or "").strip()
+    lower = base.lower()
+    missing = []
+    for t in [*REQUIRED_TAGS, *extra]:
+        if t.lower() not in lower and not any(x.lower() == t.lower() for x in missing):
+            missing.append(t)
+    res = f"{base}\n\n{' '.join(missing)}".strip() if missing else base
+    return res[:2200]
+
+
+def prepend_voiced_cover(video_path: str, cover_path: str, audio_path: str, out_path: str) -> float:
+    """Создаёт вступление из обложки с лёгким наездом и нормализованной озвучкой, склеивает с видео."""
+    meta = probe_media(video_path)
+    vw, vh, fps = meta["width"], meta["height"], meta["fps"]
+
+    work = tempfile.mkdtemp(prefix="vcover-")
+    fitted_cover = os.path.join(work, "cover_fit.jpg")
+    im = Image.open(cover_path).convert("RGB")
+    ImageOps.fit(im, (vw, vh), method=Image.Resampling.LANCZOS).save(fitted_cover, "JPEG", quality=95)
+
+    norm_wav = os.path.join(work, "voice.wav")
+    _run_ff(
+        [
+            FFMPEG, "-v", "error", "-y", "-i", audio_path,
+            "-af", "loudnorm=I=-16:TP=-1.5:LRA=11,apad=pad_dur=0.20",
+            "-ar", "44100", "-ac", "2", norm_wav,
+        ],
+    )
+    voice_dur = probe_media(norm_wav)["duration"]
+    intro_dur = max(1.2, min(voice_dur if voice_dur > 0 else 2.0, 25.0))
+    frames = max(int(round(intro_dur * fps)), fps)
+    exact_dur = frames / float(fps)
+
+    filters_txt = _run_ff([FFMPEG, "-filters"]).stdout
+    has_zoom = " zoompan " in filters_txt and " afade " in filters_txt and " pad " in filters_txt
+
+    a1_src = "[2:a]" if meta["has_audio"] else "[3:a]"
+    a1 = f"{a1_src}aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS[a1]"
+    part = f"{out_path}.part.mp4"
+
+    if has_zoom:
+        v0 = (
+            f"[0:v]scale={vw * 2}:{vh * 2},"
+            f"zoompan=z='1+0.045*(on/{frames})':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
+            f"d={frames}:s={vw}x{vh}:fps={fps},setsar=sar=1,format=yuv420p,setpts=PTS-STARTPTS[v0]"
+        )
+        a0 = (
+            f"[1:a]apad,atrim=0:{exact_dur:.3f},"
+            f"afade=t=out:st={max(0.0, exact_dur - 0.08):.3f}:d=0.08,"
+            f"aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS[a0]"
+        )
+        v1 = (
+            f"[2:v]scale={vw}:{vh}:force_original_aspect_ratio=decrease,"
+            f"pad={vw}:{vh}:(ow-iw)/2:(oh-ih)/2,fps=fps={fps},setsar=sar=1,format=yuv420p,setpts=PTS-STARTPTS[v1]"
+        )
+        cmd = [FFMPEG, "-v", "error", "-y", "-i", fitted_cover, "-i", norm_wav, "-i", video_path]
+    else:
+        v0 = f"[0:v]scale={vw}:{vh},format=yuv420p[v0]"
+        a0 = f"[1:a]apad,atrim=0:{exact_dur:.3f},aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS[a0]"
+        v1 = f"[2:v]scale={vw}:{vh},format=yuv420p[v1]"
+        cmd = [FFMPEG, "-v", "error", "-y", "-loop", "1", "-t", f"{exact_dur:.3f}", "-framerate", str(fps),
+               "-i", fitted_cover, "-i", norm_wav, "-i", video_path]
+
+    if not meta["has_audio"]:
+        cmd += ["-f", "lavfi", "-t", f"{max(meta['duration'], 1.0):.3f}",
+                "-i", "anullsrc=channel_layout=stereo:sample_rate=44100"]
+    fc = f"{v0};{a0};{v1};{a1};[v0][a0][v1][a1]concat=n=2:v=1:a=1[vout][aout]"
+    cmd += [
+        "-filter_complex", fc,
+        "-map", "[vout]", "-map", "[aout]", "-r", str(fps),
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart",
+        part,
+    ]
+    _run_ff(cmd)
+    os.replace(part, out_path)
+    return round(exact_dur, 2)
+
+
+def extract_fallback_caption(p: dict) -> str:
+    code = (p.get("reply_code") or "").strip()
+    if code:
+        return code
+    raw = (p.get("reply_text") or "").strip()
+    marker = "Текст для TikTok"
+    if marker in raw:
+        tail = raw.split(marker, 1)[1]
+        tail = re.sub(r"^[^\n]*\n", "", tail).strip()
+        if tail:
+            return tail
+    return raw or "Досмотри до конца 👇"
+
+
+def run_telegram_voice(payload_json: str):
+    p = json.loads(payload_json)
+    chat, src_thread = p.get("chat_id"), p.get("thread_id")
+    want_chat = (os.environ.get("TG_CHAT_ID") or "").strip()
+    if want_chat and str(chat) != want_chat:
+        log("сообщение не из нашей группы — пропускаю")
+        return
+    out_thread = (os.environ.get("TG_TOPIC_DESC") or "").strip() or src_thread
+    ack = p.get("ack_id")
+    reply_to_id = int(p.get("reply_to_id") or 0)
+    work = tempfile.mkdtemp(prefix="voicepost-")
+
+    try:
+        staged = voice_stage.fetch_staged(reply_to_id, work)
+        if staged:
+            video = staged["video"]
+            cover = staged["cover"]
+            base_caption = staged["caption"]
+            item_id = staged["id"]
+            title = staged["title"] or item_id
+            log(f"нашёл черновик в voice-staging: id={item_id}")
+        else:
+            # Запасной путь для старых сообщений в чате (до запуска voice-staging)
+            vid_id = p.get("reply_video_id")
+            if not vid_id:
+                raise RuntimeError(
+                    "Не нашёл видео этой серии. Ответь (Reply) голосовым именно на сообщение с видео в теме «Описание»."
+                )
+            video = describe.download_video(vid_id, int(p.get("reply_video_size") or 0), os.path.join(work, "orig.mp4"))
+            photo_id = p.get("reply_photo_id")
+            if photo_id:
+                cover = tg.download(photo_id, os.path.join(work, "orig.cover.jpg"))
+            else:
+                cover = None
+            base_caption = extract_fallback_caption(p)
+            m_id = re.search(r"🆔\s*([a-zA-Z0-9_-]+)", p.get("reply_text") or "")
+            item_id = m_id.group(1) if m_id else f"tg_{reply_to_id}"
+            title = item_id
+            log(f"взял видео напрямую из Telegram: id={item_id}")
+
+        if not cover or not os.path.exists(cover):
+            cover = describe.make_cover(describe.frame_at(video, 1.0), "", os.path.join(work, "fallback.cover.jpg"))
+
+        raw_note = (p.get("note") or "").strip()
+        custom_note = re.sub(r"^(/post|пост|опубликовать)\b[\s:—-]*", "", raw_note, flags=re.I).strip()
+        caption = ensure_required_tags(custom_note if custom_note else base_caption)
+
+        audio_id = p.get("audio_file_id")
+        intro_sec = 0.0
+        if audio_id:
+            voice_file = tg.download(audio_id, os.path.join(work, "voice_in"))
+            final_video = os.path.join(work, f"{item_id or 'final'}.voiced.mp4")
+            intro_sec = prepend_voiced_cover(video, cover, voice_file, final_video)
+            log(f"вшита озвученная обложка: {intro_sec} с")
+        else:
+            final_video = video
+
+        # Кадр на 100 мс у склеенного ролика — это сама обложка (двойная гарантия вместе с cover.jpg)
+        zr = describe.zernio_publish(final_video, cover, caption, cover_ms=100 if audio_id else 1500)
+        link = f' (<a href="{tg.esc(zr["postUrl"])}">открыть пост</a>)' if zr.get("postUrl") else ""
+        badge = f"🎙 Озвученная обложка: {intro_sec} с" if audio_id else "📥 Без озвучки обложки"
+        head = [
+            f"🎬 <b>{tg.esc(title)}</b>",
+            f"🚀 <b>Опубликовано в TikTok через Zernio</b>{link}",
+            badge,
+        ]
+        if item_id:
+            head.append(f"🆔 {tg.esc(item_id)}")
+
+        sent = describe.send_album(chat, out_thread, final_video, cover, head, caption)
+        if ack:
+            tg.edit_text(
+                chat, ack,
+                f'✅ Опубликовано в TikTok: <a href="{tg.msg_link(chat, out_thread, sent["message_id"])}">итоговое видео в «Описании»</a>',
+            )
+
+        # Если это серия из index.json фермы — отметим статус posted
+        idx_path = os.path.join(describe.ROOT, "index.json")
+        if item_id and os.path.exists(idx_path):
+            items = json.load(open(idx_path, encoding="utf-8"))
+            changed = False
+            for row in items:
+                if row.get("id") == item_id:
+                    row["status"] = "posted"
+                    row["postedAt"] = datetime.now(timezone.utc).isoformat()
+                    row["publishId"] = zr.get("publishId") or ""
+                    row["postStatus"] = "PUBLISHED (voiced cover)" if audio_id else "PUBLISHED"
+                    row.pop("error", None)
+                    changed = True
+            if changed:
+                with open(idx_path, "w", encoding="utf-8") as fh:
+                    json.dump(items, fh, ensure_ascii=False, indent=2)
+    except Exception as e:
+        if ack:
+            tg.edit_text(chat, ack, f"❌ Не вышло опубликовать: {tg.esc(str(e)[:300])}")
+        raise
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--payload")
+    ap.add_argument("--local-test", help="локальная проверка склейки на видео")
+    ap.add_argument("--cover")
+    ap.add_argument("--audio")
+    ap.add_argument("--out", default="out/test_voiced.mp4")
+    a = ap.parse_args()
+    if a.local_test:
+        os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
+        sec = prepend_voiced_cover(a.local_test, a.cover, a.audio, a.out)
+        print(f"OK: intro={sec}s -> {a.out} ({os.path.getsize(a.out)} bytes)")
+    elif a.payload:
+        run_telegram_voice(a.payload)
+    else:
+        ap.error("нужен --payload или --local-test")
+
+
+if __name__ == "__main__":
+    main()

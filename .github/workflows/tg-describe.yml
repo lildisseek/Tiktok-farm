@@ -22,7 +22,7 @@ on:
     paths: [".github/selftest-describe"]
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: tg-describe-${{ github.event.client_payload.message_id || github.run_id }}
@@ -56,6 +56,7 @@ jobs:
         run: python3 scripts/describe.py --payload "$PAYLOAD"
         env:
           PAYLOAD: ${{ toJson(github.event.client_payload) }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TG_API_ID: ${{ vars.TG_API_ID || secrets.TG_API_ID }}
           TG_API_HASH: ${{ secrets.TG_API_HASH }}
@@ -75,6 +76,7 @@ jobs:
             '{chat_id: ($c|tonumber), thread_id: (if $t == "" then null else ($t|tonumber) end), url: $u, note: "проверка по ссылке"}')"
         env:
           URL: ${{ inputs.url }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TG_CHAT_ID: ${{ vars.TG_CHAT_ID }}
           TG_TOPIC_DESC: ${{ vars.TG_TOPIC_DESC }}

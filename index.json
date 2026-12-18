@@ -185,5 +185,16 @@
     "postedAt": "2026-12-18T17:22:54.329427+00:00",
     "publishId": "6b256bca5ee3de0f34e20956",
     "postStatus": "PUBLISHED"
+  },
+  {
+    "id": "wi_014",
+    "file": "wi_014.json",
+    "status": "delivered",
+    "attempts": 1,
+    "claimedAt": "2026-12-18T20:46:51.374Z",
+    "sponsorAsset": "windrop/banner_two.webm",
+    "renderedAt": "2026-12-18T20:49:11.102Z",
+    "durationSec": 39.8,
+    "postedAt": "2026-12-18T20:49:11.106Z"
   }
 ]

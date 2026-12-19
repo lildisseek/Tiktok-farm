@@ -21,4 +21,7 @@ jobs:
           printf 'ELEVENLABS_API_KEY=%s\n' "$ELEVENLABS_API_KEY" > .env
           npx -y @elevenlabs/cli@latest onboard check --env-path .env; rc=$?
           rm -f .env
+          # Какой это аккаунт и сколько кредитов осталось (ключ не печатается)
+          curl -s https://api.elevenlabs.io/v1/user/subscription -H "xi-api-key: $ELEVENLABS_API_KEY" \
+            | jq -r 'if .character_limit then "Тариф: \(.tier) · кредиты: осталось \(.character_limit - .character_count) из \(.character_limit) · обнуление: \(.next_character_count_reset_unix | strftime("%d.%m.%Y"))" else "Баланс не виден: у ключа нет права User → Read (\(.detail.status // .detail // "?"))" end'
           exit $rc

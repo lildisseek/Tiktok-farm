@@ -36,5 +36,37 @@
   ],
   "model": "eleven_v4",
   "text": "[smirks] В школе чмырили как лоха? [chuckles] Ну и кто теперь без дропа? [casual] Залетай на ВинДроп."
+ },
+ {
+  "file": "b2v2-a",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[smirks] Мишка за пятнадцать звёзд — подарок для бедных. [casual] А́пнись до кепки Дурова на ВинДроп."
+ },
+ {
+  "file": "b2v2-b",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v3",
+  "text": "[smirks] Мишка за пятнадцать звёзд — подарок для бедных. [casual] А́пнись до кепки Дурова на ВинДроп."
+ },
+ {
+  "file": "b3v2-a",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[smirks] Третий час листаешь тикток? [casual] Мог бы уже а́пнуться до ножа. Залетай на ВинДроп."
+ },
+ {
+  "file": "b3v2-b",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v3",
+  "text": "[smirks] Третий час листаешь тикток? [casual] Мог бы уже а́пнуться до ножа. Залетай на ВинДроп."
  }
 ]

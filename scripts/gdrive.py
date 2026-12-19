@@ -4,6 +4,7 @@
   «Что если…» (id wi_*, ферма)         → Что если/<ГГГГ-ММ>/
   «Вася» (в имени vasya / вася)        → Вася/
   «Туман» (tuman / туман / fog)         → Туман/
+  «911» (911 / n911 в имени или id)      → 911/
   всё остальное (баннеры, промо и т.п.) → Креативы/
 
 Загрузка идёт через веб-приложение Apps Script (scripts/gdrive_appscript.gs) в аккаунте владельца Диска:
@@ -29,7 +30,7 @@ import sys
 
 import requests
 
-CATEGORIES = ("Что если", "Вася", "Туман", "Креативы")
+CATEGORIES = ("Что если", "Вася", "Туман", "911", "Креативы")
 OUTPUT_RE = re.compile(r"^\d{4}-\d{2}-\d{2} ")
 SEEN_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "gdrive_seen.json")
 
@@ -46,6 +47,8 @@ def route(name: str, item_id: str = "", when: dt.date | None = None) -> str:
     """Подпапка по имени файла / id серии."""
     s = f"{item_id} {name}".lower()
     month = (when or dt.date.today()).strftime("%Y-%m")
+    if re.search(r"(^|[^\d])911([^\d]|$)", s) or re.search(r"\bn911_\d+", s):
+        return "911"
     if re.search(r"\bwi_\d+", s) or "что если" in s or "whatif" in s:
         return f"Что если/{month}"
     if "vasya" in s or "вася" in s:

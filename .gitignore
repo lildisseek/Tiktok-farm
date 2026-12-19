@@ -8,3 +8,4 @@ index.json.*.tmp
 node_modules
 models/
 __pycache__/
+episodes/911/*/build/

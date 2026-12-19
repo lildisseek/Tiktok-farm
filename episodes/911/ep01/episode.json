@@ -1,0 +1,107 @@
+{
+ "id": "n911_01",
+ "title": "ЗВОНОК №1",
+ "place": "ОКЛАХОМА · 31 ДЕКАБРЯ",
+ "lead": 0.4,
+ "plan": [
+  "09-caller",
+  0.5,
+  "@hookEnd",
+  0.35,
+  "01-narrator",
+  0.45,
+  "02-dispatcher",
+  0.35,
+  "03-caller",
+  0.35,
+  "04-dispatcher",
+  0.3,
+  "05-caller",
+  0.35,
+  "06-dispatcher",
+  0.5,
+  "07-narrator",
+  0.7,
+  "08-caller",
+  0.35,
+  "@banner",
+  0.8,
+  "09-caller#main09",
+  0.4,
+  "10-dispatcher",
+  0.5,
+  "@finale",
+  0.9,
+  "11-narrator",
+  0.8,
+  "@endCard",
+  0.6,
+  "12-narrator",
+  0.6,
+  "13-narrator"
+ ],
+ "tail": 1.6,
+ "events": {
+  "rattles": [
+   "03-caller^дёргают",
+   "03-caller+7.6",
+   "04-dispatcher+0.2"
+  ],
+  "passes": [
+   "05-caller+0.6",
+   "07-narrator+0.3"
+  ],
+  "bangs": [
+   "07-narrator+3.0",
+   "08-caller+0.4",
+   "08-caller+1.7",
+   "08-caller+2.8",
+   "main09+2.4",
+   "10-dispatcher+1.6",
+   "10-dispatcher+3.9"
+  ],
+  "heartbeat": [
+   "07-narrator+0.0",
+   "finale"
+  ],
+  "finale": "finale",
+  "shot": "11-narrator^выстрелила",
+  "endCard": "endCard",
+  "banner": "banner"
+ },
+ "clock": [
+  [
+   0,
+   1235
+  ],
+  [
+   "hookEnd",
+   1241
+  ],
+  [
+   "01-narrator+0",
+   0
+  ],
+  [
+   "07-narrator+0",
+   360
+  ],
+  [
+   "08-caller+0",
+   840
+  ],
+  [
+   "main09",
+   1235
+  ],
+  [
+   "finale",
+   1252
+  ],
+  [
+   "endCard",
+   1260
+  ]
+ ],
+ "outro": []
+}

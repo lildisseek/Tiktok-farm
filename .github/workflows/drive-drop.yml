@@ -1,0 +1,29 @@
+name: drive-drop
+
+# Готовые ролики, сделанные вне фермы (в чате), → Google Диск «TikTok» с раскладкой по папкам (scripts/gdrive.py).
+# Ролик пушится во временную ветку drop/<что-угодно> в папку drop/, workflow кладёт его на Диск и удаляет ветку.
+on:
+  push:
+    branches: ["drop/**"]
+
+permissions:
+  contents: write
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install requests==2.32.5
+      - name: На Google Диск
+        env:
+          GDRIVE_WEBAPP_URL: ${{ secrets.GDRIVE_WEBAPP_URL }}
+        run: |
+          shopt -s nullglob
+          for f in drop/*.mp4 drop/*.mov drop/*.jpg drop/*.png; do
+            echo "→ $f"; python3 scripts/gdrive.py "$f"
+          done
+      - name: Удалить временную ветку
+        if: success()
+        run: git push origin --delete "$GITHUB_REF_NAME"

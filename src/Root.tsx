@@ -44,6 +44,16 @@ const calcWhatIf: CalculateMetadataFunction<WhatIfProps> = async ({ props, abort
 };
 
 import { WhatIfCover } from "./scenes/WhatIfCover";
+import { N911Episode, type N911Timeline } from "./scenes/N911Episode";
+
+/** «911»: таймлайн целиком приходит в props.tl (scripts/n911_build.py → episodes/911/<серия>/build/tl.json). */
+const calcN911: CalculateMetadataFunction<{ tl: N911Timeline }> = async ({ props }) => ({
+  durationInFrames: Math.max(1, Math.ceil(props.tl.total * FPS)),
+});
+const emptyN911: N911Timeline = {
+  id: "n911_00", title: "ЗВОНОК №0", place: "", total: 3, hookEnd: 1, finale: 99, shot: 99, endCard: 99,
+  bangs: [], rattles: [], passes: [], clock: [[0, 0]], segs: [], outro: [],
+};
 import sampleJson from "./sample-whatif.json";
 const sampleWhatIf: WhatIf = WhatIfSchema.parse({ ...sampleJson, sponsor: { asset: "windrop/banner_two.webm" } });
 
@@ -124,6 +134,16 @@ export const Root: React.FC = () => (
     durationInFrames={1}
     defaultProps={{ story: sampleWhatIf, timeline: null }}
     calculateMetadata={calcWhatIf}
+  />
+  <Composition
+    id="N911"
+    component={N911Episode}
+    fps={FPS}
+    width={1080}
+    height={1920}
+    durationInFrames={1}
+    defaultProps={{ tl: emptyN911 }}
+    calculateMetadata={calcN911}
   />
   <Composition
     id="Episode"

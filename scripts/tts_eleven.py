@@ -100,10 +100,20 @@ def main():
     log(f"реплик: {len(lines)}, озвучить: {len(todo)}, символов: {chars} (≈{chars} кредитов, на flash ≈{chars // 2})")
     if a.dry:
         return
+    failed = []
     for x in todo:
         dest = os.path.join(a.outdir, f"{x['file']}.mp3")
-        v = speak(x["text"], x["voice"], x.get("model") or DEFAULT_MODEL, dest)
+        try:
+            v = speak(x["text"], x["voice"], x.get("model") or DEFAULT_MODEL, dest)
+        except RuntimeError as e:  # одна неудачная реплика не должна останавливать остальные
+            log(f"НЕ озвучено: {x['file']} — {e}")
+            failed.append(x["file"])
+            if "кредиты" in str(e):
+                break
+            continue
         log(f"готово: {x['file']}.mp3 (голос {v})")
+    if failed:
+        sys.exit(f"не озвучено: {', '.join(failed)}")
 
 
 if __name__ == "__main__":

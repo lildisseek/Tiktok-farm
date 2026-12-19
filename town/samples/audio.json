@@ -1,0 +1,36 @@
+[
+ {
+  "file": "amb-drone",
+  "kind": "sfx",
+  "duration": 22,
+  "influence": 0.5,
+  "prompt": "Dark ominous cinematic ambient drone: deep sub-bass rumble, soft eerie sustained synth pad, very slow and quiet, no melody, no percussion, no voices, seamless loop"
+ },
+ {
+  "file": "drop-dance",
+  "kind": "music",
+  "duration": 10,
+  "prompt": "Catchy original hip-hop dance beat for a viral TikTok dance challenge, heavy 808 sub bass, crisp claps and snappy hi-hats, bouncy groove, 100 BPM, instrumental only"
+ },
+ {
+  "file": "sfx-stomp",
+  "kind": "sfx",
+  "duration": 2,
+  "influence": 0.5,
+  "prompt": "Giant monster footstep, deep heavy thud with low ground rumble and slight debris, cinematic, soft tail"
+ },
+ {
+  "file": "sfx-gulp",
+  "kind": "sfx",
+  "duration": 1.2,
+  "influence": 0.5,
+  "prompt": "Cartoon giant monster gulp, one big wet swallow, comedic"
+ },
+ {
+  "file": "sfx-whoosh",
+  "kind": "sfx",
+  "duration": 1.2,
+  "influence": 0.4,
+  "prompt": "Soft fast whoosh transition, airy, short, no impact"
+ }
+]

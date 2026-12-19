@@ -28,5 +28,13 @@
   ],
   "model": "eleven_v4",
   "text": "[sarcastic] Третий час листаешь тикток? Мог бы уже апнуться до ножа. [excited] Залетай на ВинДроп!"
+ },
+ {
+  "file": "b1v2-school",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[smirks] В школе чмырили как лоха? [chuckles] Ну и кто теперь без дропа? [casual] Залетай на ВинДроп."
  }
 ]

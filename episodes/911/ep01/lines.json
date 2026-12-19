@@ -1,0 +1,124 @@
+[
+ {
+  "file": "01-narrator",
+  "voice": [
+   "pM78bgjPVk0JXtaEnFoj",
+   "nPczCjzI2devNBz1zQrb",
+   "JBFqnCBsd6RMkjVDRZzb"
+  ],
+  "text": "Оклахома. Новогодняя ночь. Ей восемнадцать, и неделю назад она овдовела. Дома — только она и трёхмесячный сын.",
+  "model": "eleven_v3"
+ },
+ {
+  "file": "02-dispatcher",
+  "voice": [
+   "EXAVITQu4vr4xnSDxMaL",
+   "FGY2WhTYpPnrIDTdsKH5"
+  ],
+  "text": "[calm] Девять-один-один. Что у вас случилось?",
+  "model": "eleven_v3"
+ },
+ {
+  "file": "03-caller",
+  "voice": [
+   "cgSgspJ2msm6clMCkdW9",
+   "pFZP5JQG7iQjIQuC4Bku"
+  ],
+  "text": "[whispers] Тут двое мужчин. Один уже приходил — в день похорон, сказал, что сосед. Теперь они дёргают все двери.",
+  "model": "eleven_v3"
+ },
+ {
+  "file": "04-dispatcher",
+  "voice": [
+   "EXAVITQu4vr4xnSDxMaL",
+   "FGY2WhTYpPnrIDTdsKH5"
+  ],
+  "text": "[calm] Все двери заперты?",
+  "model": "eleven_v3"
+ },
+ {
+  "file": "05-caller",
+  "voice": [
+   "cgSgspJ2msm6clMCkdW9",
+   "pFZP5JQG7iQjIQuC4Bku"
+  ],
+  "text": "[whispers] Да. Я придвинула диван к входной. Малыш у меня на руках.",
+  "model": "eleven_v3"
+ },
+ {
+  "file": "06-dispatcher",
+  "voice": [
+   "EXAVITQu4vr4xnSDxMaL",
+   "FGY2WhTYpPnrIDTdsKH5"
+  ],
+  "text": "[calm] Полиция уже едет. Не отключайтесь, я с вами.",
+  "model": "eleven_v3"
+ },
+ {
+  "file": "07-narrator",
+  "voice": [
+   "pM78bgjPVk0JXtaEnFoj",
+   "nPczCjzI2devNBz1zQrb",
+   "JBFqnCBsd6RMkjVDRZzb"
+  ],
+  "text": "Дом стоит в глуши. Полиция едет, а минуты тянутся.",
+  "model": "eleven_v3"
+ },
+ {
+  "file": "08-caller",
+  "voice": [
+   "cgSgspJ2msm6clMCkdW9",
+   "pFZP5JQG7iQjIQuC4Bku"
+  ],
+  "text": "[panicked whispering] Он снова у двери… Я слышу, как ломается замок!",
+  "model": "eleven_v3"
+ },
+ {
+  "file": "09-caller",
+  "voice": [
+   "cgSgspJ2msm6clMCkdW9",
+   "pFZP5JQG7iQjIQuC4Bku"
+  ],
+  "text": "[whispers, trembling] У меня в руках два ствола. Можно стрелять, если он войдёт?",
+  "model": "eleven_v3"
+ },
+ {
+  "file": "10-dispatcher",
+  "voice": [
+   "EXAVITQu4vr4xnSDxMaL",
+   "FGY2WhTYpPnrIDTdsKH5"
+  ],
+  "text": "[calm, serious] Я не могу вам этого разрешить. Но вы делаете то, что должны, чтобы защитить ребёнка.",
+  "model": "eleven_v3"
+ },
+ {
+  "file": "11-narrator",
+  "voice": [
+   "pM78bgjPVk0JXtaEnFoj",
+   "nPczCjzI2devNBz1zQrb",
+   "JBFqnCBsd6RMkjVDRZzb"
+  ],
+  "text": "Дверь не выдержала. Он вошёл с охотничьим ножом. Она выстрелила один раз.",
+  "model": "eleven_v3"
+ },
+ {
+  "file": "12-narrator",
+  "voice": [
+   "pM78bgjPVk0JXtaEnFoj",
+   "nPczCjzI2devNBz1zQrb",
+   "JBFqnCBsd6RMkjVDRZzb"
+  ],
+  "text": "Прокурор признал самооборону — её не судили. Второго, сбежавшего, обвинили в смерти напарника. Звонок длился двадцать одну минуту.",
+  "model": "eleven_v3"
+ },
+ {
+  "file": "13-narrator",
+  "voice": [
+   "pM78bgjPVk0JXtaEnFoj",
+   "nPczCjzI2devNBz1zQrb",
+   "JBFqnCBsd6RMkjVDRZzb"
+  ],
+  "text": "А ты бы смог? Пиши в комментах.",
+  "model": "eleven_v3"
+ }
+]

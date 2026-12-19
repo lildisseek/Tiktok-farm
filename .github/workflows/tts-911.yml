@@ -1,0 +1,42 @@
+name: tts-911
+
+# Озвучка серии «911» через ElevenLabs (только text-to-speech). Реплики: episodes/911/<серия>/lines.json.
+# Готовые mp3 и таймкоды слов коммитятся в episodes/911/<серия>/voice/. Уже озвученное повторно не заказывается.
+on:
+  workflow_dispatch:
+    inputs:
+      episode:
+        description: "Папка серии, например ep01"
+        default: "ep01"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tts-911
+  cancel-in-progress: false
+
+jobs:
+  tts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install requests==2.32.5
+      - name: Озвучить
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          EP: ${{ inputs.episode }}
+        run: python3 scripts/tts_eleven.py "episodes/911/$EP/lines.json" "episodes/911/$EP/voice"
+      - name: Сохранить озвучку
+        if: always()
+        env:
+          EP: ${{ inputs.episode }}
+        run: |
+          git config user.name "farm-bot"
+          git config user.email "farm-bot@users.noreply.github.com"
+          git add "episodes/911/$EP/voice" || exit 0
+          git diff --cached --quiet && exit 0
+          git commit -m "911 $EP: озвучка"
+          for i in 1 2 3; do git pull --rebase -q && git push -q && exit 0; sleep 4; done
+          exit 1

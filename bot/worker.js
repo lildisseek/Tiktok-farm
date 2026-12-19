@@ -54,15 +54,21 @@ async function tiktokCode(req, env) {
 
 export default {
   // Таймер (bot/wrangler.toml → [triggers]): плановая проверка папки Google Диска.
+  // + в 00:00 МСК (21:00 UTC) — ежедневная таблица статистики по видео в тему «Статистика».
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(fetch(`https://api.github.com/repos/${env.GH_REPO}/dispatches`, {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${env.GH_PAT}`, accept: "application/vnd.github+json",
-        "user-agent": "tiktok-farm-bot", "content-type": "application/json",
-      },
-      body: JSON.stringify({ event_type: "tg_drive", client_payload: { auto: true } }),
-    }));
+    const dispatch = (event_type, client_payload) =>
+      fetch(`https://api.github.com/repos/${env.GH_REPO}/dispatches`, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${env.GH_PAT}`, accept: "application/vnd.github+json",
+          "user-agent": "tiktok-farm-bot", "content-type": "application/json",
+        },
+        body: JSON.stringify({ event_type, client_payload }),
+      });
+    ctx.waitUntil(dispatch("tg_drive", { auto: true }));
+    if (new Date(event.scheduledTime).getUTCHours() === 21) {
+      ctx.waitUntil(dispatch("tg_statvideo", { auto: true, daily: true }));
+    }
   },
 
   async fetch(req, env) {

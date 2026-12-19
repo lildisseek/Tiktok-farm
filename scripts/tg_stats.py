@@ -23,6 +23,7 @@ API = "https://open.tiktokapis.com/v2"
 SLOTS = ["TT_REFRESH_TOKEN"] + [f"TT_REFRESH_TOKEN_{i}" for i in range(2, 6)]
 HIST = "stats/history.json"
 VSNAP = "stats/videos.json"
+VSNAP_DAILY = "stats/videos_daily.json"  # ежедневная таблица в 00:00 сравнивается со вчерашней
 LAST_N = 15
 MSK = dt.timezone(dt.timedelta(hours=3))
 
@@ -186,10 +187,15 @@ def main_videos():
     if p.get("chat_id") and chat and str(p["chat_id"]) != chat:
         print("команда не из нашей группы")
         return
-    # Ответ — в ту тему, где написали /statvideo; при ручном запуске — в «Статистику».
-    thread = p.get("thread_id") if p else (os.environ.get("TG_TOPIC_STATS") or "").strip() or None
+    daily = bool(p.get("daily")) or "--daily" in sys.argv
+    # Ответ — в ту тему, где написали /statvideo; ежедневная и ручной запуск — в «Статистику».
+    stats_topic = (os.environ.get("TG_TOPIC_STATS") or "").strip() or None
+    thread = stats_topic if (daily or not p) else p.get("thread_id")
     thread = int(thread) if thread else None
-    snap = json.load(open(VSNAP, encoding="utf-8")) if os.path.exists(VSNAP) else {}
+    snap_file = VSNAP_DAILY if daily else VSNAP
+    snap = json.load(open(snap_file, encoding="utf-8")) if os.path.exists(snap_file) else {}
+    hist = json.load(open(HIST, encoding="utf-8")) if os.path.exists(HIST) else {}
+    today = dt.datetime.now(MSK).strftime("%Y-%m-%d")
     prev_at = snap.get("_at")
     now = dt.datetime.now(MSK)
     parts, problems, new_snap = [], [], {"_at": now.strftime("%d.%m %H:%M")}
@@ -206,7 +212,7 @@ def main_videos():
             tok = refresh(rt)
             if tok.get("refresh_token") and tok["refresh_token"] != rt:
                 save_secret(slot, tok["refresh_token"])
-            u, _ = user_info(tok["access_token"])
+            u, has_stats = user_info(tok["access_token"])
             vids = videos(tok["access_token"], pages=1)
         except Exception as e:
             problems.append(f"⚠️ {slot}: {tg.esc(e)}")
@@ -238,15 +244,28 @@ def main_videos():
         rows.append(f'<tr><td></td><td align="left"><b>Итого за {len(vids)}</b></td><td align="right"><b>{n(tot["v"])}</b></td>'
                     f'<td align="right"><b>{n(tot["l"])}</b></td><td align="right"><b>{n(tot["c"])}</b></td>'
                     f'<td align="right"><b>{n(tot["s"])}</b></td><td align="right"><b>{er}</b></td></tr>')
-        parts.append(f"<h3>👤 {name}</h3><table bordered striped>{''.join(rows)}</table>")
+        summary = ""
+        if has_stats:
+            # сводка по аккаунту с приростом за сутки (та же история, что у /stats)
+            series = [h for h in hist.get(u["open_id"], []) if h["date"] != today]
+            prev = series[-1] if series else {}
+            rec = {"date": today, "followers": u.get("follower_count"), "likes": u.get("likes_count"),
+                   "videos": u.get("video_count"), "views": prev.get("views")}
+            hist[u["open_id"]] = (series + [rec])[-90:]
+            summary = (f"<p>👥 Подписчики: <b>{n(rec['followers'])}</b>{delta(rec['followers'], prev.get('followers'))} · "
+                       f"❤️ Лайки: <b>{n(rec['likes'])}</b>{delta(rec['likes'], prev.get('likes'))} · "
+                       f"🎬 Видео: <b>{n(rec['videos'])}</b>{delta(rec['videos'], prev.get('videos'))}</p>")
+        parts.append(f"<h3>👤 {name}</h3>{summary}<table bordered striped>{''.join(rows)}</table>")
 
-    head = f"<h2>🎬 Последние видео на {now.strftime('%d.%m, %H:%M')} МСК</h2>"
-    note = (f"<p><i>курсив</i> — прирост с прошлой таблицы ({prev_at}). ER — (лайки + комменты + репосты) / просмотры.</p>"
+    head = (f"<h2>📊 Статистика за сутки · {now.strftime('%d.%m, %H:%M')} МСК</h2>" if daily
+            else f"<h2>🎬 Последние видео на {now.strftime('%d.%m, %H:%M')} МСК</h2>")
+    note = (f"<p><i>курсив</i> — прирост с {'вчерашней таблицы' if daily else 'прошлой таблицы'} ({prev_at}). "
+            f"ER — (лайки + комменты + репосты) / просмотры.</p>"
             if prev_at else "<p>ER — (лайки + комменты + репосты) / просмотры. Прирост появится со следующей таблицы.</p>")
     body = head + "".join(parts) + (note if parts else "") + "".join(f"<p>{x}</p>" for x in problems)
     print(body)
     if chat:
-        tg_post.send_rich(int(chat), thread, body, reply_to=p.get("message_id"))
+        tg_post.send_rich(int(chat), thread, body, reply_to=None if daily else p.get("message_id"))
         if p.get("ack_id"):
             try:
                 tg.call("deleteMessage", chat_id=chat, message_id=int(p["ack_id"]))
@@ -254,7 +273,8 @@ def main_videos():
                 pass
     if parts:
         os.makedirs("stats", exist_ok=True)
-        json.dump(new_snap, open(VSNAP, "w", encoding="utf-8"), ensure_ascii=False)
+        json.dump(new_snap, open(snap_file, "w", encoding="utf-8"), ensure_ascii=False)
+        json.dump(hist, open(HIST, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 
 
 if __name__ == "__main__":

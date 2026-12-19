@@ -1,18 +1,17 @@
 name: tg-stats
 
-# Статистика аккаунтов TikTok → тема «Статистика». Каждый день + по команде /stats.
+# Статистика аккаунтов TikTok → тема «Статистика». По команде /stats (текстом).
+# Ежедневно в 00:00 МСК — таблица по видео со сводкой по аккаунту: её запускает таймер бота (bot/worker.js → tg_statvideo, daily).
 # /statvideo — таблица по последним видео (просмотры, лайки, комменты, репосты, ER) в тему, где написали команду.
 on:
-  schedule:
-    - cron: "7 18 * * *" # 21:07 МСК
   repository_dispatch:
     types: [tg_stats, tg_statvideo]
   workflow_dispatch:
     inputs:
       mode:
-        description: "stats — сводка по аккаунтам, videos — таблица по последним видео"
+        description: "stats — сводка текстом, videos — таблица по видео, daily — ежедневная таблица (как в 00:00)"
         type: choice
-        options: [stats, videos]
+        options: [stats, videos, daily]
         default: stats
 
 # Та же очередь, что у фермы: обе обновляют refresh-токены, параллельно нельзя.
@@ -30,7 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pip install requests==2.32.5
-      - run: python3 scripts/tg_stats.py $([ "$MODE" = videos ] && echo --videos)
+      - run: python3 scripts/tg_stats.py $([ "$MODE" = videos ] && echo --videos) $([ "$MODE" = daily ] && echo --videos --daily)
         env:
           MODE: ${{ github.event.action == 'tg_statvideo' && 'videos' || inputs.mode || 'stats' }}
           PAYLOAD: ${{ toJson(github.event.client_payload) }}

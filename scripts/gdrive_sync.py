@@ -178,8 +178,8 @@ def sync_folder(folder_ref: str, max_items: int = 3, payload_json: str = ""):
 
     seen = load_seen()
     # Наши готовые файлы («ГГГГ-ММ-ДД …», их кладут ферма и озвучка) не разбираем повторно — иначе петля.
-    ours = [v for v in videos if gdrive.is_output(v["name"])]
-    videos = [v for v in videos if not gdrive.is_output(v["name"])]
+    ours = [v for v in videos if gdrive.is_output(v["name"]) or gdrive.is_output_folder(v.get("folder"))]
+    videos = [v for v in videos if v not in ours]
     pending = [v for v in videos if v["id"] not in seen]
     log(f"Google Диск: исходников={len(videos)}, новых={len(pending)}, готовых (пропущено)={len(ours)}")
 

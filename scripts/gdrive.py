@@ -31,7 +31,10 @@ import sys
 import requests
 
 CATEGORIES = ("Что если", "Вася", "Туман", "911", "Креативы")
-OUTPUT_RE = re.compile(r"^\d{4}-\d{2}-\d{2} ")
+# Наш готовый файл: «ГГГГ-ММ-ДД <id> …», где id — латиница с подчёркиванием (wi_009, gd_1Cf…, n911_01, tg_…).
+# Одной даты в начале мало: человек тоже может назвать исходник «2026-12-19 Свидетель — 3 серия.mp4».
+OUTPUT_RE = re.compile(r"^\d{4}-\d{2}-\d{2} [a-z]+\d*_[\w-]+ ")
+OUTPUT_FOLDERS = ("Креативы", "911")  # сюда кладём только готовое (баннеры, креативы, серии 911) — не разбираем
 SEEN_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "gdrive_seen.json")
 
 
@@ -60,11 +63,16 @@ def route(name: str, item_id: str = "", when: dt.date | None = None) -> str:
 
 def is_output(name: str) -> bool:
     """Наш готовый файл (ферма / озвучка), а не исходник, который положили на Диск руками."""
-    return bool(OUTPUT_RE.match(os.path.basename(name or "")))
+    base = os.path.basename(name or "")
+    return bool(OUTPUT_RE.match(base)) or "(озвучено)" in base
+
+
+def is_output_folder(folder: str) -> bool:
+    return (folder or "").split("/")[0] in OUTPUT_FOLDERS
 
 
 def output_name(item_id: str, title: str, suffix: str = "") -> str:
-    return clean_name(f"{dt.date.today():%Y-%m-%d} {item_id or ''} {title or ''}{suffix}") + ".mp4"
+    return clean_name(f"{dt.date.today():%Y-%m-%d} {item_id or 'x_out'} {title or ''}{suffix}") + ".mp4"
 
 
 def folder_for(name: str, item_id: str = "") -> str:

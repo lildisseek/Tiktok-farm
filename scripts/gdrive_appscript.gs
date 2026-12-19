@@ -40,8 +40,30 @@ function doPost(e) {
   }
 }
 
-function doGet() {
-  return out({ ok: true, service: 'SHM Drive Uploader', folder: DriveApp.getFolderById(ROOT_ID).getName() });
+// GET ?action=list — все видео в папке и подпапках: id, имя, путь, размер, дата изменения (для поиска заменённых файлов).
+function doGet(e) {
+  const root = DriveApp.getFolderById(ROOT_ID);
+  if (!e || !e.parameter || e.parameter.action !== 'list') {
+    return out({ ok: true, service: 'SHM Drive Uploader', folder: root.getName() });
+  }
+  const files = [];
+  const walk = function (folder, path, depth) {
+    const it = folder.getFiles();
+    while (it.hasNext()) {
+      const f = it.next();
+      if (!/^video\//.test(f.getMimeType()) && !/\.(mp4|mov|m4v|webm|mkv)$/i.test(f.getName())) continue;
+      files.push({ id: f.getId(), name: f.getName(), folder: path, size: f.getSize(),
+                   modified: f.getLastUpdated().toISOString(), created: f.getDateCreated().toISOString() });
+    }
+    if (depth >= 4) return;
+    const sub = folder.getFolders();
+    while (sub.hasNext()) {
+      const d = sub.next();
+      walk(d, path ? path + '/' + d.getName() : d.getName(), depth + 1);
+    }
+  };
+  walk(root, '', 0);
+  return out({ ok: true, files: files });
 }
 
 function out(o) {

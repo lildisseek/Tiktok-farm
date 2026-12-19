@@ -29,6 +29,41 @@ function videoLink(m) {
   return null;
 }
 
+// Внешние темы (другие группы): видео оттуда можно кнопкой отправить в ферму.
+// Список хранится в репозитории: bot/sources.json — [{chat_id, thread_id, forum, title}]. Подключение — /farmhere.
+let SRC_CACHE = { at: 0, list: null, sha: null };
+const ghHeaders = (env) => ({
+  authorization: `Bearer ${env.GH_PAT}`, accept: "application/vnd.github+json",
+  "user-agent": "tiktok-farm-bot", "content-type": "application/json",
+});
+async function loadSources(env, fresh = false) {
+  if (!fresh && SRC_CACHE.list && Date.now() - SRC_CACHE.at < 60000) return SRC_CACHE;
+  const r = await fetch(`https://api.github.com/repos/${env.GH_REPO}/contents/bot/sources.json`, { headers: ghHeaders(env) });
+  if (r.status === 404) return (SRC_CACHE = { at: Date.now(), list: [], sha: null });
+  if (!r.ok) return SRC_CACHE.list ? SRC_CACHE : { at: 0, list: [], sha: null };
+  const j = await r.json();
+  const bytes = Uint8Array.from(atob(String(j.content || "").replace(/\n/g, "")), (c) => c.charCodeAt(0));
+  let list = [];
+  try { list = JSON.parse(new TextDecoder().decode(bytes)); } catch {}
+  return (SRC_CACHE = { at: Date.now(), list: Array.isArray(list) ? list : [], sha: j.sha });
+}
+async function saveSources(env, list, sha, message) {
+  const bytes = new TextEncoder().encode(JSON.stringify(list, null, 1) + "\n");
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  const r = await fetch(`https://api.github.com/repos/${env.GH_REPO}/contents/bot/sources.json`, {
+    method: "PUT", headers: ghHeaders(env),
+    body: JSON.stringify({ message, content: btoa(bin), ...(sha ? { sha } : {}) }),
+  });
+  SRC_CACHE = { at: 0, list: null, sha: null };
+  return r.ok;
+}
+function isSource(list, chatId, threadId) {
+  return list.some((x) => String(x.chat_id) === String(chatId) &&
+    (!x.forum || String(x.thread_id ?? "") === String(threadId ?? "")));
+}
+const FARM_BUTTONS = { inline_keyboard: [[{ text: "✅ В ферму", callback_data: "farm:yes" }, { text: "✖️ Не надо", callback_data: "farm:no" }]] };
+
 const PAGES_ORIGIN = "https://lildisseek.github.io";
 const cors = { "access-control-allow-origin": PAGES_ORIGIN, "access-control-allow-methods": "POST, OPTIONS", "access-control-allow-headers": "content-type" };
 
@@ -154,6 +189,64 @@ export default {
       return new Response("ok");
     }
 
+    // Кнопки «В ферму / Не надо» под видео из внешней темы
+    const cq = update.callback_query;
+    if (cq) {
+      const tgc = (method, body) =>
+        fetch(`https://api.telegram.org/bot${env.TG_BOT_TOKEN}/${method}`, {
+          method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+        }).then((r) => r.json()).catch(() => ({}));
+      const data = String(cq.data || "");
+      const pm = cq.message;
+      if (!data.startsWith("farm:") || !pm) {
+        await tgc("answerCallbackQuery", { callback_query_id: cq.id });
+        return new Response("ok");
+      }
+      if (data === "farm:no") {
+        await tgc("answerCallbackQuery", { callback_query_id: cq.id, text: "Ок, не отправляю" });
+        await tgc("deleteMessage", { chat_id: pm.chat.id, message_id: pm.message_id });
+        return new Response("ok");
+      }
+      const srcList = (await loadSources(env)).list;
+      const src = pm.reply_to_message;
+      if (!isSource(srcList, pm.chat.id, pm.message_thread_id) || !src) {
+        await tgc("answerCallbackQuery", { callback_query_id: cq.id, text: "Эта тема не подключена к ферме (/farmhere)", show_alert: true });
+        return new Response("ok");
+      }
+      const sdoc = src.document && /^video\//.test(src.document.mime_type || "") ? src.document : null;
+      const smedia = src.video || sdoc || src.animation;
+      const slink = smedia ? null : videoLink(src);
+      const ssize = smedia ? smedia.file_size || 0 : 0;
+      const who = [cq.from?.first_name, cq.from?.last_name].filter(Boolean).join(" ") || cq.from?.username || "кто-то";
+      const edit = (t) => tgc("editMessageText", { chat_id: pm.chat.id, message_id: pm.message_id, text: t, parse_mode: "HTML" });
+      if (!smedia && !slink) {
+        await tgc("answerCallbackQuery", { callback_query_id: cq.id, text: "Не нашёл видео в сообщении" });
+        await edit("Не нашёл видео в исходном сообщении.");
+        return new Response("ok");
+      }
+      if (ssize > BOT_API_LIMIT && env.BIG_FILES !== "1") {
+        await tgc("answerCallbackQuery", { callback_query_id: cq.id, text: "Видео больше 20 МБ", show_alert: true });
+        await edit("Видео больше 20 МБ — Телеграм не даёт ботам скачивать такие файлы. Загрузи его на Google/Яндекс Диск или Dropbox и пришли сюда ссылку — предложу отправить в ферму.");
+        return new Response("ok");
+      }
+      await tgc("answerCallbackQuery", { callback_query_id: cq.id, text: "Отправляю в ферму" });
+      await edit(`⏳ В ферме (отправил ${who.replace(/[<>&]/g, "")}). Текст, хештеги и обложка придут сюда через 2–4 минуты.`);
+      const snote = smedia ? src.caption || "" : (src.text || src.caption || "").replace(slink.raw, " ").replace(/\s+/g, " ").trim();
+      const gh = await fetch(`https://api.github.com/repos/${env.GH_REPO}/dispatches`, {
+        method: "POST", headers: ghHeaders(env),
+        body: JSON.stringify({
+          event_type: "tg_video",
+          client_payload: {
+            chat_id: pm.chat.id, thread_id: pm.message_thread_id ?? null, message_id: src.message_id,
+            note: snote.slice(0, 300), ack_id: pm.message_id, external: true,
+            ...(smedia ? { file_id: smedia.file_id, file_size: ssize } : { url: slink.url }),
+          },
+        }),
+      });
+      if (!gh.ok) await edit(`❌ GitHub не принял запуск (${gh.status}).`);
+      return new Response("ok");
+    }
+
     const m = update.message;
     if (!m || !m.chat) return new Response("ok");
 
@@ -186,6 +279,7 @@ export default {
         "• /statvideo — таблица по последним видео: просмотры, лайки, комменты, репосты\n" +
         "• /recheck — заменил видео на Диске? разберу новую версию; /recheck Свидетель 1 — переслать заново\n" +
         "• /drive — проверить папку Google Диска и разобрать новые серии\n" +
+        "• /farmhere — в теме другой группы: под видео оттуда спрошу «отправить в ферму?»; /farmoff — отключить\n" +
         "• пришли видео до 20 МБ (или ссылку с Яндекс/Google Диска, Dropbox) — пришлю описание, хештеги и обложку в «Описание»\n" +
         "• поставь реакцию (👍 / 🔥 / ❤) на карточку серии в «Описании» — сразу выложу в TikTok как есть (если озвучка уже внутри)\n" +
         "• или ответь (Reply) голосовым/аудиофайлом — вклею говорящую обложку в начало и опубликую в TikTok"
@@ -205,8 +299,40 @@ export default {
       }
       event = "tg_setup";
       payload = { ...base, text, is_forum: !!m.chat.is_forum, title: m.chat.title || "" };
+    } else if (cmd === "/farmhere" || cmd === "/farmoff") {
+      // Подключить/отключить тему другой группы: видео из неё бот предложит отправить в ферму кнопкой.
+      if (!bound || bound === chatId) {
+        await reply("Это команда для темы в другой группе: добавь меня туда и напиши /farmhere в нужной теме.");
+        return new Response("ok");
+      }
+      const mem = await tg("getChatMember", { chat_id: bound, user_id: m.from?.id });
+      if (!["creator", "administrator", "member"].includes(mem?.result?.status)) {
+        await reply("Подключать темы может только участник группы фермы.");
+        return new Response("ok");
+      }
+      const cur = await loadSources(env, true);
+      const thread = m.message_thread_id ?? null;
+      const rest = cur.list.filter((x) => !(String(x.chat_id) === chatId && String(x.thread_id ?? "") === String(thread ?? "")));
+      const on = cmd === "/farmhere";
+      const list = on ? [...rest, { chat_id: m.chat.id, thread_id: thread, forum: !!m.chat.is_forum, title: m.chat.title || "" }] : rest;
+      const ok = await saveSources(env, list, cur.sha, `bot: ${on ? "подключена" : "отключена"} тема ${m.chat.title || chatId}${thread ? "/" + thread : ""}`);
+      await reply(!ok ? "❌ Не смог сохранить настройку (GitHub)." : on
+        ? "✅ Тема подключена к ферме. Под каждым видео здесь я спрошу «отправить в ферму?» — по «✅» сделаю текст, хештеги и обложку.\nВажно: сделай меня админом группы, иначе Телеграм не показывает мне чужие сообщения. Отключить — /farmoff."
+        : "Тема отключена от фермы.");
+      return new Response("ok");
     } else if (bound && bound !== chatId) {
-      return new Response("ok"); // чужие чаты игнорируем
+      // Внешняя тема: на видео — вопрос с кнопками. Остальное в чужих чатах игнорируем.
+      if (m.from?.is_bot) return new Response("ok");
+      const doc = m.document && /^video\//.test(m.document.mime_type || "") ? m.document : null;
+      if (!(m.video || doc || m.animation || videoLink(m))) return new Response("ok");
+      if (!isSource((await loadSources(env)).list, chatId, m.message_thread_id)) return new Response("ok");
+      await tg("sendMessage", {
+        chat_id: m.chat.id, message_thread_id: m.message_thread_id,
+        text: "🎬 Отправить это видео в ферму? Сделаю текст для TikTok, хештеги и обложку.",
+        reply_parameters: { message_id: m.message_id, allow_sending_without_reply: false },
+        reply_markup: FARM_BUTTONS,
+      });
+      return new Response("ok");
     } else if (cmd === "/stats") {
       event = "tg_stats";
     } else if (cmd === "/statvideo") {

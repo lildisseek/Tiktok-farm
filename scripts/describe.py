@@ -546,14 +546,28 @@ def zernio_publish(video_path: str, cover_path: str, caption: str, cover_ms: int
     return {"publishId": pid, "status": st, "postUrl": post_url}
 
 
+def is_external_source(chat, thread) -> bool:
+    """Тема другой группы подключена командой /farmhere (список — bot/sources.json)."""
+    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bot", "sources.json")
+    try:
+        lst = json.load(open(path, encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return False
+    return any(str(x.get("chat_id")) == str(chat) and (not x.get("forum") or str(x.get("thread_id") or "") == str(thread or ""))
+               for x in lst)
+
+
 def run_telegram(payload_json: str):
     p = json.loads(payload_json)
     chat, src_thread = p.get("chat_id"), p.get("thread_id")
     want_chat = (os.environ.get("TG_CHAT_ID") or "").strip()
-    if want_chat and str(chat) != want_chat:
-        log("видео не из нашей группы — пропускаю")
+    external = bool(want_chat) and str(chat) != want_chat
+    if external and not is_external_source(chat, src_thread):
+        log("видео не из нашей группы и не из подключённой темы (/farmhere) — пропускаю")
         return
-    out_thread = (os.environ.get("TG_TOPIC_DESC") or "").strip() or src_thread
+    # Карточка серии всегда в «Описание» группы фермы; из внешней темы туда же + готовый результат в саму тему.
+    out_chat = int(want_chat) if external else chat
+    out_thread = (os.environ.get("TG_TOPIC_DESC") or "").strip() or (None if external else src_thread)
     ack = p.get("ack_id")
     raw_note = (p.get("note") or "").strip()
     want_post = bool(re.match(r"^(/post|пост|опубликовать)\b", raw_note, re.I))
@@ -573,6 +587,8 @@ def run_telegram(payload_json: str):
             head.append(f"👥 {tg.esc(data['who'])}")
         if data.get("about"):
             head.append(f"📖 {tg.esc(data['about'])}")
+        if external:
+            head.append("📥 Прислано из подключённой темы другой группы")
         if p.get("message_id"):
             head.append(f'🎞 <a href="{tg.msg_link(chat, src_thread, p["message_id"])}">исходник</a>'
                         + ("" if data.get("model") else f" · ⚠️ без ИИ: {tg.esc(str(data.get('llm_error'))[:150])}"))
@@ -589,16 +605,25 @@ def run_telegram(payload_json: str):
                 head.append(f"⚠️ Автопостинг Zernio не прошёл: <code>{tg.esc(str(ze)[:200])}</code>")
         else:
             head.append("🎙 <b>В TikTok:</b> поставь реакцию 👍 (если озвучка уже есть) или ответь голосовым для говорящей обложки")
-        m = send_album(chat, out_thread, video, cover, head, data["tiktok_text"]) if p.get("url") else send_result(chat, out_thread, cover, head, data["tiktok_text"])
+        if external:
+            # в ферму — с самим видео (в группе фермы его нет), в исходную тему — обложка и текст
+            m = send_album(out_chat, out_thread, video, cover, head, data["tiktok_text"])
+            ext_head = [h for h in head if not h.startswith(("🎙", "📥", "🎞"))]
+            ext_m = send_result(chat, src_thread, cover, ext_head, data["tiktok_text"])
+        else:
+            m = send_album(chat, out_thread, video, cover, head, data["tiktok_text"]) if p.get("url") else send_result(chat, out_thread, cover, head, data["tiktok_text"])
         if not want_post:
             try:
-                item_id = f"tg_{p.get('message_id') or m['message_id']}"
+                item_id = (f"tgx_{p.get('message_id')}" if external else f"tg_{p.get('message_id') or m['message_id']}")
                 voice_stage.save_staged(m.get("_all_ids") or [m["message_id"]], item_id, video, cover,
                                         data["tiktok_text"], str(data.get("title") or "").replace("|", " "),
                                         caption_msg_id=m["message_id"], sent_caption=m.get("_sent_caption") or "")
             except Exception as se:  # noqa: BLE001
                 log(f"voice_stage: {se}")
-        if ack:
+        if ack and external:
+            tg.edit_text(chat, ack, f'✅ Готово{post_note}: <a href="{tg.msg_link(chat, src_thread, ext_m["message_id"])}">текст, хештеги и обложка</a> · '
+                                    f'<a href="{tg.msg_link(out_chat, out_thread, m["message_id"])}">карточка в ферме</a>')
+        elif ack:
             tg.edit_text(chat, ack, f'✅ Готово{post_note}: <a href="{tg.msg_link(chat, out_thread, m["message_id"])}">описание и обложка</a>')
         log(json.dumps({k: v for k, v in data.items() if k != "tiktok_text"}, ensure_ascii=False))
     except Exception as e:

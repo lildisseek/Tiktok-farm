@@ -99,13 +99,15 @@ jobs:
           T=$(echo -n "$TG_BOT_TOKEN" | tr -d '[:space:]')
           curl -s "https://api.telegram.org/bot$T/setWebhook" \
             --data-urlencode "url=$URL" --data-urlencode "secret_token=$(cat .wh)" \
-            --data-urlencode 'allowed_updates=["message","message_reaction"]' | jq -c '{ok, description}'
+            --data-urlencode 'allowed_updates=["message","message_reaction","callback_query"]' | jq -c '{ok, description}'
           rm .wh
           curl -s "https://api.telegram.org/bot$T/setMyCommands" -H 'content-type: application/json' -d '{"commands":[
             {"command":"drive","description":"забрать новые серии с Google Диска"},
             {"command":"stats","description":"статистика аккаунтов сейчас"},
             {"command":"statvideo","description":"таблица по последним видео"},
             {"command":"recheck","description":"перепроверить заменённые видео на Диске"},
+            {"command":"farmhere","description":"подключить эту тему: видео отсюда — в ферму по кнопке"},
+            {"command":"farmoff","description":"отключить эту тему от фермы"},
             {"command":"setup","description":"создать темы Статистика и Описание"},
             {"command":"here","description":"/here статистика | /here описание"},
             {"command":"help","description":"что умеет бот"}]}' | jq -c '{ok}'

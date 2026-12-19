@@ -1,0 +1,32 @@
+[
+ {
+  "file": "b1-school",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A",
+   "uvpiNlIfVenoU2clhFbO",
+   "AcvYIdxAokX5Ipfbi2t0"
+  ],
+  "model": "eleven_v4",
+  "text": "[sarcastic] В школе чмырили как лоха — зато они без ножа. [excited] Залетай и апайся до ножа на ВинДроп!"
+ },
+ {
+  "file": "b2-bear",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A",
+   "uvpiNlIfVenoU2clhFbO",
+   "AcvYIdxAokX5Ipfbi2t0"
+  ],
+  "model": "eleven_v4",
+  "text": "[sarcastic] Мишка за пятнадцать звёзд — подарок для бедных. [excited] Апнись до кепки Дурова на ВинДроп!"
+ },
+ {
+  "file": "b3-scroll",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A",
+   "uvpiNlIfVenoU2clhFbO",
+   "AcvYIdxAokX5Ipfbi2t0"
+  ],
+  "model": "eleven_v4",
+  "text": "[sarcastic] Третий час листаешь тикток? Мог бы уже апнуться до ножа. [excited] Залетай на ВинДроп!"
+ }
+]

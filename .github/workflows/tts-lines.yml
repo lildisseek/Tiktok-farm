@@ -1,0 +1,49 @@
+name: tts-lines
+
+# Озвучка любых реплик через ElevenLabs (только text-to-speech): баннеры, креативы, разовые фразы.
+# Вход: <dir>/lines.json (формат как у scripts/tts_eleven.py). Выход: <dir>/voice/*.mp3 + *.json (таймкоды слов), коммит в main.
+# Уже озвученные файлы повторно не заказываются.
+on:
+  workflow_dispatch:
+    inputs:
+      dir:
+        description: "Папка с lines.json, например creatives/banners-2026-12"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tts-lines
+  cancel-in-progress: false
+
+jobs:
+  tts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install requests==2.32.5
+      - name: Проверить путь
+        env:
+          DIR: ${{ inputs.dir }}
+        run: |
+          case "$DIR" in *..*|/*|"") echo "недопустимый путь: $DIR"; exit 1;; esac
+          test -f "$DIR/lines.json"
+      - name: Озвучить
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          DIR: ${{ inputs.dir }}
+        run: python3 scripts/tts_eleven.py "$DIR/lines.json" "$DIR/voice"
+      - name: Сохранить озвучку
+        if: always()
+        env:
+          DIR: ${{ inputs.dir }}
+        run: |
+          git config user.name "farm-bot"
+          git config user.email "farm-bot@users.noreply.github.com"
+          git add "$DIR/voice" || exit 0
+          git diff --cached --quiet && exit 0
+          git commit -m "озвучка: $DIR"
+          for i in 1 2 3; do git pull --rebase -q && git push -q && exit 0; sleep 4; done
+          exit 1

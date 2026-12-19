@@ -53,6 +53,7 @@ jobs:
           PAYLOAD: ${{ toJson(github.event.client_payload) }}
           MAX_ITEMS: ${{ inputs.max }}
           INPUT_FOLDER: ${{ inputs.folder }}
+          GDRIVE_WEBAPP_URL: ${{ secrets.GDRIVE_WEBAPP_URL }}
           GDRIVE_FOLDER: ${{ vars.GDRIVE_FOLDER || 'https://drive.google.com/drive/folders/1H9-aq0H0gJKuCORK123FWt6PwNR8kIz0' }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}

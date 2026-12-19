@@ -105,6 +105,7 @@ jobs:
             {"command":"drive","description":"забрать новые серии с Google Диска"},
             {"command":"stats","description":"статистика аккаунтов сейчас"},
             {"command":"statvideo","description":"таблица по последним видео"},
+            {"command":"recheck","description":"перепроверить заменённые видео на Диске"},
             {"command":"setup","description":"создать темы Статистика и Описание"},
             {"command":"here","description":"/here статистика | /here описание"},
             {"command":"help","description":"что умеет бот"}]}' | jq -c '{ok}'

@@ -6,7 +6,7 @@
 Уже обработанные файлы запоминаются по их file_id в `gdrive_seen.json` в корне репозитория.
 """
 import argparse
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 import os
 import re
@@ -22,6 +22,7 @@ import tg  # noqa: E402
 import voice_stage  # noqa: E402
 
 DEFAULT_FOLDER = "https://drive.google.com/drive/folders/1H9-aq0H0gJKuCORK123FWt6PwNR8kIz0"
+DEFAULT_FOLDER_ID = "1H9-aq0H0gJKuCORK123FWt6PwNR8kIz0"  # корень, который видит наш Apps Script
 SEEN_FILE = os.path.join(describe.ROOT, "gdrive_seen.json")
 VIDEO_EXT_RE = re.compile(r"\.(mp4|mov|m4v|webm|mkv)$", re.I)
 
@@ -93,7 +94,32 @@ def _list_via_html(folder_id: str, prefix: str = "", depth: int = 0) -> list[dic
     return items
 
 
+def _list_via_webapp() -> list[dict] | None:
+    """Список через наш Apps Script (scripts/gdrive_appscript.gs, ?action=list): с размером и датой изменения файла."""
+    url = (os.environ.get("GDRIVE_WEBAPP_URL") or "").strip()
+    if not url:
+        return None
+    try:
+        r = requests.get(url, params={"action": "list"}, timeout=90)
+        j = r.json()
+    except Exception as e:  # noqa: BLE001
+        log(f"webapp list warning: {e}")
+        return None
+    if not j.get("ok") or "files" not in j:
+        log("webapp list warning: в ответе нет списка файлов (старая версия скрипта?)")
+        return None
+    return [{"id": f["id"], "name": f["name"], "folder": f.get("folder") or "", "size": f.get("size"),
+             "modified": f.get("modified")} for f in j["files"] if VIDEO_EXT_RE.search(f.get("name") or "")]
+
+
 def list_drive_videos(folder_id: str) -> list[dict]:
+    def _nat_key(it: dict):
+        key_str = f"{it['folder']}/{it['name']}".lower()
+        return [int(p) if p.isdigit() else p for p in re.split(r"(\d+)", key_str)]
+
+    via_app = _list_via_webapp() if folder_id == DEFAULT_FOLDER_ID else None
+    if via_app is not None:
+        return sorted(via_app, key=_nat_key)
     check_folder_public(folder_id)
     found: dict[str, dict] = {}
 
@@ -120,10 +146,6 @@ def list_drive_videos(folder_id: str) -> list[dict]:
             found.setdefault(it["id"], it)
     except Exception as e:  # noqa: BLE001
         log(f"html list warning: {e}")
-
-    def _nat_key(it: dict):
-        key_str = f"{it['folder']}/{it['name']}".lower()
-        return [int(p) if p.isdigit() else p for p in re.split(r"(\d+)", key_str)]
 
     return sorted(found.values(), key=_nat_key)
 
@@ -154,6 +176,24 @@ def save_seen(seen: dict):
         json.dump(seen, fh, ensure_ascii=False, indent=2)
 
 
+def _ts(s: str) -> datetime:
+    return datetime.fromisoformat(str(s).replace("Z", "+00:00"))
+
+
+def replaced(v: dict, entry: dict) -> bool:
+    """Файл с тем же id заменили на Диске (новая версия): дата изменения новее и размер другой.
+    Для старых записей без даты — изменён позже, чем был разобран."""
+    if not v.get("modified"):
+        return False
+    mod = _ts(v["modified"])
+    if entry.get("modified"):
+        if mod <= _ts(entry["modified"]) + timedelta(seconds=5):
+            return False
+        return entry.get("size") is None or v.get("size") != entry.get("size")
+    pa = entry.get("processed_at")
+    return bool(pa) and mod > _ts(pa) + timedelta(minutes=2)
+
+
 def sync_folder(folder_ref: str, max_items: int = 3, payload_json: str = ""):
     p = json.loads(payload_json) if payload_json else {}
     chat = (str(p.get("chat_id") or os.environ.get("TG_CHAT_ID") or "")).strip()
@@ -180,14 +220,32 @@ def sync_folder(folder_ref: str, max_items: int = 3, payload_json: str = ""):
     # Наши готовые файлы («ГГГГ-ММ-ДД …», их кладут ферма и озвучка) не разбираем повторно — иначе петля.
     ours = [v for v in videos if gdrive.is_output(v["name"]) or gdrive.is_output_folder(v.get("folder"))]
     videos = [v for v in videos if v not in ours]
-    pending = [v for v in videos if v["id"] not in seen]
-    log(f"Google Диск: исходников={len(videos)}, новых={len(pending)}, готовых (пропущено)={len(ours)}")
+    query = str(p.get("recheck") or "").strip().casefold()
+    pending, changed_meta = [], False
+    for v in videos:
+        e = seen.get(v["id"])
+        if e is None:
+            pending.append(v)
+        elif replaced(v, e):
+            pending.append({**v, "replaced": True})
+        elif query and (query in v["name"].casefold() or query in (v.get("folder") or "").casefold()):
+            pending.append({**v, "forced": True})
+        elif v.get("modified") and (e.get("modified") != v["modified"] or e.get("size") != v.get("size")):
+            e["modified"], e["size"] = v["modified"], v.get("size")  # запоминаем дату/размер без повторной отправки
+            changed_meta = True
+    if changed_meta:
+        save_seen(seen)
+    n_new = sum(1 for v in pending if not v.get("replaced") and not v.get("forced"))
+    n_rep = sum(1 for v in pending if v.get("replaced"))
+    log(f"Google Диск: исходников={len(videos)}, новых={n_new}, заменённых={n_rep}, по запросу={len(pending) - n_new - n_rep}, "
+        f"готовых (пропущено)={len(ours)}")
 
     if not pending:
         if chat and ack:
+            extra = f" по запросу «{tg.esc(query)}» ничего не нашёл," if query else ""
             tg.edit_text(
                 chat, ack,
-                f"📂 На Google Диске новых серий пока нет (всего видео в папке: {len(videos)}, ранее разобрано: {len(seen)}).",
+                f"📂 На Google Диске нет новых и заменённых серий —{extra} всего видео в папке: {len(videos)}, ранее разобрано: {len(seen)}.",
             )
         return
 
@@ -195,7 +253,9 @@ def sync_folder(folder_ref: str, max_items: int = 3, payload_json: str = ""):
     if chat and ack:
         tg.edit_text(
             chat, ack,
-            f"⏳ Нашёл новых видео на Google Диске: <b>{len(pending)}</b>. Разбираю сейчас: <b>{len(batch)}</b>…",
+            f"⏳ На Google Диске: новых <b>{n_new}</b>, заменённых <b>{n_rep}</b>"
+            + (f", по запросу <b>{len(pending) - n_new - n_rep}</b>" if query else "")
+            + f". Разбираю сейчас: <b>{len(batch)}</b>…",
         )
 
     done_links: list[str] = []
@@ -215,6 +275,10 @@ def sync_folder(folder_ref: str, max_items: int = 3, payload_json: str = ""):
 
             title_clean = str(data.get("title") or fname).replace("|", " ").strip()
             head = [f"🎬 <b>{tg.esc(title_clean)}</b>"]
+            if item.get("replaced"):
+                head.insert(0, "🔁 <b>Новая версия</b> — файл заменён на Диске")
+            elif item.get("forced"):
+                head.insert(0, "🔁 <b>Перепроверено</b> по команде /recheck")
             if data.get("series"):
                 head.append(f"📺 <b>Рубрика / Серия:</b> {tg.esc(data['series'])}")
             head.append(f'📁 <b>Google Диск:</b> <a href="{tg.esc(file_url)}">{tg.esc(rel_label)}</a>')
@@ -248,6 +312,9 @@ def sync_folder(folder_ref: str, max_items: int = 3, payload_json: str = ""):
                 "title": title_clean,
                 "tg_msg_id": sent.get("message_id"),
                 "processed_at": datetime.now(timezone.utc).isoformat(),
+                "modified": item.get("modified"),
+                "size": item.get("size"),
+                "versions": int((seen.get(fid) or {}).get("versions") or 1) + (1 if fid in seen else 0),
             }
             save_seen(seen)
             done_links.append(f'<a href="{tg.msg_link(chat, out_thread, sent["message_id"])}">{tg.esc(rel_label)}</a>')

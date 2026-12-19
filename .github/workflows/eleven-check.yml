@@ -1,0 +1,24 @@
+name: eleven-check
+
+# Проверка ключа ElevenLabs (официальный onboard check). Ничего не озвучивает и не тратит кредиты.
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Проверить ключ
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+        run: |
+          [ -n "$ELEVENLABS_API_KEY" ] || { echo "::error::Нет секрета ELEVENLABS_API_KEY"; exit 1; }
+          umask 077
+          printf 'ELEVENLABS_API_KEY=%s\n' "$ELEVENLABS_API_KEY" > .env
+          npx -y @elevenlabs/cli@latest onboard check --env-path .env; rc=$?
+          rm -f .env
+          exit $rc

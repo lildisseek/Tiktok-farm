@@ -1,10 +1,9 @@
 [
  {
   "file": "amb-drone",
-  "kind": "sfx",
-  "duration": 22,
-  "influence": 0.5,
-  "prompt": "Dark ominous cinematic ambient drone: deep sub-bass rumble, soft eerie sustained synth pad, very slow and quiet, no melody, no percussion, no voices, seamless loop"
+  "kind": "music",
+  "duration": 24,
+  "prompt": "Dark ominous cinematic ambient drone for a creepy animated story: deep sub-bass rumble, soft eerie sustained synth pad in a minor key, very slow, sparse, quiet, no drums, no melody, instrumental only"
  },
  {
   "file": "drop-dance",

@@ -1,0 +1,32 @@
+[
+  {
+    "file": "album",
+    "voice": [
+      "5vojJLIWK7eVoz7adG2A",
+      "uvpiNlIfVenoU2clhFbO",
+      "AcvYIdxAokX5Ipfbi2t0"
+    ],
+    "model": "eleven_v4",
+    "text": "[mocking] В школе орали: «Лох!» [storytelling] Десять лет спустя: [pleading] «Брат, дай нож!» [sarcastic] Ага, щас. А́пайся сам на Вин Дроп!"
+  },
+  {
+    "file": "bear",
+    "voice": [
+      "5vojJLIWK7eVoz7adG2A",
+      "uvpiNlIfVenoU2clhFbO",
+      "AcvYIdxAokX5Ipfbi2t0"
+    ],
+    "model": "eleven_v4",
+    "text": "[playful] Кинул ей мишку. [annoyed] «Ну ты и жмот!» [smirks] А́пнул до кепки Дурова. [sweetly] «Паш, ты где?» [confident] Вин Дроп!"
+  },
+  {
+    "file": "finger",
+    "voice": [
+      "5vojJLIWK7eVoz7adG2A",
+      "uvpiNlIfVenoU2clhFbO",
+      "AcvYIdxAokX5Ipfbi2t0"
+    ],
+    "model": "eleven_v4",
+    "text": "[sarcastic] Три часа свайпаешь. Ну чё, а́пнул? [mocking] Мозоль на пальце? [excited] А́пни лучше нож на Вин Дроп!"
+  }
+]

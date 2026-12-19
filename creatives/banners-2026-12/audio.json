@@ -1,0 +1,116 @@
+[
+ {
+  "file": "b1-music",
+  "kind": "music",
+  "duration": 9,
+  "prompt": "Upbeat bouncy comedic hip-hop beat for a cartoon advert: punchy kick and snare, playful plucky synth bass, quirky marimba and whistle stabs, cheeky and fun, 105 BPM, full energy from the very first second, instrumental only, no vocals."
+ },
+ {
+  "file": "b2-music",
+  "kind": "music",
+  "duration": 9,
+  "prompt": "Hard-hitting hype phonk beat for a video game advert: distorted 808 bass, cowbell melody, crisp fast hi-hats, dark and aggressive, 140 BPM half-time feel, full energy from the very first second, instrumental only, no vocals."
+ },
+ {
+  "file": "b3-music",
+  "kind": "music",
+  "duration": 9,
+  "prompt": "Glitchy hyperpop electronic beat for a social media advert: chopped bright synth stabs, bitcrushed punchy drums, bouncy sub bass, playful and chaotic, 150 BPM, full energy from the very first second, instrumental only, no vocals."
+ },
+ {
+  "file": "slap",
+  "kind": "sfx",
+  "duration": 1.0,
+  "prompt": "Cartoon paper slap: a sheet of paper slapped hard onto a wooden school desk, punchy comic impact, dry close-mic"
+ },
+ {
+  "file": "bonk",
+  "kind": "sfx",
+  "duration": 0.6,
+  "prompt": "Crumpled paper ball hitting a head, light cartoon bonk with a tiny squeak"
+ },
+ {
+  "file": "stamp",
+  "kind": "sfx",
+  "duration": 0.6,
+  "prompt": "Rubber stamp slammed hard onto paper on a desk, short punchy thud"
+ },
+ {
+  "file": "wheel",
+  "kind": "sfx",
+  "duration": 1.4,
+  "prompt": "Prize wheel spinning with fast plastic ratchet clicks that quickly slow down and stop, about one second"
+ },
+ {
+  "file": "win",
+  "kind": "sfx",
+  "duration": 1.6,
+  "prompt": "Short bright arcade jackpot win jingle with coin sparkles, triumphant, clean ending"
+ },
+ {
+  "file": "swoosh",
+  "kind": "sfx",
+  "duration": 0.7,
+  "prompt": "Fast punchy cartoon swoosh, air whoosh transition"
+ },
+ {
+  "file": "click",
+  "kind": "sfx",
+  "duration": 0.4,
+  "prompt": "Chunky satisfying plastic button press click, close"
+ },
+ {
+  "file": "roulette",
+  "kind": "sfx",
+  "duration": 2.0,
+  "prompt": "Video game case opening roulette: rapid mechanical ticks starting fast and slowing down to a stop over two seconds"
+ },
+ {
+  "file": "bass-hit",
+  "kind": "sfx",
+  "duration": 1.0,
+  "prompt": "Heavy cinematic bass impact hit with a short punchy tail"
+ },
+ {
+  "file": "success",
+  "kind": "sfx",
+  "duration": 1.6,
+  "prompt": "Video game upgrade success: quick rising energy swell into a bright shimmering hit"
+ },
+ {
+  "file": "typing",
+  "kind": "sfx",
+  "duration": 1.0,
+  "prompt": "Fast typing on a smartphone touch keyboard, soft quick taps"
+ },
+ {
+  "file": "scroll",
+  "kind": "sfx",
+  "duration": 2.0,
+  "prompt": "Rapid finger flicks scrolling a phone screen, quick soft swipe whooshes one after another"
+ },
+ {
+  "file": "scratch",
+  "kind": "sfx",
+  "duration": 0.8,
+  "prompt": "Vinyl record scratch, abrupt comedic stop"
+ },
+ {
+  "file": "glitch",
+  "kind": "sfx",
+  "duration": 0.6,
+  "prompt": "Short digital glitch stutter, electronic data corruption burst"
+ },
+ {
+  "file": "crack",
+  "kind": "sfx",
+  "duration": 0.6,
+  "prompt": "Phone glass screen cracking, sharp short crack"
+ },
+ {
+  "file": "pop",
+  "kind": "sfx",
+  "duration": 0.5,
+  "prompt": "Cute bubbly pop with a tiny sparkle"
+ }
+]

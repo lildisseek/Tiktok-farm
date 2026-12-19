@@ -34,7 +34,7 @@
 - Готовые файлы всегда называются `ГГГГ-ММ-ДД <id> <название>.mp4` (`gdrive.output_name`). `gdrive_sync.py` такие пропускает (`gdrive.is_output`), иначе петля Диск → Телеграм → Диск. Не меняй эту схему имён без правки обоих скриптов.
 - Проверка связи без загрузки: workflow `gdrive-check` (`python3 scripts/gdrive.py --ping`).
 
-## ElevenLabs (только озвучка)
-- Ключ — секрет `ELEVENLABS_API_KEY`, ограниченный на ElevenLabs только Text to Speech. Через API генерируем только речь (`scripts/tts_eleven.py`): картинки, видео и музыку в ElevenLabs не заказываем, визуал рисуем кодом (Remotion).
+## ElevenLabs (озвучка, музыка, звуки)
+- Ключ — секрет `ELEVENLABS_API_KEY`. С дек 2026 у него доступ к Text to Speech, Music и Sound Effects. Речь — `scripts/tts_eleven.py` (воркфлоу `tts-911`, `tts-lines`), музыка и звуки — `scripts/eleven_audio.py` (воркфлоу `eleven-audio`). Картинки и видео в ElevenLabs не заказываем, визуал рисуем кодом (Remotion).
 - Файл реплик: JSON `[{"file":"<сцена>-<роль>","voice":"<voice_id>","text":"..."}]`, выход `<outdir>/<file>.mp3`; готовые файлы не перегенерируются. `--dry` считает символы ≈ кредиты.
 - Проверка ключа без трат: workflow `eleven-check` (`npx @elevenlabs/cli onboard check`). Ключ не печатать и не класть в код.

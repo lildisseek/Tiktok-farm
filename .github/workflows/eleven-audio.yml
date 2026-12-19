@@ -1,0 +1,48 @@
+name: eleven-audio
+
+# Музыка и звуковые эффекты через ElevenLabs (Music + Sound Effects). Вход: <dir>/audio.json (формат — scripts/eleven_audio.py).
+# Выход: <dir>/audio/*.mp3, коммит в main. Уже готовые файлы повторно не заказываются.
+on:
+  workflow_dispatch:
+    inputs:
+      dir:
+        description: "Папка с audio.json, например creatives/banners-2026-12"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: eleven-audio
+  cancel-in-progress: false
+
+jobs:
+  audio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install requests==2.32.5
+      - name: Проверить путь
+        env:
+          DIR: ${{ inputs.dir }}
+        run: |
+          case "$DIR" in *..*|/*|"") echo "недопустимый путь: $DIR"; exit 1;; esac
+          test -f "$DIR/audio.json"
+      - name: Сгенерировать
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          DIR: ${{ inputs.dir }}
+        run: python3 scripts/eleven_audio.py "$DIR/audio.json" "$DIR/audio"
+      - name: Сохранить
+        if: always()
+        env:
+          DIR: ${{ inputs.dir }}
+        run: |
+          git config user.name "farm-bot"
+          git config user.email "farm-bot@users.noreply.github.com"
+          git add "$DIR/audio" || exit 0
+          git diff --cached --quiet && exit 0
+          git commit -m "звук: $DIR"
+          for i in 1 2 3; do git pull --rebase -q && git push -q && exit 0; sleep 4; done
+          exit 1

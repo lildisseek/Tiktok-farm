@@ -588,5 +588,471 @@
   "kind": "stems",
   "src": "song3-v2-hyperpop.mp3",
   "variation": "two_stems_v1"
+ },
+ {
+  "file": "song5-u1",
+  "kind": "song",
+  "model": "music_v2_5",
+  "seed": 2412,
+  "plan": {
+   "chunks": [
+    {
+     "text": "[Hook]\nВин-Дроп! Вин-Дроп!\nКрути — лови свой дроп!",
+     "duration_ms": 3400,
+     "positive_styles": [
+      "hyperpop",
+      "bubblegum pop jingle",
+      "141 bpm",
+      "C major",
+      "bright glossy synth chords",
+      "bouncy 808 bass and snappy claps",
+      "bright playful adult female lead vocal, close-mic",
+      "catchy sing-song melody with a two-note rising hook",
+      "russian lyrics, crisp clear consonants, clearly enunciated brand name",
+      "tiktok viral sound"
+     ],
+     "negative_styles": [
+      "spoken word",
+      "rap",
+      "male vocal",
+      "long intro",
+      "fade in",
+      "heavy reverb"
+     ],
+     "context_adherence": "high"
+    },
+    {
+     "text": "[Build]\nХочешь кепку Ду́рова — заходи́ ты на...",
+     "duration_ms": 3000,
+     "positive_styles": [
+      "one continuous sung phrase without a break inside the line",
+      "correct russian word stress",
+      "short notes on unstressed syllables",
+      "the beat cuts out on the last word for an a cappella pickup into the drop",
+      "hyperpop",
+      "bright female lead vocal",
+      "quick bouncy flow"
+     ],
+     "negative_styles": [
+      "drop",
+      "fade out",
+      "reverb tail",
+      "spoken word",
+      "long held final vowel",
+      "pause inside the line"
+     ],
+     "context_adherence": "high"
+    },
+    {
+     "text": "[Drop]\nВИН-ДРОП!\n(эй!)",
+     "duration_ms": 3400,
+     "positive_styles": [
+      "huge sparkling bass drop on the first beat",
+      "the female vocalist shouts the brand name right on the drop with doubled vocals",
+      "full energy",
+      "hyperpop",
+      "sidechained synths",
+      "tight punchy ending"
+     ],
+     "negative_styles": [
+      "quiet",
+      "fade in",
+      "long reverb tail",
+      "spoken word",
+      "slow build"
+     ],
+     "context_adherence": "high"
+    }
+   ]
+  }
+ },
+ {
+  "file": "song5-u2",
+  "kind": "song",
+  "model": "music_v2_5",
+  "seed": 2412,
+  "plan": {
+   "chunks": [
+    {
+     "text": "[Hook]\nВин-Дроп! Вин-Дроп!\nКрути — лови свой дроп!",
+     "duration_ms": 3400,
+     "positive_styles": [
+      "hyperpop",
+      "bubblegum pop jingle",
+      "141 bpm",
+      "C major",
+      "bright glossy synth chords",
+      "bouncy 808 bass and snappy claps",
+      "bright playful adult female lead vocal, close-mic",
+      "catchy sing-song melody with a two-note rising hook",
+      "russian lyrics, crisp clear consonants, clearly enunciated brand name",
+      "tiktok viral sound"
+     ],
+     "negative_styles": [
+      "spoken word",
+      "rap",
+      "male vocal",
+      "long intro",
+      "fade in",
+      "heavy reverb"
+     ],
+     "context_adherence": "high"
+    },
+    {
+     "text": "[Build]\nХочешь кепку Дурова — заходи ты на...",
+     "duration_ms": 3000,
+     "positive_styles": [
+      "one continuous sung phrase without a break inside the line",
+      "correct russian word stress",
+      "short notes on unstressed syllables",
+      "the beat cuts out on the last word for an a cappella pickup into the drop",
+      "hyperpop",
+      "bright female lead vocal",
+      "quick bouncy flow",
+      "stress on the last syllable of 'заходи'"
+     ],
+     "negative_styles": [
+      "drop",
+      "fade out",
+      "reverb tail",
+      "spoken word",
+      "long held final vowel",
+      "pause inside the line"
+     ],
+     "context_adherence": "high"
+    },
+    {
+     "text": "[Drop]\nВИН-ДРОП!\n(эй!)",
+     "duration_ms": 3400,
+     "positive_styles": [
+      "huge sparkling bass drop on the first beat",
+      "the female vocalist shouts the brand name right on the drop with doubled vocals",
+      "full energy",
+      "hyperpop",
+      "sidechained synths",
+      "tight punchy ending"
+     ],
+     "negative_styles": [
+      "quiet",
+      "fade in",
+      "long reverb tail",
+      "spoken word",
+      "slow build"
+     ],
+     "context_adherence": "high"
+    }
+   ]
+  }
+ },
+ {
+  "file": "song5-u3",
+  "kind": "song",
+  "model": "music_v2_5",
+  "seed": 2412,
+  "plan": {
+   "chunks": [
+    {
+     "text": "[Hook]\nВин-Дроп! Вин-Дроп!\nКрути — лови свой дроп!",
+     "duration_ms": 3400,
+     "positive_styles": [
+      "hyperpop",
+      "bubblegum pop jingle",
+      "141 bpm",
+      "C major",
+      "bright glossy synth chords",
+      "bouncy 808 bass and snappy claps",
+      "bright playful adult female lead vocal, close-mic",
+      "catchy sing-song melody with a two-note rising hook",
+      "russian lyrics, crisp clear consonants, clearly enunciated brand name",
+      "tiktok viral sound"
+     ],
+     "negative_styles": [
+      "spoken word",
+      "rap",
+      "male vocal",
+      "long intro",
+      "fade in",
+      "heavy reverb"
+     ],
+     "context_adherence": "high"
+    },
+    {
+     "text": "[Build]\nХочешь кепку Ду́рова — заходи́ ты на...",
+     "duration_ms": 3000,
+     "positive_styles": [
+      "one continuous sung phrase without a break inside the line",
+      "correct russian word stress",
+      "short notes on unstressed syllables",
+      "the beat cuts out on the last word for an a cappella pickup into the drop",
+      "hyperpop",
+      "bright female lead vocal",
+      "fast rap-sung sixteenth-note flow",
+      "playful"
+     ],
+     "negative_styles": [
+      "drop",
+      "fade out",
+      "reverb tail",
+      "spoken word",
+      "long held final vowel",
+      "pause inside the line"
+     ],
+     "context_adherence": "high"
+    },
+    {
+     "text": "[Drop]\nВИН-ДРОП!\n(эй!)",
+     "duration_ms": 3400,
+     "positive_styles": [
+      "huge sparkling bass drop on the first beat",
+      "the female vocalist shouts the brand name right on the drop with doubled vocals",
+      "full energy",
+      "hyperpop",
+      "sidechained synths",
+      "tight punchy ending"
+     ],
+     "negative_styles": [
+      "quiet",
+      "fade in",
+      "long reverb tail",
+      "spoken word",
+      "slow build"
+     ],
+     "context_adherence": "high"
+    }
+   ]
+  }
+ },
+ {
+  "file": "song5-m1",
+  "kind": "song",
+  "model": "music_v2_5",
+  "seed": 2412,
+  "plan": {
+   "chunks": [
+    {
+     "text": "[Hook]\nВин-Дроп! Вин-Дроп!\nКрути — лови свой дроп!",
+     "duration_ms": 3400,
+     "positive_styles": [
+      "hyperpop",
+      "bubblegum pop jingle",
+      "141 bpm",
+      "C major",
+      "bright glossy synth chords",
+      "bouncy 808 bass and snappy claps",
+      "bright playful adult female lead vocal, close-mic",
+      "catchy sing-song melody with a two-note rising hook",
+      "russian lyrics, crisp clear consonants, clearly enunciated brand name",
+      "tiktok viral sound"
+     ],
+     "negative_styles": [
+      "spoken word",
+      "rap",
+      "male vocal",
+      "long intro",
+      "fade in",
+      "heavy reverb"
+     ],
+     "context_adherence": "high"
+    },
+    {
+     "text": "[Build]\nКепку Ду́рова хотел? Тогда́ тебе́ на...",
+     "duration_ms": 3000,
+     "positive_styles": [
+      "one continuous sung phrase without a break inside the line",
+      "correct russian word stress",
+      "short notes on unstressed syllables",
+      "the beat cuts out on the last word for an a cappella pickup into the drop",
+      "hyperpop",
+      "bright female lead vocal",
+      "quick bouncy flow"
+     ],
+     "negative_styles": [
+      "drop",
+      "fade out",
+      "reverb tail",
+      "spoken word",
+      "long held final vowel",
+      "pause inside the line"
+     ],
+     "context_adherence": "high"
+    },
+    {
+     "text": "[Drop]\nВИН-ДРОП!\n(эй!)",
+     "duration_ms": 3400,
+     "positive_styles": [
+      "huge sparkling bass drop on the first beat",
+      "the female vocalist shouts the brand name right on the drop with doubled vocals",
+      "full energy",
+      "hyperpop",
+      "sidechained synths",
+      "tight punchy ending"
+     ],
+     "negative_styles": [
+      "quiet",
+      "fade in",
+      "long reverb tail",
+      "spoken word",
+      "slow build"
+     ],
+     "context_adherence": "high"
+    }
+   ]
+  }
+ },
+ {
+  "file": "song5-m2",
+  "kind": "song",
+  "model": "music_v2_5",
+  "seed": 2412,
+  "plan": {
+   "chunks": [
+    {
+     "text": "[Hook]\nВин-Дроп! Вин-Дроп!\nКрути — лови свой дроп!",
+     "duration_ms": 3400,
+     "positive_styles": [
+      "hyperpop",
+      "bubblegum pop jingle",
+      "141 bpm",
+      "C major",
+      "bright glossy synth chords",
+      "bouncy 808 bass and snappy claps",
+      "bright playful adult female lead vocal, close-mic",
+      "catchy sing-song melody with a two-note rising hook",
+      "russian lyrics, crisp clear consonants, clearly enunciated brand name",
+      "tiktok viral sound"
+     ],
+     "negative_styles": [
+      "spoken word",
+      "rap",
+      "male vocal",
+      "long intro",
+      "fade in",
+      "heavy reverb"
+     ],
+     "context_adherence": "high"
+    },
+    {
+     "text": "[Build]\nКепку Дурова хотел? Тогда тебе на...",
+     "duration_ms": 3000,
+     "positive_styles": [
+      "one continuous sung phrase without a break inside the line",
+      "correct russian word stress",
+      "short notes on unstressed syllables",
+      "the beat cuts out on the last word for an a cappella pickup into the drop",
+      "hyperpop",
+      "bright female lead vocal",
+      "quick bouncy flow",
+      "cheeky teasing tone"
+     ],
+     "negative_styles": [
+      "drop",
+      "fade out",
+      "reverb tail",
+      "spoken word",
+      "long held final vowel",
+      "pause inside the line"
+     ],
+     "context_adherence": "high"
+    },
+    {
+     "text": "[Drop]\nВИН-ДРОП!\n(эй!)",
+     "duration_ms": 3400,
+     "positive_styles": [
+      "huge sparkling bass drop on the first beat",
+      "the female vocalist shouts the brand name right on the drop with doubled vocals",
+      "full energy",
+      "hyperpop",
+      "sidechained synths",
+      "tight punchy ending"
+     ],
+     "negative_styles": [
+      "quiet",
+      "fade in",
+      "long reverb tail",
+      "spoken word",
+      "slow build"
+     ],
+     "context_adherence": "high"
+    }
+   ]
+  }
+ },
+ {
+  "file": "song5-m3",
+  "kind": "song",
+  "model": "music_v2_5",
+  "seed": 2412,
+  "plan": {
+   "chunks": [
+    {
+     "text": "[Hook]\nВин-Дроп! Вин-Дроп!\nКрути — лови свой дроп!",
+     "duration_ms": 3400,
+     "positive_styles": [
+      "hyperpop",
+      "bubblegum pop jingle",
+      "141 bpm",
+      "C major",
+      "bright glossy synth chords",
+      "bouncy 808 bass and snappy claps",
+      "bright playful adult female lead vocal, close-mic",
+      "catchy sing-song melody with a two-note rising hook",
+      "russian lyrics, crisp clear consonants, clearly enunciated brand name",
+      "tiktok viral sound"
+     ],
+     "negative_styles": [
+      "spoken word",
+      "rap",
+      "male vocal",
+      "long intro",
+      "fade in",
+      "heavy reverb"
+     ],
+     "context_adherence": "high"
+    },
+    {
+     "text": "[Build]\nКепку Ду́рова хотел? Тогда́ тебе́ на...",
+     "duration_ms": 3000,
+     "positive_styles": [
+      "one continuous sung phrase without a break inside the line",
+      "correct russian word stress",
+      "short notes on unstressed syllables",
+      "the beat cuts out on the last word for an a cappella pickup into the drop",
+      "hyperpop",
+      "bright female lead vocal",
+      "fast rap-sung sixteenth-note flow",
+      "playful"
+     ],
+     "negative_styles": [
+      "drop",
+      "fade out",
+      "reverb tail",
+      "spoken word",
+      "long held final vowel",
+      "pause inside the line"
+     ],
+     "context_adherence": "high"
+    },
+    {
+     "text": "[Drop]\nВИН-ДРОП!\n(эй!)",
+     "duration_ms": 3400,
+     "positive_styles": [
+      "huge sparkling bass drop on the first beat",
+      "the female vocalist shouts the brand name right on the drop with doubled vocals",
+      "full energy",
+      "hyperpop",
+      "sidechained synths",
+      "tight punchy ending"
+     ],
+     "negative_styles": [
+      "quiet",
+      "fade in",
+      "long reverb tail",
+      "spoken word",
+      "slow build"
+     ],
+     "context_adherence": "high"
+    }
+   ]
+  }
  }
 ]

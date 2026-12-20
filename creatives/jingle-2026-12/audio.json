@@ -1090,41 +1090,5 @@
   "kind": "stems",
   "src": "song5-m3.mp3",
   "variation": "two_stems_v1"
- },
- {
-  "file": "stt5-u1",
-  "kind": "stt",
-  "src": "stems5-u1-vocals.mp3",
-  "lang": "ru"
- },
- {
-  "file": "stt5-u2",
-  "kind": "stt",
-  "src": "stems5-u2-vocals.mp3",
-  "lang": "ru"
- },
- {
-  "file": "stt5-u3",
-  "kind": "stt",
-  "src": "stems5-u3-vocals.mp3",
-  "lang": "ru"
- },
- {
-  "file": "stt5-m1",
-  "kind": "stt",
-  "src": "stems5-m1-vocals.mp3",
-  "lang": "ru"
- },
- {
-  "file": "stt5-m2",
-  "kind": "stt",
-  "src": "stems5-m2-vocals.mp3",
-  "lang": "ru"
- },
- {
-  "file": "stt5-m3",
-  "kind": "stt",
-  "src": "stems5-m3-vocals.mp3",
-  "lang": "ru"
  }
 ]

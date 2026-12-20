@@ -1,0 +1,25 @@
+name: zernio-accounts
+# Список аккаунтов TikTok, подключённых в Zernio (id и ник). Ключ не печатается, ничего не публикует.
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Аккаунты
+        env:
+          ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
+          ZERNIO_ACCOUNT_ID: ${{ vars.ZERNIO_ACCOUNT_ID }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          req = urllib.request.Request("https://zernio.com/api/v1/accounts",
+                                       headers={"Authorization": "Bearer " + os.environ["ZERNIO_API_KEY"].strip()})
+          raw = json.load(urllib.request.urlopen(req, timeout=30))
+          lst = raw if isinstance(raw, list) else raw.get("accounts") or raw.get("data") or []
+          print("ZERNIO_ACCOUNT_ID в переменных:", os.environ.get("ZERNIO_ACCOUNT_ID") or "не задан")
+          for a in lst:
+              print("ACCOUNT", a.get("platform"), a.get("_id") or a.get("id"), a.get("username"), a.get("name"), a.get("displayName"))
+          PY

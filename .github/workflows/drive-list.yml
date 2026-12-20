@@ -5,6 +5,10 @@ on:
     inputs:
       url:
         required: true
+      get_id:
+        description: "id файла — скачать и положить в артефакт"
+        required: false
+        default: ""
 permissions:
   contents: read
 jobs:
@@ -21,3 +25,14 @@ jobs:
           for f in gdown.download_folder(os.environ["URL"], skip_download=True, quiet=True) or []:
               print("FILE", f.id, "|", f.path)
           PY
+      - if: inputs.get_id != ''
+        env:
+          GID: ${{ inputs.get_id }}
+        run: mkdir -p got && gdown -q "$GID" -O got/ && ls -la got
+      - if: inputs.get_id != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: drive-file
+          path: got
+          retention-days: 2
+          compression-level: 0

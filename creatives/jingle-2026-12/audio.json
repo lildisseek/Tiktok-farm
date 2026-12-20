@@ -271,5 +271,152 @@
     }
    ]
   }
+ },
+ {
+  "file": "song3-v4-malepop",
+  "kind": "song",
+  "model": "music_v2_5",
+  "seed": 2414,
+  "plan": {
+   "chunks": [
+    {
+     "text": "[Hook]\nВин-Дроп! Вин-Дроп!\nКрути — лови свой дроп!",
+     "duration_ms": 3400,
+     "positive_styles": [
+      "upbeat pop jingle",
+      "141 bpm",
+      "C major",
+      "punchy 808 bass and snappy claps",
+      "bright plucky synth riff",
+      "confident bright young adult male pop vocal, close-mic, smiling tone",
+      "catchy sing-song melody with a two-note rising hook",
+      "russian lyrics, crisp clear consonants, clearly enunciated brand name",
+      "tiktok viral sound"
+     ],
+     "negative_styles": [
+      "spoken word",
+      "rap",
+      "female vocal",
+      "long intro",
+      "fade in",
+      "heavy reverb",
+      "autotune"
+     ],
+     "context_adherence": "high"
+    },
+    {
+     "text": "[Build]\nХочешь кепку Дурова?\n{abrupt stop}",
+     "duration_ms": 3400,
+     "positive_styles": [
+      "rising melodic build",
+      "riser",
+      "playful question with rising pitch",
+      "abrupt stop into total silence at the end",
+      "upbeat pop",
+      "male vocal"
+     ],
+     "negative_styles": [
+      "drop",
+      "fade out",
+      "reverb tail",
+      "spoken word"
+     ],
+     "context_adherence": "high"
+    },
+    {
+     "text": "[Drop]\nВИН-ДРОП!\n(эй!)",
+     "duration_ms": 3400,
+     "positive_styles": [
+      "huge bass drop on the first beat",
+      "the male vocalist shouts the brand name right on the drop with doubled vocals",
+      "full energy",
+      "upbeat pop",
+      "tight punchy ending"
+     ],
+     "negative_styles": [
+      "quiet",
+      "fade in",
+      "long reverb tail",
+      "spoken word",
+      "slow build"
+     ],
+     "context_adherence": "high"
+    }
+   ]
+  }
+ },
+ {
+  "file": "song3-v5-funkgirl",
+  "kind": "song",
+  "model": "music_v2_5",
+  "seed": 2415,
+  "plan": {
+   "chunks": [
+    {
+     "text": "[Hook]\nВин-Дроп! Вин-Дроп!\nКрути — лови свой дроп!",
+     "duration_ms": 3400,
+     "positive_styles": [
+      "brazilian funk",
+      "phonk",
+      "141 bpm",
+      "punchy cowbell melody riff",
+      "heavy 808 bass",
+      "sassy confident adult female lead vocal with playful attitude, close-mic",
+      "catchy sing-song chant melody",
+      "russian lyrics, crisp clear consonants, clearly enunciated brand name",
+      "tiktok viral sound"
+     ],
+     "negative_styles": [
+      "spoken word",
+      "male vocal",
+      "long intro",
+      "fade in",
+      "heavy reverb",
+      "slow tempo"
+     ],
+     "context_adherence": "high"
+    },
+    {
+     "text": "[Build]\nХочешь кепку Дурова?\n{abrupt stop}",
+     "duration_ms": 3400,
+     "positive_styles": [
+      "tension build",
+      "rising filter sweep",
+      "playful question with rising pitch",
+      "abrupt stop into total silence at the end",
+      "brazilian funk",
+      "female vocal"
+     ],
+     "negative_styles": [
+      "drop",
+      "fade out",
+      "reverb tail",
+      "spoken word"
+     ],
+     "context_adherence": "high"
+    },
+    {
+     "text": "[Drop]\nВИН-ДРОП!\n(эй!)",
+     "duration_ms": 3400,
+     "positive_styles": [
+      "explosive bass drop on the first beat",
+      "the female vocalist shouts the brand name right on the drop with doubled vocals",
+      "hardest hitting part",
+      "heavy 808",
+      "cowbell riff",
+      "brazilian funk",
+      "tight punchy ending"
+     ],
+     "negative_styles": [
+      "quiet",
+      "fade in",
+      "long reverb tail",
+      "spoken word",
+      "slow build"
+     ],
+     "context_adherence": "high"
+    }
+   ]
+  }
  }
 ]

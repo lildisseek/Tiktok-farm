@@ -1,0 +1,132 @@
+name: render-blend
+
+# Параллельный рендер .blend (EEVEE на процессоре через Mesa EGL) кусками на нескольких раннерах.
+# Вход: путь к упакованному .blend в репо. Выход: артефакт <name>-video (MP4 без звука, склейка без перекодирования)
+# и артефакты кусков <name>-chunk-NNNN. Ничего не публикует и не коммитит.
+on:
+  workflow_dispatch:
+    inputs:
+      blend:
+        description: "Путь к .blend, например town/episodes/ovations-e01/Ovations-E01.blend"
+        required: true
+      frames:
+        description: "Последний кадр (рендер с 1 по этот)"
+        required: true
+        default: "1840"
+      chunks:
+        description: "Сколько кусков параллельно (не больше 20)"
+        required: true
+        default: "20"
+      fps:
+        description: "Кадров в секунду"
+        required: true
+        default: "30"
+      name:
+        description: "Имя артефактов"
+        required: true
+        default: "render"
+
+permissions:
+  contents: read
+
+env:
+  BLENDER_VERSION: "4.5.18"
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+    steps:
+      - id: m
+        env:
+          FRAMES: ${{ inputs.frames }}
+          CHUNKS: ${{ inputs.chunks }}
+          BLEND: ${{ inputs.blend }}
+        run: |
+          case "$BLEND" in *..*|/*|"") echo "недопустимый путь: $BLEND"; exit 1;; esac
+          python3 - <<'EOF' >> "$GITHUB_OUTPUT"
+          import json, os
+          n, k = int(os.environ["FRAMES"]), max(1, min(20, int(os.environ["CHUNKS"])))
+          size = -(-n // k)
+          parts = [{"s": 1 + i * size, "e": min(n, (i + 1) * size)} for i in range(k) if 1 + i * size <= n]
+          print("matrix=" + json.dumps({"include": parts}))
+          EOF
+
+  render:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Mesa EGL и ffmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libegl1 libegl-mesa0 libgl1 libgl1-mesa-dri libglx-mesa0 mesa-libgallium \
+            libepoxy0 libxi6 libxkbcommon0 libxkbcommon-x11-0 libsm6 libxrender1 libxxf86vm1 libxfixes3 ffmpeg >/dev/null
+      - name: Blender
+        run: |
+          url="https://download.blender.org/release/Blender4.5/blender-${BLENDER_VERSION}-linux-x64.tar.xz"
+          curl -fsSL --retry 5 "$url" | tar -xJ -C "$HOME"
+          "$HOME/blender-${BLENDER_VERSION}-linux-x64/blender" --version | head -1
+      - name: Рендер кадров ${{ matrix.s }}–${{ matrix.e }}
+        env:
+          BLEND: ${{ inputs.blend }}
+          S: ${{ matrix.s }}
+          E: ${{ matrix.e }}
+        run: |
+          mkdir -p out
+          start=$(date +%s)
+          "$HOME/blender-${BLENDER_VERSION}-linux-x64/blender" -b "$BLEND" --factory-startup --python-exit-code 1 \
+            -o "$PWD/out/f_####" -F PNG -s "$S" -e "$E" -a 2>&1 | grep -v -E "EGL|^$" | grep -E "Fra:|Saved|Error|error|Time" | tail -n 30
+          n=$(ls out/*.png | wc -l)
+          echo "кадров: $n, секунд: $(( $(date +%s) - start ))"
+          test "$n" -eq $(( E - S + 1 ))
+      - name: Кодирование куска
+        env:
+          S: ${{ matrix.s }}
+          E: ${{ matrix.e }}
+          FPS: ${{ inputs.fps }}
+        run: |
+          printf -v tag "%04d" "$S"
+          ffmpeg -hide_banner -loglevel error -y -framerate "$FPS" -start_number "$S" -i out/f_%04d.png \
+            -frames:v $(( E - S + 1 )) -c:v libx264 -preset slow -tune animation -crf 16 -pix_fmt yuv420p \
+            -profile:v high -level 4.2 -r "$FPS" -an "chunk_${tag}.mp4"
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.name }}-chunk-${{ env.TAG }}
+          path: chunk_${{ env.TAG }}.mp4
+          retention-days: 3
+          compression-level: 0
+
+  collect:
+    needs: render
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ${{ inputs.name }}-chunk-*
+          merge-multiple: true
+          path: chunks
+      - name: Склейка без перекодирования
+        env:
+          NAME: ${{ inputs.name }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          ls chunks/chunk_*.mp4 | sort | sed "s|^|file '$PWD/|; s|$|'|" > list.txt
+          cat list.txt
+          ffmpeg -hide_banner -loglevel error -y -f concat -safe 0 -i list.txt -c copy -movflags +faststart "${NAME}-video.mp4"
+          ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames,width,height,r_frame_rate -of default=nw=1 "${NAME}-video.mp4"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.name }}-video
+          path: ${{ inputs.name }}-video.mp4
+          retention-days: 3
+          compression-level: 0

@@ -11,6 +11,7 @@
   "seed"?: int, "model"?: "music_v2_5"}; рядом сохраняется <file>.json — метаданные и тайминги слов.
   kind=stems — разделить готовый файл из <outdir> на дорожки: {"file", "kind": "stems", "src": "song.mp3",
   "variation"?: "two_stems_v1"|"six_stems_v1"}; выход — <outdir>/<file>-<дорожка>.mp3.
+  kind=stt — распознать файл из <outdir> с таймингами букв: {"file", "kind": "stt", "src": "x.mp3", "lang"?: "ru"}; выход — <outdir>/<file>.json.
 Выход — <outdir>/<file>.mp3. Готовые файлы не перегенерируются (кредиты не тратятся дважды).
 
   python3 scripts/eleven_audio.py audio.json out/audio
@@ -139,6 +140,23 @@ def stems(x, outdir):
     raise RuntimeError(f"ElevenLabs stems {last}")
 
 
+def stt(x, outdir):
+    src = os.path.join(outdir, x["src"])
+    last = ""
+    for model in ("scribe_v2", "scribe_v1"):
+        with open(src, "rb") as fh:
+            r = requests.post(f"{API}/speech-to-text", headers={"xi-api-key": key()},
+                              files={"file": (os.path.basename(src), fh, "audio/mpeg")},
+                              data={"model_id": model, "language_code": x.get("lang", "ru"), "timestamps_granularity": "character",
+                                    "tag_audio_events": "false"}, timeout=600)
+        if r.status_code == 200:
+            return r.json(), model
+        last = f"{r.status_code}: {r.text[:300]}"
+        if r.status_code not in (400, 404, 422):
+            break
+    raise RuntimeError(f"ElevenLabs stt {last}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("items")
@@ -150,6 +168,19 @@ def main():
     credits("до")
     for x in items:
         dest = os.path.join(a.outdir, f"{x['file']}.mp3")
+        if x["kind"] == "stt":
+            out = os.path.join(a.outdir, f"{x['file']}.json")
+            if os.path.exists(out):
+                continue
+            try:
+                j, model = stt(x, a.outdir)
+                with open(out, "w", encoding="utf-8") as fh:
+                    json.dump(j, fh, ensure_ascii=False, indent=1)
+                log(f"готово: распознавание {x['src']} ({model}): {j.get('text', '')[:120]}")
+            except Exception as e:
+                fails += 1
+                log(f"ошибка {x['file']}: {e}")
+            continue
         if x["kind"] == "stems":
             if any(f.startswith(x["file"] + "-") for f in os.listdir(a.outdir)):
                 continue

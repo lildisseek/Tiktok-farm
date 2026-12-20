@@ -227,19 +227,14 @@ async function zernioReq<T>(apiKey: string, baseUrl: string, method: string, end
   return json as T;
 }
 
-async function resolveZernioTikTokAccount(apiKey: string, baseUrl: string, log: (m: string) => void): Promise<string> {
-  const explicit = process.env.ZERNIO_ACCOUNT_ID?.trim();
-  if (explicit) return explicit;
-  const raw = await zernioReq<{ accounts?: ZernioAccount[]; data?: ZernioAccount[] } | ZernioAccount[]>(
-    apiKey, baseUrl, "GET", "/accounts",
-  );
-  const list = Array.isArray(raw) ? raw : raw.accounts ?? raw.data ?? [];
-  const tt = list.find((a) => String(a.platform ?? "").toLowerCase() === "tiktok");
-  const id = tt?._id ?? tt?.id;
-  if (!id) {
-    throw new Error("В Zernio не найден подключённый аккаунт TikTok — привяжи SHM_PROJECT в панели zernio.com");
-  }
-  log(`Zernio: найден аккаунт TikTok ${tt?.username || tt?.name || id}`);
+/** Какой аккаунт: серии «В этом городе» (town_ в имени файла) → town, остальное → main. Никогда не «первый попавшийся». */
+async function resolveZernioTikTokAccount(file: string, log: (m: string) => void): Promise<string> {
+  const town = /(^|[^a-z])town_/i.test(path.basename(file));
+  const cfg = JSON.parse(await readFile(path.join(process.cwd(), "config/tiktok-accounts.json"), "utf8"));
+  const pick = town ? cfg.town : cfg.main;
+  const id = (town ? process.env.ZERNIO_ACCOUNT_ID_TOWN : process.env.ZERNIO_ACCOUNT_ID)?.trim() || pick?.id;
+  if (!id) throw new Error(`Не задан аккаунт TikTok для ${town ? "«В этом городе»" : "фермы"} (config/tiktok-accounts.json)`);
+  log(`Zernio: аккаунт ${town ? "«В этом городе»" : "основной"} ${pick?.username ?? ""} (${id})`);
   return id;
 }
 
@@ -293,7 +288,7 @@ export async function postViaZernio(file: string, o: PostOptions, log: (m: strin
   if (!apiKey) throw new Error("ZERNIO_API_KEY не задан");
   const baseUrl = (process.env.ZERNIO_API_URL?.trim() || "https://zernio.com/api/v1").replace(/\/+$/, "");
 
-  const accountId = await resolveZernioTikTokAccount(apiKey, baseUrl, log);
+  const accountId = await resolveZernioTikTokAccount(file, log);
   log(`Zernio: загружаю видео ${path.basename(file)}…`);
   const videoUrl = await uploadToZernio(apiKey, baseUrl, file, "video/mp4");
 

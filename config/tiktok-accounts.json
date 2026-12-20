@@ -1,0 +1,5 @@
+{
+  "_": "Аккаунты TikTok в Zernio. main — ферма и всё остальное (SHM_PROJECT); town — серии «В этом городе» (файлы и id с town_).",
+  "main": { "id": "6b24717f6b4c3442c4c836c6", "username": "shm_project" },
+  "town": { "id": "6b281db513d4a69a9d26d46c", "username": "mogglox" }
+}

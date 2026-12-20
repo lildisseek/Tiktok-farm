@@ -1,0 +1,54 @@
+name: tg-edit-card
+
+# Правка подписи карточки серии в «Описании»: в сохранённой подписи (voice-staging) строка, начинающаяся с `line_start`,
+# заменяется на `new_line` (HTML). Ничего не публикует.
+on:
+  workflow_dispatch:
+    inputs:
+      msg_id:
+        description: "id сообщения карточки (первое в альбоме)"
+        required: true
+      line_start:
+        description: "Начало строки, которую заменить"
+        required: true
+      new_line:
+        description: "Новая строка (HTML)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  edit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+      - run: pip install requests
+      - env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ vars.TG_CHAT_ID }}
+          MSG_ID: ${{ inputs.msg_id }}
+          LINE_START: ${{ inputs.line_start }}
+          NEW_LINE: ${{ inputs.new_line }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          sys.path.insert(0, "scripts")
+          import tg, voice_stage
+          mid = int(os.environ["MSG_ID"])
+          meta = voice_stage.load_json(f"msg_{mid}.json")
+          if not meta:
+              sys.exit(f"нет черновика msg_{mid}.json")
+          lines = meta["sent_caption"].split("\n")
+          lines = [os.environ["NEW_LINE"] if l.startswith(os.environ["LINE_START"]) else l for l in lines]
+          cap = "\n".join(lines)
+          tg.call("editMessageCaption", chat_id=os.environ["TG_CHAT_ID"].strip(), message_id=mid, caption=cap, parse_mode="HTML")
+          meta["sent_caption"] = cap
+          for m in meta.get("msg_ids") or [mid]:
+              voice_stage.save_json(f"msg_{m}.json", meta)
+          print("подпись обновлена")
+          PY

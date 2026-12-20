@@ -36,7 +36,11 @@ jobs:
           import describe, tg, voice_stage
           m = json.load(open("card/meta.json", encoding="utf-8"))
           chat, thread = os.environ["TG_CHAT_ID"].strip(), (os.environ.get("TG_TOPIC_DESC") or "").strip() or None
-          head = [f"🎬 <b>{tg.esc(m['title'])}</b>"] + [tg.esc(x) for x in m.get("lines", [])] + [
+          cfg = json.load(open("config/tiktok-accounts.json", encoding="utf-8"))
+          acc = cfg["town" if m["id"].startswith("town_") else "main"]
+          acc_line = (f"👤 Аккаунт: <b>{tg.esc(acc['name'])}</b> "
+                      f"(<a href=\"https://www.tiktok.com/@{acc['username']}\">{tg.esc(acc['username'])}</a>)")
+          head = [f"🎬 <b>{tg.esc(m['title'])}</b>"] + [tg.esc(x) for x in m.get("lines", [])] + [acc_line] + [
               "🎙 В TikTok: поставь реакцию 👍 — перед публикацией бот проверит баннер WinDrop", f"🆔 {tg.esc(m['id'])}"]
           sent = describe.send_album(chat, thread, "card/video.mp4", "card/cover.jpg", head, m["caption"])
           voice_stage.save_staged(sent.get("_all_ids") or [sent["message_id"]], m["id"], "card/video.mp4", "card/cover.jpg",

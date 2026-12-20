@@ -9,8 +9,12 @@ on:
       blend:
         description: "Путь к .blend, например town/episodes/ovations-e01/Ovations-E01.blend"
         required: true
+      first:
+        description: "Первый кадр"
+        required: false
+        default: "1"
       frames:
-        description: "Последний кадр (рендер с 1 по этот)"
+        description: "Последний кадр (рендер с первого по этот)"
         required: true
         default: "1840"
       chunks:
@@ -41,6 +45,7 @@ jobs:
     steps:
       - id: m
         env:
+          FIRST: ${{ inputs.first }}
           FRAMES: ${{ inputs.frames }}
           CHUNKS: ${{ inputs.chunks }}
           BLEND: ${{ inputs.blend }}
@@ -48,9 +53,10 @@ jobs:
           case "$BLEND" in *..*|/*|"") echo "недопустимый путь: $BLEND"; exit 1;; esac
           python3 - <<'EOF' >> "$GITHUB_OUTPUT"
           import json, os
-          n, k = int(os.environ["FRAMES"]), max(1, min(20, int(os.environ["CHUNKS"])))
-          size = -(-n // k)
-          parts = [{"s": 1 + i * size, "e": min(n, (i + 1) * size)} for i in range(k) if 1 + i * size <= n]
+          a, n = int(os.environ.get("FIRST") or 1), int(os.environ["FRAMES"])
+          k = max(1, min(20, int(os.environ["CHUNKS"])))
+          size = -(-(n - a + 1) // k)
+          parts = [{"s": a + i * size, "e": min(n, a + (i + 1) * size - 1)} for i in range(k) if a + i * size <= n]
           print("matrix=" + json.dumps({"include": parts}))
           EOF
 
@@ -71,8 +77,18 @@ jobs:
             libepoxy0 libxi6 libxkbcommon0 libxkbcommon-x11-0 libsm6 libxrender1 libxxf86vm1 libxfixes3 ffmpeg >/dev/null
       - name: Blender
         run: |
-          url="https://download.blender.org/release/Blender4.5/blender-${BLENDER_VERSION}-linux-x64.tar.xz"
-          curl -fsSL --retry 5 "$url" | tar -xJ -C "$HOME"
+          f="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
+          sleep $(( RANDOM % 25 ))
+          ok=""
+          for base in https://download.blender.org/release https://mirrors.ocf.berkeley.edu/blender/release \
+                      https://mirror.clarkson.edu/blender/release https://ftp.halifax.rwth-aachen.de/blender/release; do
+            for i in 1 2 3; do
+              if curl -fsSL --retry 3 --retry-all-errors -o /tmp/b.tar.xz "$base/Blender4.5/$f"; then ok=1; break 2; fi
+              sleep $(( i * 7 ))
+            done
+          done
+          test -n "$ok"
+          tar -xJf /tmp/b.tar.xz -C "$HOME"
           "$HOME/blender-${BLENDER_VERSION}-linux-x64/blender" --version | head -1
       - name: Рендер кадров ${{ matrix.s }}–${{ matrix.e }}
         env:

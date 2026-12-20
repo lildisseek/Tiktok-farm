@@ -1054,5 +1054,41 @@
     }
    ]
   }
+ },
+ {
+  "file": "stems5-u1",
+  "kind": "stems",
+  "src": "song5-u1.mp3",
+  "variation": "two_stems_v1"
+ },
+ {
+  "file": "stems5-u2",
+  "kind": "stems",
+  "src": "song5-u2.mp3",
+  "variation": "two_stems_v1"
+ },
+ {
+  "file": "stems5-u3",
+  "kind": "stems",
+  "src": "song5-u3.mp3",
+  "variation": "two_stems_v1"
+ },
+ {
+  "file": "stems5-m1",
+  "kind": "stems",
+  "src": "song5-m1.mp3",
+  "variation": "two_stems_v1"
+ },
+ {
+  "file": "stems5-m2",
+  "kind": "stems",
+  "src": "song5-m2.mp3",
+  "variation": "two_stems_v1"
+ },
+ {
+  "file": "stems5-m3",
+  "kind": "stems",
+  "src": "song5-m3.mp3",
+  "variation": "two_stems_v1"
  }
 ]

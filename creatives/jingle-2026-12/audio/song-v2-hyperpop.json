@@ -1,0 +1,155 @@
+{
+ "composition_plan": {
+  "chunks": [
+   {
+    "text": "[Hook]\nВин-Дроп! Вин-Дроп!\nКрути — лови свой дроп!",
+    "duration_ms": 3400,
+    "positive_styles": [
+     "hyperpop",
+     "bubblegum pop jingle",
+     "141 bpm",
+     "C major",
+     "bright glossy synth chords",
+     "bouncy 808 bass and snappy claps",
+     "bright playful adult female lead vocal, close-mic",
+     "catchy sing-song melody with a two-note rising hook",
+     "russian lyrics, crisp clear diction",
+     "tiktok viral sound"
+    ],
+    "negative_styles": [
+     "spoken word",
+     "rap",
+     "male vocal",
+     "long intro",
+     "fade in",
+     "heavy reverb"
+    ],
+    "context_adherence": "high",
+    "conditioning_ref": null,
+    "condition_strength": null
+   },
+   {
+    "text": "[Drop]\nХочешь кепку Дурова?\n{full stop, one beat of total silence}\nВИН-ДРОП!",
+    "duration_ms": 3400,
+    "positive_styles": [
+     "rising melodic build on the question",
+     "sudden tape-stop into one beat of total silence",
+     "huge sparkling bass drop on the final shout",
+     "short tight ending, no fade",
+     "hyperpop",
+     "bright female lead vocal"
+    ],
+    "negative_styles": [
+     "fade out",
+     "long outro",
+     "reverb tail",
+     "spoken word"
+    ],
+    "context_adherence": "high",
+    "conditioning_ref": null,
+    "condition_strength": null
+   }
+  ]
+ },
+ "song_metadata": {
+  "title": null,
+  "description": null,
+  "genres": [],
+  "languages": [],
+  "is_explicit": null
+ },
+ "words_timestamps": [
+  {
+   "word": "Вин-Дроп!",
+   "start_ms": 20,
+   "end_ms": 760
+  },
+  {
+   "word": "Вин-Дроп!",
+   "start_ms": 880,
+   "end_ms": 1440
+  },
+  {
+   "word": "Крути",
+   "start_ms": 1460,
+   "end_ms": 1860
+  },
+  {
+   "word": "—",
+   "start_ms": 1880,
+   "end_ms": 1880
+  },
+  {
+   "word": "лови",
+   "start_ms": 1940,
+   "end_ms": 2240
+  },
+  {
+   "word": "свой",
+   "start_ms": 2300,
+   "end_ms": 2520
+  },
+  {
+   "word": "дроп!",
+   "start_ms": 2580,
+   "end_ms": 2900
+  },
+  {
+   "word": "Хочешь",
+   "start_ms": 3440,
+   "end_ms": 3800
+  },
+  {
+   "word": "кепку",
+   "start_ms": 3860,
+   "end_ms": 4200
+  },
+  {
+   "word": "Дурова?",
+   "start_ms": 4280,
+   "end_ms": 4900
+  },
+  {
+   "word": "{full",
+   "start_ms": 4900,
+   "end_ms": 4900
+  },
+  {
+   "word": "stop,",
+   "start_ms": 4900,
+   "end_ms": 4900
+  },
+  {
+   "word": "one",
+   "start_ms": 4900,
+   "end_ms": 4900
+  },
+  {
+   "word": "beat",
+   "start_ms": 4900,
+   "end_ms": 4900
+  },
+  {
+   "word": "of",
+   "start_ms": 4900,
+   "end_ms": 4900
+  },
+  {
+   "word": "total",
+   "start_ms": 4900,
+   "end_ms": 4900
+  },
+  {
+   "word": "silence}",
+   "start_ms": 4900,
+   "end_ms": 4900
+  },
+  {
+   "word": "ВИН-ДРОП!",
+   "start_ms": 6020,
+   "end_ms": 6720
+  }
+ ],
+ "waveform_visual": null,
+ "_song_id": "Aay793l7uHm6GSGT1Ie7"
+}

@@ -1,0 +1,23 @@
+name: drive-list
+# Список файлов в публичной папке Google Диска (имя, id). Ничего не меняет.
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        required: true
+permissions:
+  contents: read
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: pip install -q gdown
+      - env:
+          URL: ${{ inputs.url }}
+        run: |
+          python3 - <<'PY'
+          import gdown, os
+          for f in gdown.download_folder(os.environ["URL"], skip_download=True, quiet=True) or []:
+              print("FILE", f.id, "|", f.path)
+          PY

@@ -28,7 +28,7 @@ jobs:
       - if: inputs.get_id != ''
         env:
           GID: ${{ inputs.get_id }}
-        run: mkdir -p got && gdown -q "$GID" -O got/ && ls -la got
+        run: mkdir -p got && gdown -q "https://drive.google.com/uc?id=$GID" -O got/file.bin && ls -la got
       - if: inputs.get_id != ''
         uses: actions/upload-artifact@v4
         with:

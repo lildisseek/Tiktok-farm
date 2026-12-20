@@ -1,0 +1,179 @@
+{
+ "composition_plan": {
+  "chunks": [
+   {
+    "text": "[Hook]\nВин-Дроп! Вин-Дроп!\nКрути — лови свой дроп!",
+    "duration_ms": 3400,
+    "positive_styles": [
+     "hyperpop",
+     "bubblegum pop jingle",
+     "141 bpm",
+     "C major",
+     "bright glossy synth chords",
+     "bouncy 808 bass and snappy claps",
+     "bright playful adult female lead vocal, close-mic",
+     "catchy sing-song melody with a two-note rising hook",
+     "russian lyrics, crisp clear consonants, clearly enunciated brand name",
+     "tiktok viral sound"
+    ],
+    "negative_styles": [
+     "spoken word",
+     "rap",
+     "male vocal",
+     "long intro",
+     "fade in",
+     "heavy reverb"
+    ],
+    "context_adherence": "high",
+    "conditioning_ref": null,
+    "condition_strength": null
+   },
+   {
+    "text": "[Build]\nХо́чешь ке́пку Ду́рова —\n{beat stops}\nзаходи́ ты на...",
+    "duration_ms": 3400,
+    "positive_styles": [
+     "rising melodic build",
+     "riser",
+     "correct russian word stress",
+     "short notes on unstressed syllables, no held notes at word endings",
+     "the beat cuts out for an a cappella vocal pickup at the end",
+     "hyperpop",
+     "bright female lead vocal"
+    ],
+    "negative_styles": [
+     "drop",
+     "fade out",
+     "reverb tail",
+     "spoken word",
+     "long held final vowel"
+    ],
+    "context_adherence": "high",
+    "conditioning_ref": null,
+    "condition_strength": null
+   },
+   {
+    "text": "[Drop]\nВИН-ДРОП!\n(эй!)",
+    "duration_ms": 3400,
+    "positive_styles": [
+     "huge sparkling bass drop on the first beat",
+     "the female vocalist shouts the brand name right on the drop with doubled vocals",
+     "full energy",
+     "hyperpop",
+     "sidechained synths",
+     "tight punchy ending"
+    ],
+    "negative_styles": [
+     "quiet",
+     "fade in",
+     "long reverb tail",
+     "spoken word",
+     "slow build"
+    ],
+    "context_adherence": "high",
+    "conditioning_ref": null,
+    "condition_strength": null
+   }
+  ]
+ },
+ "song_metadata": {
+  "title": null,
+  "description": null,
+  "genres": [],
+  "languages": [],
+  "is_explicit": null
+ },
+ "words_timestamps": [
+  {
+   "word": "Вин-Дроп!",
+   "start_ms": 20,
+   "end_ms": 760
+  },
+  {
+   "word": "Вин-Дроп!",
+   "start_ms": 860,
+   "end_ms": 1580
+  },
+  {
+   "word": "Крути",
+   "start_ms": 1880,
+   "end_ms": 2280
+  },
+  {
+   "word": "—",
+   "start_ms": 2300,
+   "end_ms": 2300
+  },
+  {
+   "word": "лови",
+   "start_ms": 2340,
+   "end_ms": 2660
+  },
+  {
+   "word": "свой",
+   "start_ms": 2720,
+   "end_ms": 2940
+  },
+  {
+   "word": "дроп!",
+   "start_ms": 3000,
+   "end_ms": 3300
+  },
+  {
+   "word": "Хо́чешь",
+   "start_ms": 3440,
+   "end_ms": 3800
+  },
+  {
+   "word": "ке́пку",
+   "start_ms": 3860,
+   "end_ms": 4220
+  },
+  {
+   "word": "Ду́рова",
+   "start_ms": 4300,
+   "end_ms": 4980
+  },
+  {
+   "word": "—",
+   "start_ms": 5480,
+   "end_ms": 5480
+  },
+  {
+   "word": "{beat",
+   "start_ms": 5480,
+   "end_ms": 5480
+  },
+  {
+   "word": "stops}",
+   "start_ms": 5480,
+   "end_ms": 5480
+  },
+  {
+   "word": "заходи́",
+   "start_ms": 5560,
+   "end_ms": 6120
+  },
+  {
+   "word": "ты",
+   "start_ms": 6220,
+   "end_ms": 6320
+  },
+  {
+   "word": "на...",
+   "start_ms": 6440,
+   "end_ms": 6720
+  },
+  {
+   "word": "ВИН-ДРОП!",
+   "start_ms": 6880,
+   "end_ms": 7580
+  },
+  {
+   "word": "(эй!)",
+   "start_ms": 8160,
+   "end_ms": 8300
+  }
+ ],
+ "waveform_visual": null,
+ "_song_id": "DGk8KSUqUimqLZskzlDU"
+}

@@ -9,6 +9,8 @@
   kind: music | sfx | song. duration — секунды (sfx 0.5–30, music от 3 с). kind=music — всегда инструментал.
   kind=song — песня с вокалом по плану композиции (Eleven Music v2.5): {"file", "kind": "song", "plan": {"chunks": [...]},
   "seed"?: int, "model"?: "music_v2_5"}; рядом сохраняется <file>.json — метаданные и тайминги слов.
+  kind=stems — разделить готовый файл из <outdir> на дорожки: {"file", "kind": "stems", "src": "song.mp3",
+  "variation"?: "two_stems_v1"|"six_stems_v1"}; выход — <outdir>/<file>-<дорожка>.mp3.
 Выход — <outdir>/<file>.mp3. Готовые файлы не перегенерируются (кредиты не тратятся дважды).
 
   python3 scripts/eleven_audio.py audio.json out/audio
@@ -108,6 +110,35 @@ def song(x):
     return audio, meta
 
 
+def stems(x, outdir):
+    """разделение на дорожки (вокал / инструментал): ответ — zip"""
+    import io
+    import zipfile
+    src = os.path.join(outdir, x["src"])
+    last = ""
+    for fmt in ("mp3_44100_192", "mp3_44100_128"):
+        with open(src, "rb") as fh:
+            r = requests.post(f"{API}/music/stem-separation", params={"output_format": fmt}, headers={"xi-api-key": key()},
+                              files={"file": (os.path.basename(src), fh, "audio/mpeg")},
+                              data={"stem_variation_id": x.get("variation", "two_stems_v1")}, timeout=900)
+        if r.status_code == 200:
+            z = zipfile.ZipFile(io.BytesIO(r.content))
+            names = []
+            for n in z.namelist():
+                if n.endswith("/"):
+                    continue
+                stem = os.path.splitext(os.path.basename(n))[0].lower().replace(" ", "_")
+                dest = os.path.join(outdir, f"{x['file']}-{stem}{os.path.splitext(n)[1] or '.mp3'}")
+                with open(dest, "wb") as fh:
+                    fh.write(z.read(n))
+                names.append(os.path.basename(dest))
+            return names, fmt
+        last = f"{r.status_code}: {r.text[:300]}"
+        if r.status_code not in (400, 403, 422):
+            break
+    raise RuntimeError(f"ElevenLabs stems {last}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("items")
@@ -119,6 +150,16 @@ def main():
     credits("до")
     for x in items:
         dest = os.path.join(a.outdir, f"{x['file']}.mp3")
+        if x["kind"] == "stems":
+            if any(f.startswith(x["file"] + "-") for f in os.listdir(a.outdir)):
+                continue
+            try:
+                names, fmt = stems(x, a.outdir)
+                log(f"готово: дорожки {x['src']} -> {names} ({fmt})")
+            except Exception as e:
+                fails += 1
+                log(f"ошибка {x['file']}: {e}")
+            continue
         if os.path.exists(dest):
             continue
         try:

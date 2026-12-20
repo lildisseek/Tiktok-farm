@@ -418,5 +418,175 @@
     }
    ]
   }
+ },
+ {
+  "file": "song4-a-zahodi",
+  "kind": "song",
+  "model": "music_v2_5",
+  "seed": 2412,
+  "plan": {
+   "chunks": [
+    {
+     "text": "[Hook]\nВин-Дроп! Вин-Дроп!\nКрути — лови свой дроп!",
+     "duration_ms": 3400,
+     "positive_styles": [
+      "hyperpop",
+      "bubblegum pop jingle",
+      "141 bpm",
+      "C major",
+      "bright glossy synth chords",
+      "bouncy 808 bass and snappy claps",
+      "bright playful adult female lead vocal, close-mic",
+      "catchy sing-song melody with a two-note rising hook",
+      "russian lyrics, crisp clear consonants, clearly enunciated brand name",
+      "tiktok viral sound"
+     ],
+     "negative_styles": [
+      "spoken word",
+      "rap",
+      "male vocal",
+      "long intro",
+      "fade in",
+      "heavy reverb"
+     ],
+     "context_adherence": "high"
+    },
+    {
+     "text": "[Build]\nХо́чешь ке́пку Ду́рова —\n{beat stops}\nзаходи́ ты на...",
+     "duration_ms": 3400,
+     "positive_styles": [
+      "rising melodic build",
+      "riser",
+      "correct russian word stress",
+      "short notes on unstressed syllables, no held notes at word endings",
+      "the beat cuts out for an a cappella vocal pickup at the end",
+      "hyperpop",
+      "bright female lead vocal"
+     ],
+     "negative_styles": [
+      "drop",
+      "fade out",
+      "reverb tail",
+      "spoken word",
+      "long held final vowel"
+     ],
+     "context_adherence": "high"
+    },
+    {
+     "text": "[Drop]\nВИН-ДРОП!\n(эй!)",
+     "duration_ms": 3400,
+     "positive_styles": [
+      "huge sparkling bass drop on the first beat",
+      "the female vocalist shouts the brand name right on the drop with doubled vocals",
+      "full energy",
+      "hyperpop",
+      "sidechained synths",
+      "tight punchy ending"
+     ],
+     "negative_styles": [
+      "quiet",
+      "fade in",
+      "long reverb tail",
+      "spoken word",
+      "slow build"
+     ],
+     "context_adherence": "high"
+    }
+   ]
+  }
+ },
+ {
+  "file": "song4-b-togda",
+  "kind": "song",
+  "model": "music_v2_5",
+  "seed": 2412,
+  "plan": {
+   "chunks": [
+    {
+     "text": "[Hook]\nВин-Дроп! Вин-Дроп!\nКрути — лови свой дроп!",
+     "duration_ms": 3400,
+     "positive_styles": [
+      "hyperpop",
+      "bubblegum pop jingle",
+      "141 bpm",
+      "C major",
+      "bright glossy synth chords",
+      "bouncy 808 bass and snappy claps",
+      "bright playful adult female lead vocal, close-mic",
+      "catchy sing-song melody with a two-note rising hook",
+      "russian lyrics, crisp clear consonants, clearly enunciated brand name",
+      "tiktok viral sound"
+     ],
+     "negative_styles": [
+      "spoken word",
+      "rap",
+      "male vocal",
+      "long intro",
+      "fade in",
+      "heavy reverb"
+     ],
+     "context_adherence": "high"
+    },
+    {
+     "text": "[Build]\nХо́чешь ке́пку Ду́рова?\n{beat stops}\nТогда́ тебе́ на...",
+     "duration_ms": 3400,
+     "positive_styles": [
+      "rising melodic build",
+      "riser",
+      "correct russian word stress",
+      "short notes on unstressed syllables, no held notes at word endings",
+      "the beat cuts out for an a cappella vocal pickup at the end",
+      "hyperpop",
+      "bright female lead vocal"
+     ],
+     "negative_styles": [
+      "drop",
+      "fade out",
+      "reverb tail",
+      "spoken word",
+      "long held final vowel"
+     ],
+     "context_adherence": "high"
+    },
+    {
+     "text": "[Drop]\nВИН-ДРОП!\n(эй!)",
+     "duration_ms": 3400,
+     "positive_styles": [
+      "huge sparkling bass drop on the first beat",
+      "the female vocalist shouts the brand name right on the drop with doubled vocals",
+      "full energy",
+      "hyperpop",
+      "sidechained synths",
+      "tight punchy ending"
+     ],
+     "negative_styles": [
+      "quiet",
+      "fade in",
+      "long reverb tail",
+      "spoken word",
+      "slow build"
+     ],
+     "context_adherence": "high"
+    }
+   ]
+  }
+ },
+ {
+  "file": "stems-a",
+  "kind": "stems",
+  "src": "song4-a-zahodi.mp3",
+  "variation": "two_stems_v1"
+ },
+ {
+  "file": "stems-b",
+  "kind": "stems",
+  "src": "song4-b-togda.mp3",
+  "variation": "two_stems_v1"
+ },
+ {
+  "file": "stems-v1",
+  "kind": "stems",
+  "src": "song3-v2-hyperpop.mp3",
+  "variation": "two_stems_v1"
  }
 ]

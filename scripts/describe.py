@@ -455,7 +455,17 @@ def download_url(url: str, dest: str) -> str:
     return got[0]
 
 
-def zernio_publish(video_path: str, cover_path: str, caption: str, cover_ms: int = 1500) -> dict:
+def zernio_account(item_id: str = "") -> str:
+    """Аккаунт TikTok: серии «В этом городе» (id town_*) → town, остальное → main (config/tiktok-accounts.json)."""
+    town = bool(re.search(r"(^|[^a-z])town_", item_id or "", re.I))
+    env = (os.environ.get("ZERNIO_ACCOUNT_ID_TOWN" if town else "ZERNIO_ACCOUNT_ID") or "").strip()
+    if env:
+        return env
+    cfg = json.load(open(os.path.join(ROOT, "config", "tiktok-accounts.json"), encoding="utf-8"))
+    return cfg["town" if town else "main"]["id"]
+
+
+def zernio_publish(video_path: str, cover_path: str, caption: str, cover_ms: int = 1500, item_id: str = "") -> dict:
     """Публикует видео и обложку в TikTok через бесплатный API Zernio (zernio.com/api/v1)."""
     import time
     api_key = (os.environ.get("ZERNIO_API_KEY") or "").strip()
@@ -464,17 +474,8 @@ def zernio_publish(video_path: str, cover_path: str, caption: str, cover_ms: int
     base = (os.environ.get("ZERNIO_API_URL") or "https://zernio.com/api/v1").rstrip("/")
     hdr = {"Authorization": f"Bearer {api_key}"}
 
-    acc_id = (os.environ.get("ZERNIO_ACCOUNT_ID") or "").strip()
-    if not acc_id:
-        r = requests.get(f"{base}/accounts", headers=hdr, timeout=30)
-        if not r.ok:
-            raise RuntimeError(f"Zernio /accounts: HTTP {r.status_code} {r.text[:180]}")
-        raw = r.json()
-        accs = raw if isinstance(raw, list) else (raw.get("accounts") or raw.get("data") or [])
-        tt = next((a for a in accs if str(a.get("platform") or "").lower() == "tiktok"), None)
-        acc_id = (tt or {}).get("_id") or (tt or {}).get("id")
-        if not acc_id:
-            raise RuntimeError("в Zernio не подключён аккаунт TikTok (привяжи SHM_PROJECT на zernio.com)")
+    acc_id = zernio_account(item_id or os.path.basename(video_path))
+    log(f"Zernio: аккаунт {acc_id} ({'«В этом городе»' if 'town_' in (item_id or video_path) else 'основной'})")
 
     def _upload(local_file: str, ctype: str) -> str:
         pr = requests.post(f"{base}/media/presign", headers=hdr, timeout=30,

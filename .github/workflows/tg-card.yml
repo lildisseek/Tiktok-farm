@@ -1,0 +1,48 @@
+name: tg-card
+
+# Готовая серия, сделанная вне фермы → карточка в теме «Описание» (видео + обложка + текст для TikTok) и черновик для публикации.
+# Ветка card/<имя> с файлами card/video.mp4, card/cover.jpg, card/meta.json {"id","title","caption","lines":[...]}.
+# После отправки ветка удаляется. Сам ничего не публикует: публикация — реакцией 👍 на карточку.
+on:
+  push:
+    branches: ["card/**"]
+
+permissions:
+  contents: write
+
+jobs:
+  card:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: scripts/requirements-bot.txt
+      - run: pip install -r scripts/requirements-bot.txt
+      - run: which ffprobe || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - name: Карточка в «Описание»
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ vars.TG_CHAT_ID }}
+          TG_TOPIC_DESC: ${{ vars.TG_TOPIC_DESC }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          sys.path.insert(0, "scripts")
+          import describe, tg, voice_stage
+          m = json.load(open("card/meta.json", encoding="utf-8"))
+          chat, thread = os.environ["TG_CHAT_ID"].strip(), (os.environ.get("TG_TOPIC_DESC") or "").strip() or None
+          head = [f"🎬 <b>{tg.esc(m['title'])}</b>"] + [tg.esc(x) for x in m.get("lines", [])] + [
+              "🎙 В TikTok: поставь реакцию 👍 — перед публикацией бот проверит баннер WinDrop", f"🆔 {tg.esc(m['id'])}"]
+          sent = describe.send_album(chat, thread, "card/video.mp4", "card/cover.jpg", head, m["caption"])
+          voice_stage.save_staged(sent.get("_all_ids") or [sent["message_id"]], m["id"], "card/video.mp4", "card/cover.jpg",
+                                  m["caption"], m["title"], caption_msg_id=sent["message_id"], sent_caption=sent.get("_sent_caption") or "")
+          print("CARD_MESSAGE_ID", sent["message_id"], sent.get("_all_ids"))
+          PY
+      - name: Удалить временную ветку
+        if: always()
+        run: git push origin --delete "$GITHUB_REF_NAME" || true

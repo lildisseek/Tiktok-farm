@@ -182,3 +182,26 @@ def mark_staged_posted(raw_meta: dict | None, post_url: str | None = None):
     rel = _ensure_release(repo, token)
     for mid in {int(x) for x in msg_ids if x}:
         _upload_asset(repo, token, rel, f"msg_{mid}.json", data, "application/json")
+
+
+def save_json(name: str, data: dict):
+    """Небольшой JSON рядом с черновиками (например, ожидание ответа «с баннером / без»)."""
+    repo = (os.environ.get("GITHUB_REPOSITORY") or "").strip()
+    token = (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_PAT") or "").strip()
+    rel = _ensure_release(repo, token)
+    _upload_asset(repo, token, rel, name, json.dumps(data, ensure_ascii=False).encode(), "application/json")
+
+
+def load_json(name: str) -> dict | None:
+    repo = (os.environ.get("GITHUB_REPOSITORY") or "").strip()
+    token = (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_PAT") or "").strip()
+    hdr = _headers(token)
+    r = requests.get(f"{API}/repos/{repo}/releases/tags/{TAG}", headers=hdr, timeout=30)
+    if r.status_code != 200:
+        return None
+    a = next((x for x in r.json().get("assets") or [] if x.get("name") == name), None)
+    if not a:
+        return None
+    d = requests.get(a["url"], headers={**hdr, "Accept": "application/octet-stream"}, timeout=60, allow_redirects=True)
+    d.raise_for_status()
+    return d.json()

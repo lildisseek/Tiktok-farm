@@ -198,6 +198,27 @@ export default {
         }).then((r) => r.json()).catch(() => ({}));
       const data = String(cq.data || "");
       const pm = cq.message;
+      // Кнопки «1 — добавить баннер / 2 — без баннера» перед публикацией серии
+      if (data.startsWith("bn:") && pm) {
+        const bound = env.TG_CHAT_ID && env.TG_CHAT_ID !== "none" ? String(env.TG_CHAT_ID) : "";
+        if (bound && bound !== String(pm.chat.id)) {
+          await tgc("answerCallbackQuery", { callback_query_id: cq.id });
+          return new Response("ok");
+        }
+        const add = data === "bn:add";
+        const who = ([cq.from?.first_name, cq.from?.last_name].filter(Boolean).join(" ") || cq.from?.username || "").replace(/[<>&]/g, "");
+        await tgc("answerCallbackQuery", { callback_query_id: cq.id, text: add ? "Вставляю баннер и публикую" : "Публикую без баннера" });
+        await tgc("editMessageText", {
+          chat_id: pm.chat.id, message_id: pm.message_id, parse_mode: "HTML",
+          text: (add ? "⏳ Вставляю баннер WinDrop в середину и публикую в TikTok…" : "⏳ Публикую в TikTok без баннера…") + (who ? ` (выбрал ${who})` : ""),
+        });
+        const gh = await fetch(`https://api.github.com/repos/${env.GH_REPO}/dispatches`, {
+          method: "POST", headers: ghHeaders(env),
+          body: JSON.stringify({ event_type: "tg_voice_post", client_payload: { banner_q: pm.message_id, banner: add ? "add" : "skip", chat_id: pm.chat.id } }),
+        });
+        if (!gh.ok) await tgc("editMessageText", { chat_id: pm.chat.id, message_id: pm.message_id, text: `❌ GitHub не принял запуск (${gh.status}).` });
+        return new Response("ok");
+      }
       if (!data.startsWith("farm:") || !pm) {
         await tgc("answerCallbackQuery", { callback_query_id: cq.id });
         return new Response("ok");

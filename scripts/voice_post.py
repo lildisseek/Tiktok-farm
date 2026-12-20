@@ -18,6 +18,7 @@ import describe  # noqa: E402
 import gdrive  # noqa: E402
 import tg  # noqa: E402
 import voice_stage  # noqa: E402
+import banner  # noqa: E402
 
 FFMPEG = os.environ.get("FFMPEG") or "ffmpeg"
 FFPROBE = os.environ.get("FFPROBE") or "ffprobe"
@@ -183,6 +184,12 @@ def mark_original_uploaded(chat, target_msg_id: int, orig_html: str, title: str,
 
 def run_telegram_voice(payload_json: str):
     p = json.loads(payload_json)
+    if p.get("banner_q"):                       # ответ кнопкой «с баннером / без» — берём исходный запрос
+        saved = voice_stage.load_json(f"bnq_{p['banner_q']}.json")
+        if not saved:
+            raise RuntimeError("не нашёл запрос, к которому относится кнопка баннера")
+        choice = p.get("banner")
+        p = {**saved, "banner": choice, "ack_id": p["banner_q"]}
     chat, src_thread = p.get("chat_id"), p.get("thread_id")
     want_chat = (os.environ.get("TG_CHAT_ID") or "").strip()
     if want_chat and str(chat) != want_chat:
@@ -245,10 +252,38 @@ def run_telegram_voice(payload_json: str):
         else:
             final_video = video
 
+        # Баннер WinDrop: если его нет — спрашиваем кнопками, публикуем после ответа
+        choice = p.get("banner")
+        if choice is None:
+            bc = banner.check(final_video)
+            log(f"баннер: {bc}")
+            if not bc["banner"]:
+                kb = {"inline_keyboard": [[{"text": "1 — добавить баннер", "callback_data": f"bn:add"},
+                                           {"text": "2 — без баннера, опубликовать", "callback_data": f"bn:skip"}]]}
+                q_text = (f"⚠️ В серии <b>{tg.esc(title)}</b> нет баннера WinDrop.\n"
+                          "1 — вставить баннер в середину (в паузу между фразами) и опубликовать\n"
+                          "2 — опубликовать как есть")
+                if ack:
+                    tg.call("editMessageText", chat_id=chat, message_id=int(ack), text=q_text, parse_mode="HTML", reply_markup=kb)
+                    q_id = int(ack)
+                else:
+                    q_id = tg.call("sendMessage", chat_id=chat, message_thread_id=out_thread, text=q_text, parse_mode="HTML",
+                                   reply_markup=kb, reply_parameters={"message_id": reply_to_id, "allow_sending_without_reply": True}
+                                   if reply_to_id else None)["message_id"]
+                voice_stage.save_json(f"bnq_{q_id}.json", {k: v for k, v in p.items() if k not in ("banner", "banner_q", "ack_id")})
+                return
+        elif choice == "add":
+            with_b = os.path.join(work, f"{item_id or 'final'}.banner.mp4")
+            bi = banner.insert(final_video, with_b, key=item_id or "")
+            log(f"баннер вставлен: {bi}")
+            final_video = with_b
+
         # Кадр на 100 мс у склеенного ролика — это сама обложка (двойная гарантия вместе с cover.jpg)
-        zr = describe.zernio_publish(final_video, cover, caption, cover_ms=100 if audio_id else 1500)
+        zr = describe.zernio_publish(final_video, cover, caption, cover_ms=100 if audio_id else 1500, item_id=item_id or "")
         link = f' (<a href="{tg.esc(zr["postUrl"])}">открыть пост</a>)' if zr.get("postUrl") else ""
         badge = f"🎙 Озвученная обложка: {intro_sec} с" if audio_id else "📥 Без озвучки обложки"
+        if choice == "add":
+            badge += " · 🟩 баннер WinDrop вставлен"
         head = [
             f"✅ <b>ЗАГРУЖЕНО В TIKTOK</b>{link}",
             f"🎬 <b>{tg.esc(title)}</b>",
@@ -275,7 +310,7 @@ def run_telegram_voice(payload_json: str):
         except Exception as mse:  # noqa: BLE001
             log(f"mark_staged_posted: {mse}")
 
-        if audio_id:
+        if audio_id or choice == "add":
             sent = describe.send_album(chat, out_thread, final_video, cover, head, caption)
             if ack:
                 tg.edit_text(

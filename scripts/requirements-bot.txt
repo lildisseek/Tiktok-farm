@@ -7,3 +7,4 @@ tgcrypto==1.2.5
 yt-dlp
 gdown>=5.2.0
 beautifulsoup4
+opencv-python-headless

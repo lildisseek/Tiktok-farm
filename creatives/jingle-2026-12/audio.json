@@ -1,0 +1,56 @@
+[
+ {
+  "file": "song-v2-hyperpop",
+  "kind": "song",
+  "model": "music_v2_5",
+  "seed": 1411,
+  "plan": {
+   "chunks": [
+    {
+     "text": "[Hook]\nВин-Дроп! Вин-Дроп!\nКрути — лови свой дроп!",
+     "duration_ms": 3400,
+     "positive_styles": [
+      "hyperpop",
+      "bubblegum pop jingle",
+      "141 bpm",
+      "C major",
+      "bright glossy synth chords",
+      "bouncy 808 bass and snappy claps",
+      "bright playful adult female lead vocal, close-mic",
+      "catchy sing-song melody with a two-note rising hook",
+      "russian lyrics, crisp clear diction",
+      "tiktok viral sound"
+     ],
+     "negative_styles": [
+      "spoken word",
+      "rap",
+      "male vocal",
+      "long intro",
+      "fade in",
+      "heavy reverb"
+     ],
+     "context_adherence": "high"
+    },
+    {
+     "text": "[Drop]\nХочешь кепку Дурова?\n{full stop, one beat of total silence}\nВИН-ДРОП!",
+     "duration_ms": 3400,
+     "positive_styles": [
+      "rising melodic build on the question",
+      "sudden tape-stop into one beat of total silence",
+      "huge sparkling bass drop on the final shout",
+      "short tight ending, no fade",
+      "hyperpop",
+      "bright female lead vocal"
+     ],
+     "negative_styles": [
+      "fade out",
+      "long outro",
+      "reverb tail",
+      "spoken word"
+     ],
+     "context_adherence": "high"
+    }
+   ]
+  }
+ }
+]

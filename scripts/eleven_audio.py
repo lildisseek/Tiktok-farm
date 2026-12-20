@@ -6,12 +6,16 @@
 Вход — JSON-список:
   [{"file": "b1-music", "kind": "music", "prompt": "...", "duration": 8},
    {"file": "slap", "kind": "sfx", "prompt": "...", "duration": 1.0, "influence": 0.4}]
-  kind: music | sfx. duration — секунды (sfx 0.5–30, music от 3 с). Музыка всегда инструментальная.
+  kind: music | sfx | song. duration — секунды (sfx 0.5–30, music от 3 с). kind=music — всегда инструментал.
+  kind=song — песня с вокалом по плану композиции (Eleven Music v2.5): {"file", "kind": "song", "plan": {"chunks": [...]},
+  "seed"?: int, "model"?: "music_v2_5"}; рядом сохраняется <file>.json — метаданные и тайминги слов.
 Выход — <outdir>/<file>.mp3. Готовые файлы не перегенерируются (кредиты не тратятся дважды).
 
   python3 scripts/eleven_audio.py audio.json out/audio
 """
 import argparse
+import email.parser
+import email.policy
 import json
 import os
 import sys
@@ -28,16 +32,14 @@ def log(*a):
 
 
 def call(url, body, models):
-    key = (os.environ.get("ELEVENLABS_API_KEY") or "").strip()
-    if not key:
-        sys.exit("ELEVENLABS_API_KEY не задан")
+    k = key()
     last = ""
     for m in models:
         b = dict(body)
         if m:
             b["model_id"] = m
         r = requests.post(url, params={"output_format": "mp3_44100_128"},
-                          headers={"xi-api-key": key, "content-type": "application/json"}, json=b, timeout=600)
+                          headers={"xi-api-key": k, "content-type": "application/json"}, json=b, timeout=600)
         if r.status_code == 200 and r.content[:3] in (b"ID3", b"\xff\xfb", b"\xff\xf3", b"\xff\xf2") or (r.status_code == 200 and "audio" in r.headers.get("content-type", "")):
             return r.content, m
         last = f"{r.status_code}: {r.text[:300]}"
@@ -48,6 +50,64 @@ def call(url, body, models):
     raise RuntimeError(f"ElevenLabs {last}")
 
 
+def key():
+    k = (os.environ.get("ELEVENLABS_API_KEY") or "").strip()
+    if not k:
+        sys.exit("ELEVENLABS_API_KEY не задан")
+    return k
+
+
+def credits(tag):
+    """остаток кредитов (если ключу разрешено читать подписку) — только числа, без ключа"""
+    try:
+        r = requests.get(f"{API}/user/subscription", headers={"xi-api-key": key()}, timeout=30)
+        if r.status_code == 200:
+            j = r.json()
+            log(f"кредиты {tag}: использовано {j.get('character_count')} из {j.get('character_limit')}")
+        else:
+            log(f"кредиты {tag}: нет доступа ({r.status_code})")
+    except Exception as e:
+        log(f"кредиты {tag}: {e}")
+
+
+def song(x):
+    """песня с вокалом: /v1/music/detailed отдаёт multipart (JSON-метаданные + аудио)"""
+    body = {"composition_plan": x["plan"], "model_id": x.get("model", "music_v2_5"), "with_timestamps": True}
+    if "seed" in x:
+        body["seed"] = int(x["seed"])
+    r = requests.post(f"{API}/music/detailed", params={"output_format": "mp3_48000_192"},
+                      headers={"xi-api-key": key(), "content-type": "application/json"}, json=body, timeout=900)
+    if r.status_code != 200:
+        raise RuntimeError(f"ElevenLabs {r.status_code}: {r.text[:400]}")
+    ctype = r.headers.get("content-type", "")
+    audio, meta = None, {}
+    if "multipart" in ctype:
+        msg = email.parser.BytesParser(policy=email.policy.default).parsebytes(
+            b"Content-Type: " + ctype.encode() + b"\r\n\r\n" + r.content)
+        for part in msg.iter_parts():
+            pt = part.get_content_type()
+            data = part.get_payload(decode=True) or b""
+            if "json" in pt:
+                try:
+                    meta.update(json.loads(data.decode("utf-8")))
+                except Exception:
+                    meta.setdefault("_raw", []).append(data.decode("utf-8", "replace")[:20000])
+            elif "audio" in pt or data[:3] in (b"ID3", b"\xff\xfb", b"\xff\xf3"):
+                audio = data
+    elif "json" in ctype:
+        import base64
+        j = r.json()
+        audio = base64.b64decode(j.pop("audio_base64", j.pop("audio", "")) or b"")
+        meta = j
+    else:
+        audio = r.content
+    if not audio:
+        raise RuntimeError(f"в ответе нет аудио (content-type {ctype})")
+    meta["_song_id"] = r.headers.get("song-id") or r.headers.get("x-song-id")
+    log(f"песня: ключи метаданных {sorted(meta.keys())}")
+    return audio, meta
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("items")
@@ -56,12 +116,18 @@ def main():
     items = json.load(open(a.items, encoding="utf-8"))
     os.makedirs(a.outdir, exist_ok=True)
     fails = 0
+    credits("до")
     for x in items:
         dest = os.path.join(a.outdir, f"{x['file']}.mp3")
         if os.path.exists(dest):
             continue
         try:
-            if x["kind"] == "music":
+            meta = None
+            m = None
+            if x["kind"] == "song":
+                data, meta = song(x)
+                m = x.get("model", "music_v2_5")
+            elif x["kind"] == "music":
                 body = {"prompt": x["prompt"], "music_length_ms": int(float(x.get("duration", 8)) * 1000), "force_instrumental": True}
                 data, m = call(f"{API}/music", body, MUSIC_MODELS)
             else:
@@ -74,7 +140,11 @@ def main():
         with open(dest + ".part", "wb") as fh:
             fh.write(data)
         os.replace(dest + ".part", dest)
+        if meta is not None:
+            with open(os.path.join(a.outdir, f"{x['file']}.json"), "w", encoding="utf-8") as fh:
+                json.dump(meta, fh, ensure_ascii=False, indent=1)
         log(f"готово: {x['file']}.mp3 ({x['kind']}, модель {m or 'по умолчанию'}, {len(data) // 1024} КБ)")
+    credits("после")
     if fails:
         sys.exit(f"не получилось: {fails}")
 

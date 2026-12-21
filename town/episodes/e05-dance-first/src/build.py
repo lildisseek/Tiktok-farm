@@ -269,7 +269,8 @@ for q in HALL:
     # наборы
     hm_=bool(q.get("home"));ae=bool(q.get("aerial"));night=bool(q.get("night"))
     vis(home,f0,hm_);vis(stream,f0,bool(q.get("stream")));vis(arch+hall,f0,not ae);vis(aerial,f0,ae)
-    vis(side_crowd,f0,not ae and not hm_ and not night);vis([o for o in front if abs(o.location.x)>4.6],f0,q.get('crowd') in(1,3));vis([o for o in front if abs(o.location.x)<=4.6],f0,q.get('crowd')==1)
+    cx=[np.array(c['p0'][:2]),np.array(c['p1'][:2])];near=lambda o:min(np.linalg.norm(np.array(o.location[:2])-q_*k_) for q_ in cx for k_ in(1,.85,.72))<3.4
+    sc_on=not ae and not hm_ and not night;vis([o for o in side_crowd if not near(o)],f0,sc_on);vis([o for o in side_crowd if near(o)],f0,False);vis([o for o in front if abs(o.location.x)>4.6],f0,q.get('crowd') in(1,3));vis([o for o in front if abs(o.location.x)<=4.6],f0,q.get('crowd')==1)
     up=q.get("crowd")==2;half=f0+int(n*.38);vis(phones,f0,up);vis(phones_dn,f0,False)
     if up:
         for i,(a_,b_) in enumerate(zip(phones,phones_dn)):h_=half+int(rn.uniform(-6,8));vis([a_],h_,False);vis([b_],h_,True)

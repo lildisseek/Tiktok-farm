@@ -58,7 +58,7 @@ surgeon+=[fl(13.07,-.55,6),fl(13.20,-1.05,-3),fl(13.33,-1.2,-7),fl(13.47,-.6,5),
 def bd(t,up,yaw=0,rol=0,hx=0,ny=0,hz=-.12,lift=0,dx=0):
     z=lambda a,b:a+(b-a)*up
     return (t,dict(hx=hx,hz=hz-.05*(1-up),yaw=yaw+z(-4,10),rol=rol+z(-2,-7),hrol=z(4,-3),ny=ny,nr=z(5,-6),np=z(4,-2),
-      Rx=-.45+dx,Ry=-1.35,Rz=z(3.15,3.5),Lx=z(-.35,-.05)+dx,Ly=z(-1.45,-1.35),Lz=z(3.35,4.95),Rex=-1.9,Rey=-.9,Rez=z(2.6,2.9),Lex=z(1.75,1.75),Ley=z(-1.0,-.9),Lez=z(2.55,4.55),ew=1,
+      Rx=-.45+dx,Ry=-1.35,Rz=z(3.15,3.5),Lx=z(-.35,-.05)+dx,Ly=z(-1.45,-1.35),Lz=z(3.30,4.55),Rex=-1.9,Rey=-.9,Rez=z(2.6,2.9),Lex=z(1.75,1.75),Ley=z(-1.0,-.9),Lez=z(2.45,4.45),ew=1,
       rx=-1.0,ry=0,rz=0,lx=1.35,ly=-.1,lz=lift,ko=.25))
 body=[(18.13,dict(hx=-.4,hz=-.55,yaw=-12,pit=14,rol=-10,Rx=-.9,Ry=-1.1,Rz=2.3,Lx=-.4,Ly=-1.3,Lz=3.3,Rex=-1.9,Rey=-.5,Rez=2.8,Lex=1.6,Ley=-.8,Lez=3.7,ew=1,rx=-1.0,lx=1.2,ko=.4,np=6)),
 (18.37,dict(hx=-.1,hz=-.12,yaw=0,pit=0,rol=0,Rx=-.05,Ry=-1.2,Rz=4.5,Lx=.65,Ly=-.9,Lz=2.1,Rex=-1.7,Rey=-.8,Rez=3.2,Lex=1.7,Ley=-.6,Lez=3.3,np=0)),
@@ -124,7 +124,7 @@ def hero_keys():
         for n,j in(("r",28),("l",27)):
             o[n+"x"]=(P[i,j,0]-x0)/S+(-.12 if n=="r" else .06); lf=max(0,raw[n]-mn-.05)*(1.5 if n=="l" else .4)+(.16 if n=="l" and t<52 else 0); o[n+"z"]=min(1.35,lf*2.6); o[n+"y"]=-.75*min(1,lf*2.2)
         if t>52.05:
-            w=min(1,(t-52.05)/.15);o['rx']=o['rx']*(1-w)-.8*w;o['lx']=o['lx']*(1-w)+.8*w;o['ko']=.8;o['hz']-=.28*w*(.5+.5*np.sin((t-52.05)*2*np.pi/.27))
+            w=min(1,(t-52.05)/.15);o['rz']*=1-w;o['lz']*=1-w;o['ry']*=1-w;o['ly']*=1-w;o['rx']=o['rx']*(1-w)-.8*w;o['lx']=o['lx']*(1-w)+.8*w;o['ko']=.8;o['hz']-=.28*w*(.5+.5*np.sin((t-52.05)*2*np.pi/.27))
         nose=P[i,0]-sh[i]; o["nr"]=np.degrees(np.arctan2(nose[0],-nose[1]))*.5
         out.append((t,o))
     return out

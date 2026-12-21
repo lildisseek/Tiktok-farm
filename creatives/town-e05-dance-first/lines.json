@@ -1,0 +1,74 @@
+[
+ {
+  "file": "01",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] В этом городе..."
+ },
+ {
+  "file": "02",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] ...первым танцует монстр. Потом тычет когтем в кого-нибудь из нас. Не перетанцуешь его — [serious] ты ужин."
+ },
+ {
+  "file": "03",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Первым вышел хирург."
+ },
+ {
+  "file": "04",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[amused] Зачёт! [storytelling] Участковый Петрович поскользнулся. [deadpan] Минус Петрович. [storytelling] Следом — качок."
+ },
+ {
+  "file": "05",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[amused] Как ни странно... десять из десяти! Потом — пёс."
+ },
+ {
+  "file": "06",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] И наша бабуля."
+ },
+ {
+  "file": "07",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[nervous] Колено хрустнуло. [deadpan] Ням. [sad] Бабуля... [curious] И тут до меня дошло. Он выбирает не наугад. Он выбирает тех, кто снимает его на телефон!"
+ },
+ {
+  "file": "08",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[shouting] Я заорал на всю площадь: уберите телефоны! [storytelling] Все убрали. [nervous] Кроме меня. Коготь показал на меня. [amused] Хорошо, что я репетировал по ночам."
+ },
+ {
+  "file": "09",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Монстр улыбнулся. [nervous] И повернулся... к моему дому. Я предупредил весь город. А сестру — забыл. [scared] Она прямо сейчас ведёт стрим! [serious] В этом городе первым танцует монстр. Второй — моя сестра. [whispers] А третий... тот, кто это смотрит."
+ }
+]

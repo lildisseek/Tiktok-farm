@@ -1,11 +1,11 @@
 """Модели: человечки, пёс, монстр, город. Всё геометрией, цвет — атрибут вершин, один материал + светящийся."""
 import bpy,bmesh,math,random,numpy as np
 from mathutils import Vector,Matrix,Euler
-BONES=["hips","chest","head","uaR","faR","uaL","faL","thR","shR","ftR","thL","shL","ftL"]
+BONES=["hips","chest","head","uaR","faR","hdR","uaL","faL","hdL","thR","shR","ftR","thL","shL","ftL"]
 def rest(D):
     z=D["hipz"];s=z+D["shz"];r={"hips":(0,0,z),"chest":(0,0,z+D["waist"]),"head":(0,0,z+D["neck"])}
     for n,x in(("R",-1),("L",1)):
-        r["ua"+n]=(x*D["shx"],0,s);r["fa"+n]=(x*D["shx"],0,s-D["ua"]);r["th"+n]=(x*D["hipw"],0,z);r["sh"+n]=(x*D["hipw"],0,z-D["th"]);r["ft"+n]=(x*D["hipw"],0,D["ank"])
+        r["ua"+n]=(x*D["shx"],0,s);r["fa"+n]=(x*D["shx"],0,s-D["ua"]);r["hd"+n]=(x*D["shx"],0,s-D["ua"]-D["fa"]+.36);r["th"+n]=(x*D["hipw"],0,z);r["sh"+n]=(x*D["hipw"],0,z-D["th"]);r["ft"+n]=(x*D["hipw"],0,D["ank"])
     return r
 def lin(h): return tuple(((int(h[i:i+2],16)/255)+.0)**2.2 for i in(0,2,4))+(1,)
 MATS=[]
@@ -83,22 +83,27 @@ def armature(name,D,col,extra=()):
 def lerpw(a,b,z0,z1): # вес: выше z0 → a, ниже z1 → b
     def f(p): t=smooth(z1,z0,p[2]);return {a:t,b:1-t}
     return f
+def armw(n,e,h,z=.42):
+    """вес руки: плечо → предплечье → кисть, широкие переходы = «резиновый» изгиб"""
+    def f(p):
+        t=smooth(e-z,e+z,p[2]);k=1-smooth(h+.24,h+.50,p[2]);return {"ua"+n:t*(1-k),"fa"+n:(1-t)*(1-k),"hd"+n:k}
+    return f
 def human(name,col,D,o):
     """o: цвета и детали"""
     R=rest(D);arm=armature(name+" риг",D,col,[("head.lag","head")]);B=MB();g=o.get
     skin,top,pants,shoe=o["skin"],o["top"],o["pants"],o["shoe"];sleeve=g("sleeve",top);z=D["hipz"]
     # торс
     tw,td=g("tw",2.0),g("td",1.02);zt=z+D["neck"];wz=z+D["waist"]
-    B.limb(0,0,z-.12,zt,tw,td,(lambda q:g("belt",pants) if q<z+.10 else top),lambda p:(lambda t:{"chest":t,"hips":1-t})(smooth(wz-.38,wz+.34,p[2])),ch=.12,taper=g("torso_taper"))
+    B.limb(0,0,z-.12,zt,tw,td,(lambda q:g("belt",pants) if q<z+.10 else top),lambda p:(lambda t:{"chest":t,"hips":1-t})(smooth(wz-.62,wz+.62,p[2])),ch=.12,taper=g("torso_taper"))
     # руки
     aw=g("aw",.68);cuff=g("cuff",.52)
     for n,x in(("R",-1),("L",1)):
         s=R["ua"+n];e=R["fa"+n][2];h=e-D["fa"];xx=x*(tw/2+aw/2+.0)
         def cf(q,h=h): return g("glove",skin) if q<h+cuff else sleeve
         off=xx
-        B.limb(off,0,s[2]+.30,h-.04,aw,aw+.06,cf,lerpw("ua"+n,"fa"+n,e+.26,e-.26),ch=.12,taper=g("arm_taper"))
-        hw=aw*.98;B.box((off,-.10,h+.10),(hw,.80*hw,.34),g("glove",skin),"fa"+n,b=.08)           # кисть
-        B.box((off-x*hw*.30,-hw*.52,h+.22),(.20,.22,.30),g("glove",skin),"fa"+n,(.5,0,0),b=.06)      # большой палец
+        B.limb(off,0,s[2]+.30,h-.04,aw,aw+.06,cf,armw(n,e,h),step=.07,ch=.12,taper=g("arm_taper"))
+        hw=aw*.98;B.box((off,-.10,h+.10),(hw,.80*hw,.34),g("glove",skin),"hd"+n,b=.08)           # кисть
+        B.box((off-x*hw*.30,-hw*.52,h+.22),(.20,.22,.30),g("glove",skin),"hd"+n,(.5,0,0),b=.06)      # большой палец
         if g("stripe"):
             for i in(-1,0,1):B.box((off+x*(aw/2+.012),i*.14,(s[2]+h+cuff)/2+.12),(.02,.05,s[2]-h-cuff+.2),g("stripe"),lerpw("ua"+n,"fa"+n,e+.26,e-.26))
         if g("delts"):
@@ -108,7 +113,7 @@ def human(name,col,D,o):
     for n,x in(("R",-1),("L",1)):
         k=R["sh"+n][2];ft=D["ank"];lx=x*(lw/2+.01)
         def cl(q,ft=ft): return g("sock",pants) if q<ft+.16 else (g("leg2",pants) if q<g("short",-9) else pants)
-        B.limb(lx,0,z+.16,ft-.04,lw,lw+.02,cl,lerpw("th"+n,"sh"+n,k+.28,k-.28),ch=.10)
+        B.limb(lx,0,z+.16,ft-.04,lw,lw+.02,cl,lerpw("th"+n,"sh"+n,k+.44,k-.44),step=.07,ch=.10)
         B.box((lx,-.12,.17),(lw+.05,1.24,.34),shoe,"ft"+n,b=.09);B.box((lx,-.12,.045),(lw+.09,1.30,.09),g("sole",'f4efe4'),"ft"+n,b=.03)
         if g("stripe"):
             for i in(-1,0,1):B.box((lx+x*(lw/2+.012),i*.16,(z+ft)/2+.05),(.02,.06,z-ft-.1),g("stripe"),lerpw("th"+n,"sh"+n,k+.28,k-.28))
@@ -120,23 +125,7 @@ def human(name,col,D,o):
     ob=B.obj(name,col,arm);face=make_face(name,col,arm,Vector(c),hd/2,g("brow",'3a2418'),g("face",{}))
     return arm,[ob,face]
 def make_face(name,col,arm,c,yf,brow,opt):
-    """лицо с формами: blink, angry, sad, open, smile, wide, lookL/R"""
-    def build(blink=0,angry=0,sad=0,op=0,smile=0,wide=0,look=0,lookz=0):
-        B=MB();y=c.y-yf-.012;ex,ez=.30,c.z+.08
-        for x in(-1,1):
-            h=(.34+.10*wide)*(1-.92*blink);B.box((x*ex,y,ez),(.30+.03*wide,.05,h),'fdfdf8',"head",b=0)
-            B.box((x*ex+look*.07,y-.03,ez+lookz*.07),(.145-.02*wide,.04,min(h*.98,.20)),'15131c',"head");B.box((x*ex+look*.07-.03,y-.052,ez+lookz*.07+.045*(1-blink)),(.045,.02,.05*(1-blink)+.001),'ffffff',"head")
-            B.box((x*ex,y-.035,ez+.27+.09*wide+.05*sad-.05*angry-.06*blink),(.34,.07,.085),brow,"head",(0,x*(.32*sad-.40*angry),0))
-        mz=c.z-.33;w=.30+.10*smile+.02*op;hh=.055+.28*op
-        B.box((0,y-.004,mz),(w,.05,hh),opt.get("lip",'4a1a20'),"head");B.box((0,y-.022,mz+hh*.5-.045*min(1,op*3)),(w*.82,.03,.07*min(1,op*3)+.001),'ffffff',"head");B.box((0,y-.022,mz-hh*.5+.05*min(1,op*3)),(w*.6,.03,.08*min(1,op*2.5)+.001),'e0606a',"head")
-        for x in(-1,1):B.box((x*(w/2+.02),y-.004,mz+.045*smile-.045*sad),(.07,.05,.06),opt.get("lip",'4a1a20'),"head",(0,-x*(.6*smile-.6*sad),0))
-        return B
-    B=build();o=B.obj(name+" лицо",col,arm);o.shape_key_add(name="Basis")
-    for k in("blink","angry","sad","op","smile","wide"):
-        s=o.shape_key_add(name=k);s.data.foreach_set("co",np.array(build(**{k:1}).v,np.float32).ravel());s.slider_max=1.5
-    for n,a in(("lookx",dict(look=1)),("lookz",dict(lookz=1))):
-        s=o.shape_key_add(name=n);s.slider_min=-1.5;s.slider_max=1.5;s.data.foreach_set("co",np.array(build(**a).v,np.float32).ravel())
-    return o
+    import sys,faces;return faces.human_face(sys.modules[__name__],name,col,arm,c,yf,brow,opt)
 # ------------------------------------------------ детали персонажей
 def hair_tufts(B,q,c,seed=1,front=True):
     r=random.Random(seed);t=q["top"];hw,hd=q["hw"],q["hd"]
@@ -209,23 +198,20 @@ SPEC=dict(
 def shorts(B): pass
 def dog(name,col,D):
     R=rest(D);arm=armature(name+" риг",D,col,[("head.lag","head"),("hips.lag","hips")]);B=MB();c,wt,br='e0ae6c','fbf8f0','7a4a2c';z=D["hipz"];zt=z+D["neck"];wz=z+D["waist"]
-    B.limb(0,0,z-.15,zt,1.9,1.25,lambda q:c,lambda p:(lambda t:{"chest":t,"hips":1-t})(smooth(wz-.38,wz+.34,p[2])),ch=.14)
-    B.box((0,-.635,z+.85),(1.1,.08,1.45),wt,lambda p:(lambda t:{"chest":t,"hips":1-t})(smooth(wz-.38,wz+.34,p[2])),b=.03);B.box((0,0,zt-.06),(2.0,1.35,.24),'e23b3b',"chest",b=.07);B.ball((0,-.74,zt-.2),(.17,.07,.17),'ffd04a',"chest",2)
+    B.limb(0,0,z-.15,zt,1.9,1.25,lambda q:c,lambda p:(lambda t:{"chest":t,"hips":1-t})(smooth(wz-.62,wz+.62,p[2])),ch=.14)
+    B.box((0,-.635,z+.85),(1.1,.08,1.45),wt,lambda p:(lambda t:{"chest":t,"hips":1-t})(smooth(wz-.62,wz+.62,p[2])),b=.03);B.box((0,0,zt-.06),(2.0,1.35,.24),'e23b3b',"chest",b=.07);B.ball((0,-.74,zt-.2),(.17,.07,.17),'ffd04a',"chest",2)
     for n,x in(("R",-1),("L",1)):
         s=R["ua"+n];e=R["fa"+n][2];h=e-D["fa"];X=x*1.28
-        B.limb(X,0,s[2]+.26,h,.66,.72,lambda q,h=h:wt if q<h+.62 else c,lerpw("ua"+n,"fa"+n,e+.26,e-.26),ch=.12)
-        for i in(-1,0,1):B.ball((X+i*.2,-.16,h+.03),(.14,.26,.17),wt,"fa"+n,2)
-        k=R["sh"+n][2];lx=x*.48;B.limb(lx,0,z+.1,.22,.84,.88,lambda q:c,lerpw("th"+n,"sh"+n,k+.2,k-.2),ch=.1);B.box((lx,-.18,.17),(.92,1.3,.34),wt,"ft"+n,b=.12)
-    hz=zt;H="head";w,d,h=2.0,1.7,1.75;cz=hz+h/2-.02;B.box((0,0,cz),(w,d,h),c,H,b=.18,seg=3);B.box((0,-d/2-.42,cz-.36),(1.25,.95,.80),wt,H,b=.13,seg=3);B.box((0,-d/2-.92,cz-.03),(.52,.28,.34),'221c22',H,b=.09)
-    B.box((0,-d/2-.91,cz-.45),(.05,.03,.42),'221c22',H)
+        B.limb(X,0,s[2]+.26,h,.66,.72,lambda q,h=h:wt if q<h+.62 else c,armw(n,e,h),step=.07,ch=.12)
+        for i in(-1,0,1):B.ball((X+i*.2,-.16,h+.03),(.14,.26,.17),wt,"hd"+n,2)
+        k=R["sh"+n][2];lx=x*.48;B.limb(lx,0,z+.1,.22,.84,.88,lambda q:c,lerpw("th"+n,"sh"+n,k+.3,k-.3),step=.07,ch=.1);B.box((lx,-.18,.17),(.92,1.3,.34),wt,"ft"+n,b=.12)
+    hz=zt;H="head";w,d,h=2.0,1.7,1.75;cz=hz+h/2-.02;B.box((0,0,cz),(w,d,h),c,H,b=.18,seg=3);B.box((0,-d/2-.42,cz-.42),(1.25,.95,.66),wt,H,b=.13,seg=3);B.box((0,-d/2-.92,cz-.03),(.52,.28,.34),'221c22',H,b=.09)
+    B.box((0,-d/2-.91,cz-.42),(.05,.03,.36),'221c22',H)
     for x in(-1,1):
-        B.box((x*.24,-d/2-.91,cz-.62),(.44,.03,.05),'221c22',H,(0,-x*.35,0));B.ball((x*.52,-d/2-.03,cz+.40),(.36,.10,.36),br if x>0 else c,H,3);B.ball((x*.52,-d/2-.08,cz+.40),(.28,.10,.28),'ffffff',H,3);B.ball((x*.48,-d/2-.16,cz+.40),(.16,.07,.17),'17131a',H,3);B.ball((x*.48-.05,-d/2-.22,cz+.47),(.05,.03,.05),'ffffff',H,2)
-        B.box((x*.52,-d/2-.05,cz+.84),(.40,.10,.09),br,H,(0,x*.18,0))
         def ew(p,top=cz+.75): t=smooth(top,top-1.2,p[2]);return {"head":1-t,"head.lag":t}
         B.limb(x*(w/2+.17),0,cz+.86,cz-.95,.32,1.0,lambda q:br,ew,ch=.1)
-    B.box((.08,-d/2-.80,cz-1.0),(.32,.14,.62),'ff7f98',{"head":.5,"head.lag":.5},(.1,0,0),b=.06)
     for i in range(5):B.ball((0,.7+.16*i,z+.25+.24*i),(.17,.17,.2),c if i<4 else wt,{"hips":1-i*.22,"hips.lag":i*.22},2)
-    return arm,[B.obj(name,col,arm)]
+    import sys,faces;return arm,[B.obj(name,col,arm),faces.dog_face(sys.modules[__name__],name,col,arm,zt,z)]
 def monster(name,col,D):
     """мохнатый монстр: своё лицо, янтарные рога, четыре глаза; шерсть с отставанием"""
     ex=[(b+".lag",b) for b in BONES]+[("jaw","head")]
@@ -235,15 +221,15 @@ def monster(name,col,D):
     B.limb(0,0,z-.35,zt+.1,2.15,1.5,lambda q:dk,cw,ch=.4,taper=lambda q:.92+.16*smooth(z,zt,q))
     parts=[]
     for n,x in(("R",-1),("L",1)):
-        s=R["ua"+n];e=R["fa"+n][2];h=e-D["fa"];X=x*1.32;wa=lerpw("ua"+n,"fa"+n,e+.35,e-.35);B.limb(X,0,s[2]+.32,h,.72,.76,lambda q:dk,wa,ch=.18,taper=lambda q,e=e:1.05-.25*smooth(s[2],h,q))
-        parts.append((X,0,s[2]+.3,h+.25,.38,wa,150))
-        B.box((X,-.05,h-.08),(.74,.6,.5),md,"fa"+n,b=.15)
+        s=R["ua"+n];e=R["fa"+n][2];h=e-D["fa"];X=x*1.32;wa=armw(n,e,h,.55);B.limb(X,0,s[2]+.32,h,.72,.76,lambda q:dk,wa,ch=.18,taper=lambda q,e=e:1.05-.25*smooth(s[2],h,q))
+        parts.append((X,0,s[2]+.3,h+.25,.38,wa,190))
+        B.box((X,-.05,h-.08),(.74,.6,.5),md,"hd"+n,b=.15)
         for i in range(4):
-            fx=X+(i-1.5)*.21;B.cone((fx,-.12,h-.25),(fx+(i-1.5)*.05,-.22,h-.55),.12,.09,md,"fa"+n,k=6);B.cone((fx+(i-1.5)*.05,-.22,h-.52),(fx+(i-1.5)*.08,-.42,h-1.05),.10,.005,'fff1cf',"fa"+n,k=6)
-        k=R["sh"+n][2];lx=x*.55;wl=lerpw("th"+n,"sh"+n,k+.3,k-.3);B.limb(lx,0,z+.1,.25,.86,.9,lambda q:dk,wl,ch=.2);parts.append((lx,0,z+.1,.55,.44,wl,150))
+            fx=X+(i-1.5)*.21;B.cone((fx,-.12,h-.25),(fx+(i-1.5)*.05,-.22,h-.55),.12,.09,md,"hd"+n,k=6);B.cone((fx+(i-1.5)*.05,-.22,h-.52),(fx+(i-1.5)*.08,-.42,h-1.05),.10,.005,'fff1cf',"hd"+n,k=6)
+        k=R["sh"+n][2];lx=x*.55;wl=lerpw("th"+n,"sh"+n,k+.6,k-.6);B.limb(lx,0,z+.1,.25,.86,.9,lambda q:dk,wl,ch=.2);parts.append((lx,0,z+.1,.55,.44,wl,200))
         B.box((lx,-.2,.2),(.95,1.35,.4),md,"ft"+n,b=.15)
         for i in range(3):B.cone((lx+(i-1)*.29,-.78,.2),(lx+(i-1)*.31,-1.2,.05),.13,.01,'fff1cf',"ft"+n,k=6)
-    parts.append((0,0,zt+.25,z-.45,1.0,cw,620))
+    parts.append((0,0,zt+.25,z-.45,1.0,cw,720))
     for x in(-1,1):   # наплечная шерсть
         for i in range(70):
             t=r.uniform(0,2*math.pi);rr=r.uniform(.05,.42);p=Vector((x*1.30+math.cos(t)*rr,math.sin(t)*rr,zt-.02+.10*(1-rr)));o_=Vector((math.cos(t)+x*.6,math.sin(t),.25)).normalized();L=r.uniform(.35,.6);sd=o_.cross(Vector((0,0,1))).normalized()*.10;b_="ua"+("R" if x<0 else "L");tip=p+o_*L*.8-Vector((0,0,L*.7))
@@ -268,9 +254,6 @@ def monster(name,col,D):
         P=[(.72,0,.42),(1.25,.02,.52),(1.62,-.02,.92),(1.62,-.10,1.45),(1.42,-.2,1.85)];Q=[.27,.23,.17,.10,.01]
         for i in range(4):
             A,C=P[i],P[i+1];B.cone((x*A[0],A[1],cz+A[2]),(x*C[0],C[1],cz+C[2]),Q[i],Q[i+1],['c9781f','e09a2c','f3bd55','ffe6a8'][i],H,k=9,sm=False);B.ball((x*A[0],A[1],cz+A[2]),(Q[i]*1.05,)*3,'b56a1a',H,1,sm=False)
-        for ex_,ez,s in((.40,.18,.27),(.74,.42,.15)):
-            y=-.86 if s>.2 else -.72;B.ball((x*ex_,y+.03,cz+ez),(s*1.18,.12,s*1.12),'0a0610',H,2);B.ball((x*ex_,y-.03,cz+ez),(s,.12,s*.92),'ffc02e',H,3,m=1);B.ball((x*ex_*.96,y-.135,cz+ez),(s*.22,.05,s*.62),'1a0800',H,2)
-        B.box((x*.42,-.95,cz+.47),(.66,.18,.17),'120a1c',H,(0,-x*.40,0),b=.04)
     # пасть
     B.box((0,-.80,cz-.42),(1.30,.30,.36),'14060f',H,b=.08)
     J="jaw"
@@ -280,4 +263,4 @@ def monster(name,col,D):
     for i in range(9):
         x=-.6+i*.15;l=.30+.12*(i%2);B.cone((x,-.96+.25*x*x,cz-.28),(x,-1.0+.25*x*x,cz-.28-l),.085,.004,'fffbe8',H,k=6);
         if i%2 or 1:B.cone((x+.07,-.95+.25*x*x,cz-.62),(x+.07,-1.0+.25*x*x,cz-.62+l*.8),.08,.004,'fffbe8',J,k=6)
-    return arm,[B.obj(name,col,arm)]
+    import sys,faces;return arm,[B.obj(name,col,arm),faces.monster_face(sys.modules[__name__],name,col,arm,cz)]

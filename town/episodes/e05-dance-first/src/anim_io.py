@@ -23,8 +23,8 @@ def bake(arm,fr,poses,lag=3,jaw=None,cont=None):
             full=M@rm.to_3x3().to_4x4();b_=ri@full
             l,q,_=b_.decompose()
             if last and last.dot(q)<0:q.negate()
-            last=q.copy();L.append(l);Q.append(q);S.append(k if not b.endswith(".lag") and base!="jaw" else 1)
-        for path,arr,m in(("location",np.array([x[:] for x in L]),3),("rotation_quaternion",np.array([x[:] for x in Q]),4),("scale",np.stack([np.ones(n),np.array(S),np.ones(n)],1),3)):
+            last=q.copy();L.append(l);Q.append(q);S.append(k)
+        for path,arr,m in(("location",np.array([x[:] for x in L]),3),("rotation_quaternion",np.array([x[:] for x in Q]),4),("scale",np.stack([1/np.sqrt(np.array(S)) if b in("chest","head") else np.ones(n),np.array(S),1/np.sqrt(np.array(S)) if b in("chest","head") else np.ones(n)],1),3)):
             dp=f'pose.bones["{b}"].{path}'
             for c in range(m): addkeys(act,dp,c,fr,arr[:,c],b)
     slot(arm)

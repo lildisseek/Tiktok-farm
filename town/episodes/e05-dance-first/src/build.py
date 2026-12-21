@@ -191,8 +191,8 @@ def bonechild(o,arm,bone):
     pb=arm.data.bones[bone];o.parent=arm;o.parent_type='BONE';o.parent_bone=bone;o.matrix_parent_inverse=(pb.matrix_local@Matrix.Translation((0,pb.length,0))).inverted()
 phone={}
 for n in("hero","courier"):
-    D=E["DIM"]["human"];h=D["hipz"]+D["shz"]-D["ua"]-D["fa"];Q=MB();Q.box((-1.34,-.55,h-.05),(1.15,.62,.12),'15151c',b=.03);Q.box((-1.34,-.55,h-.12),(1.0,.52,.03),'8fe0ff',m=1);o=Q.obj("Телефон",cP);bonechild(o,ACT[n][0],"faR");phone[n]=o
-Q=MB();D=E["DIM"]["human"];h=D["hipz"]+D["shz"]-D["ua"]-D["fa"];[Q.box((-.9+x_,-.62+y_,h+.05),d__,'9be02e',r=(.5,0,0),b=.04) for x_,y_,d__ in((0,-.55,(1.5,.12,.2)),(0,.55,(1.5,.12,.2)),(-.7,0,(.12,1.2,.2)),(.7,0,(.12,1.2,.2)))];Q.box((-.9,-1.38,h-.25),(1.25,.6,.08),'8cd024',r=(.5,0,0),b=.03);visor=Q.obj("Козырёк",cP);bonechild(visor,ACT["hero"][0],"faR")
+    D=E["DIM"]["human"];h=D["hipz"]+D["shz"]-D["ua"]-D["fa"];Q=MB();Q.box((-1.34,-.55,h-.05),(1.15,.62,.12),'15151c',b=.03);Q.box((-1.34,-.55,h-.12),(1.0,.52,.03),'8fe0ff',m=1);o=Q.obj("Телефон",cP);bonechild(o,ACT[n][0],"hdR");phone[n]=o
+Q=MB();D=E["DIM"]["human"];h=D["hipz"]+D["shz"]-D["ua"]-D["fa"];[Q.box((-.9+x_,-.62+y_,h+.05),d__,'9be02e',r=(.5,0,0),b=.04) for x_,y_,d__ in((0,-.55,(1.5,.12,.2)),(0,.55,(1.5,.12,.2)),(-.7,0,(.12,1.2,.2)),(.7,0,(.12,1.2,.2)))];Q.box((-.9,-1.38,h-.25),(1.25,.6,.08),'8cd024',r=(.5,0,0),b=.03);visor=Q.obj("Козырёк",cP);bonechild(visor,ACT["hero"][0],"hdR")
 CAP={}
 for n in("cop","courier"):
     Q=MB();q=dict(top=0,hd=1.24,hw=1.3)
@@ -245,11 +245,9 @@ for q in HALL:
         if len(obs)>1:
             kb=obs[1].data.shape_keys
             if not kb.animation_data:kb.animation_data_create();kb.animation_data.action=bpy.data.actions.new(w_+" мимика")
-            fc_=a["face"];act=kb.animation_data.action;speak=fc_.get("op",0)
-            for k_ in("angry","sad","smile","wide","lookx","lookz"):A.addkeys(act,f'key_blocks["{k_}"].value',0,[f0],[fc_.get(k_,0)])
-            op=np.full(n,speak);
-            if speak>.6: op=speak*(.75+.35*np.sin(np.arange(n)*1.3))
-            A.addkeys(act,'key_blocks["op"].value',0,fr,op);A.addkeys(act,'key_blocks["blink"].value',0,fr,[1. if x in blink else 0. for x in fr])
+            act=kb.animation_data.action
+            for k_,v_ in a["face"].items():
+                if k_ in kb.key_blocks:A.addkeys(act,f'key_blocks["{k_}"].value',0,fr,v_)
     # камера
     c=q["cam"];e=u*u*(3-2*u)*.5+u*.5
     if c.get("ease"):e=np.clip(u/c["ease"],0,1);e=1-(1-e)**2;e=e*.86+.14*u

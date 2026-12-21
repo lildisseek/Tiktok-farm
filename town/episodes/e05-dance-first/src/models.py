@@ -126,7 +126,7 @@ def make_face(name,col,arm,c,yf,brow,opt):
         for x in(-1,1):
             h=(.34+.10*wide)*(1-.92*blink);B.box((x*ex,y,ez),(.30+.03*wide,.05,h),'fdfdf8',"head",b=0)
             B.box((x*ex+look*.07,y-.03,ez+lookz*.07),(.145-.02*wide,.04,min(h*.98,.20)),'15131c',"head");B.box((x*ex+look*.07-.03,y-.052,ez+lookz*.07+.045*(1-blink)),(.045,.02,.05*(1-blink)+.001),'ffffff',"head")
-            B.box((x*ex,y-.035,ez+.27+.09*wide+.05*sad-.05*angry-.06*blink),(.34,.07,.085),brow,"head",(0,x*(.34*angry-.32*sad),0))
+            B.box((x*ex,y-.035,ez+.27+.09*wide+.05*sad-.05*angry-.06*blink),(.34,.07,.085),brow,"head",(0,x*(.32*sad-.40*angry),0))
         mz=c.z-.33;w=.30+.10*smile+.02*op;hh=.055+.28*op
         B.box((0,y-.004,mz),(w,.05,hh),opt.get("lip",'4a1a20'),"head");B.box((0,y-.022,mz+hh*.5-.045*min(1,op*3)),(w*.82,.03,.07*min(1,op*3)+.001),'ffffff',"head");B.box((0,y-.022,mz-hh*.5+.05*min(1,op*3)),(w*.6,.03,.08*min(1,op*2.5)+.001),'e0606a',"head")
         for x in(-1,1):B.box((x*(w/2+.02),y-.004,mz+.045*smile-.045*sad),(.07,.05,.06),opt.get("lip",'4a1a20'),"head",(0,-x*(.6*smile-.6*sad),0))
@@ -220,7 +220,7 @@ def dog(name,col,D):
     B.box((0,-d/2-.91,cz-.45),(.05,.03,.42),'221c22',H)
     for x in(-1,1):
         B.box((x*.24,-d/2-.91,cz-.62),(.44,.03,.05),'221c22',H,(0,-x*.35,0));B.ball((x*.52,-d/2-.03,cz+.40),(.36,.10,.36),br if x>0 else c,H,3);B.ball((x*.52,-d/2-.08,cz+.40),(.28,.10,.28),'ffffff',H,3);B.ball((x*.48,-d/2-.16,cz+.40),(.16,.07,.17),'17131a',H,3);B.ball((x*.48-.05,-d/2-.22,cz+.47),(.05,.03,.05),'ffffff',H,2)
-        B.box((x*.52,-d/2-.05,cz+.84),(.40,.10,.09),br,H,(0,x*-.2,0))
+        B.box((x*.52,-d/2-.05,cz+.84),(.40,.10,.09),br,H,(0,x*.18,0))
         def ew(p,top=cz+.75): t=smooth(top,top-1.2,p[2]);return {"head":1-t,"head.lag":t}
         B.limb(x*(w/2+.17),0,cz+.86,cz-.95,.32,1.0,lambda q:br,ew,ch=.1)
     B.box((.08,-d/2-.80,cz-1.0),(.32,.14,.62),'ff7f98',{"head":.5,"head.lag":.5},(.1,0,0),b=.06)
@@ -270,7 +270,7 @@ def monster(name,col,D):
             A,C=P[i],P[i+1];B.cone((x*A[0],A[1],cz+A[2]),(x*C[0],C[1],cz+C[2]),Q[i],Q[i+1],['c9781f','e09a2c','f3bd55','ffe6a8'][i],H,k=9,sm=False);B.ball((x*A[0],A[1],cz+A[2]),(Q[i]*1.05,)*3,'b56a1a',H,1,sm=False)
         for ex_,ez,s in((.40,.18,.27),(.74,.42,.15)):
             y=-.86 if s>.2 else -.72;B.ball((x*ex_,y+.03,cz+ez),(s*1.18,.12,s*1.12),'0a0610',H,2);B.ball((x*ex_,y-.03,cz+ez),(s,.12,s*.92),'ffc02e',H,3,m=1);B.ball((x*ex_*.96,y-.135,cz+ez),(s*.22,.05,s*.62),'1a0800',H,2)
-        B.box((x*.42,-.95,cz+.47),(.62,.16,.14),'120a1c',H,(0,x*.38,0),b=.04)
+        B.box((x*.42,-.95,cz+.47),(.66,.18,.17),'120a1c',H,(0,-x*.40,0),b=.04)
     # пасть
     B.box((0,-.80,cz-.42),(1.30,.30,.36),'14060f',H,b=.08)
     J="jaw"

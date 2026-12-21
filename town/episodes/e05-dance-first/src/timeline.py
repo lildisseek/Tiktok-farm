@@ -1,0 +1,142 @@
+"""Хронометраж: озвучка → планы → клипы актёров и камеры. Пишет ep.pkl для Blender и ep.json для звука и титров."""
+import json,pickle,subprocess,os,numpy as np
+import dances as d
+VO="/home/claude/tiktok-farm/creatives/town-e05-dance-first/voice/";SP=1.15;FPS=30
+W={f:json.load(open(VO+f"{f}.json"))["words"] for f in("01","02","03","04","05","06","07","08","09")}
+voice=[];shots=[];T=0.
+def add(name,vo=None,pre=.05,post=.10,dur=None,clip=None,**k):
+    """vo: список (файл, слово_с, слово_по, пауза перед)"""
+    global T
+    t=T+pre
+    for f,a,b,gap in vo or []:
+        w=W[f][a:b+1];s=w[0]["startMs"]/1000;e=w[-1]["endMs"]/1000;t+=gap
+        voice.append(dict(at=t,file=f,s=max(0,s-.04),e=e+.05,words=[dict(t=x["text"],a=t+(x["startMs"]/1000-s)/SP,b=t+(x["endMs"]/1000-s)/SP) for x in w]));t+=(e-s)/SP
+    D=(t+post-T) if dur is None else dur
+    if clip: D=d.SPAN[clip][1]-d.SPAN[clip][0]
+    n=max(4,round(D*FPS));a=round(T*FPS);k.update(name=name,f0=a+1,n=n,t=a/FPS,dur=n/FPS,clip=clip,voend=t-T);shots.append(k);T=(a+n)/FPS
+def seq(*k): return track_(k)
+def track_(k): return d.track(list(k))
+HU=dict(Rx=-1.75,Ry=-.3,Rz=6.3,Lx=1.75,Ly=-.3,Lz=6.3)          # руки вверх
+DN=dict(Rx=-1.45,Ry=-.1,Rz=2.57,Lx=1.45,Ly=-.1,Lz=2.57)
+def breath(base,hz=.035,f=1.1,**w):
+    b=dict(base)
+    def g(t):
+        o=dict(d.BASE);o.update(b);o["hyaw"]=.55*o["yaw"];o["hpit"]=.35*o["pit"];o["hrol"]=-.25*o["rol"];q=np.sin(t*2*np.pi*f);o["hz"]+=hz*q-hz
+        for h in("Rz","Lz"):o[h]+=hz*2*q
+        return o
+    return g
+shake=lambda base:breath(base,.05,5)
+# монстр в позе: нависает
+LO=dict(pit=16,np=22,Rx=-2.4,Ry=-.6,Rz=2.6,Lx=2.4,Ly=-.6,Lz=2.6,rx=-.9,lx=.9,ko=.5,hz=-.12)
+mon_idle=breath(LO,.05,.45)
+mon_up=seq((0,dict(LO,Rz=3)),(.35,dict(Rx=-3.3,Ry=-.3,Rz=6.6,Lx=3.3,Ly=-.3,Lz=6.6,pit=4,np=16,hz=0)),(1.2,dict(Rx=-3.5,Rz=6.9,Lx=3.5,Lz=6.9,rol=4)),(2.2,dict(rol=-4)))
+# сцена: танцор в (0,0); арка y=9, ратуша y=20, монстр y=36 масштаб 8
+MZ=8.;MP=(0,36,0);HEAD=(0,36-1.6*MZ*.9,5.74*MZ)
+def mon(p=mon_idle,loc=MP,rz=0,jaw=None,look=None,**k): return dict(who="monster",loc=loc,rz=rz,sc=MZ,pose=p,jaw=jaw or(lambda t:.12+.06*np.sin(t*4)),**k)
+def A(who,p,loc=(0,0,.12),rz=0,sc=1,face=None,**k): return dict(who=who,pose=p,loc=loc,rz=rz,sc=sc,face=face or {},**k)
+def dance(who,slow=1): a=d.SPAN[who][0];return lambda t:d.CLIPS[who](a+t)
+def claw(tip,frm,t0=0,t1=.35,hold=.06): return dict(tip=tip,frm=frm,t0=t0,t1=t1,hold=hold)
+C=lambda p0,l0,p1,l1,f0=35,f1=None,**k:dict(p0=p0,l0=l0,p1=p1,l1=l1,f0=f0,f1=f1 or f0,**k)
+bg=mon()
+# 1. хук: город сверху, монстр танцует
+def m1(t): return d.CLIPS["monster"](t*.66/1.18 if t<1.18 else .66+(t-1.18))
+D1=1.18+3.19
+add("Хук",[("01",0,2,0)],pre=.02,dur=D1,aerial=1,actors=[dict(mon(m1,(0,6,0)),jaw=lambda t:.25+.2*abs(np.sin(t*5.6)))],cam=C((0,-118,58),(0,6,25),(0,-88,46),(0,6,23),30,30,ease=1.18/D1),drop=("monster",1.18))
+add("Монстр первым",[("02",0,2,0)],post=.05,actors=[mon(mon_up)],crowd=1,cam=C((1.5,-31,1.6),(0,20,21),(0.5,-27,1.9),(0,22,24),21))
+P=dict(DN,Rx=-1.0,Ry=-1.0,Rz=4.4,Lx=1.0,Ly=-1.0,Lz=4.4,pit=-8,np=-22)
+add("Коготь",[("02",3,9,0)],actors=[bg,A("local",shake(dict(DN,np=-24,Rx=-1.9,Rz=3.6,Lx=1.9,Lz=3.6)),(0.2,-12.6,0),rz=180,face=dict(wide=1))],crowd=3,claw=claw((0.4,-10.6,7.7),(5,8,28),.1,.75),cam=C((-2.6,-22,2.2),(.6,0,10.5),(-1.6,-20.4,2.4),(.5,0,9),24))
+bad=seq(*[(i*.22,dict(Rx=-2.4,Rz=5.6 if i%2 else 3.0,Ry=-.4,Lx=2.4,Ly=-.4,Lz=3.0 if i%2 else 5.6,rol=9*(-1)**i,hz=-.28*(i%2),yaw=10*(-1)**i,ko=.6)) for i in range(12)])
+add("Не перетанцуешь",[("02",10,12,0)],post=.02,actors=[bg,A("local",bad,face=dict(wide=.8,sad=1,op=.3))],cam=C((0,-12,3.2),(0,4,4.6),(0,-10.6,3.2),(0,4,4.5),28))
+fly=lambda who,rz=0:A(who,shake(dict(HU,rol=25,ko=.7,rz=.4,lz=.9)),lambda t,D:(2.4*(1-min(1,t/(D*.62))),HEAD[1]-7+9.0*min(1,t/(D*.62))**2,HEAD[2]-15*(1-min(1,t/(D*.62)))**1.5-7.0),face=dict(wide=1,op=1),hide_at=.66,sc=1.15,spin=1)
+gulp=lambda t,D:(.70 if t<D*.60 else max(0,.70-(t-D*.60)*9))+(0.25*max(0,np.sin((t-D*.72)*22)) if t>D*.72 else 0)
+face_cam=lambda dx=0,z=0,y=-25:C((dx*1.0,HEAD[1]+y,HEAD[2]-6+z),(0,HEAD[1],HEAD[2]-.6),(dx*.7,HEAD[1]+y+3.5,HEAD[2]-5+z),(0,HEAD[1],HEAD[2]-.2),34)
+face_pose=lambda **k:breath(dict(LO,pit=10,np=12,**k),.04,.8)
+add("Ужин",[("02",14,15,0)],post=.28,actors=[dict(mon(lambda t:dict(face_pose()(t),np=-8+18*min(1,max(0,t-.62)*6))),jawD=gulp),fly("local")],cam=face_cam(3),sfx="gulp",flakes=0)
+def call(who,vo,pose,faceo,x=0,y=-1.5,cam=None,post=.10,extra=(),**k):
+    add("Коготь: "+who,vo,post=post,actors=[bg,A(who,pose,(x,y,.12),face=faceo)]+list(extra),claw=claw((x+.7,y-1.6,8.1),(6,14,24),0,.32),cam=cam or C((-1.8,-13.5,1.3),(.3,3,7.6),(-1.5,-12.4,1.4),(.3,3,7.4),25),**k)
+def dn(who,name,cam,faceo,drop=True,**k): add("Танец: "+name,clip=who,actors=[bg,A(who,dance(who),face=faceo)],cam=cam,drop=(who,0),**k)
+call("surgeon",[("03",0,2,0)],shake(dict(HU,np=-10)),dict(wide=1),extra=[A("gran",shake(dict(DN,np=-15)),(4.6,2,.12),face=dict(wide=.6))])
+dn("surgeon","хирург",C((.4,-13.5,3.3),(.4,2,3.1),(.6,-12.6,3.0),(.6,2,2.7),27),dict(angry=.3))
+nod=lambda t:dict(face_pose()(t),np=12+13*max(0,np.sin(t*9))) 
+add("Зачёт",[("04",0,0,0)],actors=[dict(mon(nod),jaw=lambda t:.35)],cam=face_cam(-4,1))
+slip=seq((0,dict(DN,Rx=-2.3,Rz=4.4,Lx=2.3,Lz=4.4)),(.22,dict(hz=-.25,rol=8,ko=.6,Rz=5.4)),(.44,dict(rol=-8,Rz=3.6,Lz=5.4)),(.66,dict(rol=8,hz=-.1,Rz=5.4,Lz=3.6)),(.95,dict(rol=-4,Rx=-2.5,Lx=2.5,Rz=5,Lz=5,hz=0)),
+ (1.15,dict(pit=-35,hpit=-25,rz=1.2,ry=-1.6,lz=.9,ly=-1.4,hz=.25,Rx=-2.6,Rz=6,Lx=2.6,Lz=6,Ry=0,Ly=0,np=10)),(1.38,dict(pit=-84,hpit=-80,hz=-1.6,hy=.6,rz=2.4,ry=-2.0,lz=2.2,ly=-2.1,Rx=-2.7,Ry=2.2,Rz=1.4,Lx=2.7,Ly=2.2,Lz=1.4)),(1.52,dict(pit=-90,hpit=-90,hz=-2.2,rz=1.8,ry=-2.2,lz=1.2,ly=-2.5,Rz=.45,Lz=.45)),(1.66,dict(hz=-2.0,rz=1.3)),(1.85,dict(hz=-2.22,rz=.3,ry=-2.6,lz=.25,ly=-2.7)),(4,dict()))
+add("Петрович",[("04",1,3,0)],post=.12,actors=[bg,A("cop",slip,face=dict(wide=.9,op=.5))],cam=C((1.5,-13.5,2.6),(0,2,3.2),(1.0,-11.8,2.6),(0,2,2.5),27),sfx="slip",sfxt=1.42)
+add("Минус Петрович",[("04",4,5,0)],post=.12,actors=[bg],cap=("cop",.0),claw=claw((.9,.2,2.2),(3,3,16),.25,.65),cam=C((-3,-9,2.6),(0,2,1.2),(-2.4,-7.6,2.2),(0,1.2,.9),32))
+flex=dict(Rx=-2.0,Ry=-.3,Rz=5.9,Lx=2.0,Ly=-.3,Lz=5.9,Rex=-2.6,Rey=-.2,Rez=4.6,Lex=2.6,Ley=-.2,Lez=4.6,ew=1,np=-6)
+call("body",[("04",6,8,0)],breath(flex,.05,2.2),dict(smile=1,angry=.4))
+dn("body","качок",C((-2.6,-11.6,1.9),(.2,2,3.9),(-1.6,-11.0,2.0),(.2,2,3.8),27),dict(smile=.7,angry=.4))
+tilt=lambda t:dict(face_pose()(t),nr=14*np.sin(min(1,t/.7)*np.pi*.5),np=10+14*max(0,np.sin((t-1.1)*8))*(t>1.1))
+add("Десять из десяти",[("05",0,5,0)],actors=[dict(mon(tilt),jaw=lambda t:.15+.5*(t>1.05))],cam=face_cam(4,0,-27))
+call("dog",[("05",6,8,0)],breath(dict(DN,Rz=1.7,Lz=1.7,np=-14),.04,2.6),{},cam=C((-1.7,-12.2,1.2),(.3,3,6.6),(-1.4,-11.2,1.3),(.3,3,6.4),25))
+dn("dog","пёс",C((1.0,-12.4,2.6),(.1,2,3.0),(.2,-11.4,2.5),(.1,2,2.9),29),{})
+call("gran",[("06",0,2,0)],shake(dict(DN,np=-12)),dict(wide=1,op=.3))
+dn("gran","бабуля",C((-1.6,-13.2,2.8),(0,2,3.5),(-.7,-12.2,2.7),(.1,2,3.4),28),dict(op=.25,wide=.4))
+wob=seq((0,dict(DN,Rx=-2.3,Rz=4.6,Lx=2.3,Lz=4.6)),(.25,dict(rol=12,hx=.25,Rz=5.6,Lz=3.6)),(.5,dict(rol=-14,hx=-.3,hz=-.3,Rz=3.5,Lz=5.8,ko=.7)),(.72,dict(rol=16,hx=.35,hz=-.6,Rz=5.8,Lz=3.4)),(1.0,dict(rol=24,hx=.5,hz=-1.2,Rz=6,Lz=2.6,ko=1.3)),(3,dict()))
+add("Колено",[("07",0,1,0)],actors=[bg,A("gran",wob,face=dict(wide=1,op=.7,sad=1))],cam=C((1.8,-11,2.4),(0,2,3.2),(1.4,-9.4,2.5),(.2,2,2.9),29),sfx="crack",sfxt=.42)
+add("Ням",[("07",2,2,.12)],pre=.25,post=.30,actors=[dict(mon(lambda t:dict(face_pose()(t),np=-8+18*min(1,max(0,t-.62)*6))),jawD=gulp),fly("gran")],cam=face_cam(-3),sfx="gulp")
+hold=dict(DN,Rx=-.45,Ry=-1.15,Rz=3.25,Lx=.45,Ly=-1.15,Lz=3.25,np=24)
+add("Бабуля",[("07",3,3,0)],post=.25,actors=[bg,A("hero",breath(hold,.03,.7),(0,-2,.12),face=dict(sad=1,lookz=-1))],visor=1,cam=C((0,-9.8,4.4),(0,0,3.7),(0,-9.0,4.6),(0,0,3.8),33))
+think=seq((0,dict(DN,np=14)),(.55,dict(np=14)),(.75,dict(np=-4,yaw=-6,Rx=-.35,Ry=-1.05,Rz=4.35)),(3,dict(yaw=-9)))
+add("Дошло",[("07",4,8,0)],actors=[bg,A("hero",think,(0,-2,.12),face=dict(angry=.7,smile=-.0))],cam=C((1.5,-7.6,5.2),(0,0,5.2),(1.0,-6.4,5.3),(0,0,5.4),36))
+scan=lambda t:dict(face_pose()(t),ny=26*np.sin(t*3.1),nr=8*np.sin(t*3.1+.5))
+add("Не наугад",[("07",9,12,0)],actors=[mon(scan,jaw=lambda t:.1)],cam=face_cam(0,2,-23))
+film=dict(DN,Rx=-1.15,Ry=-1.75,Rz=4.75,Lx=1.9,Lz=5.0,Ly=-.3,np=-6)
+add("Снимает",[("07",13,20,0)],post=.02,actors=[bg,A("courier",breath(film,.05,2.4),(0,-1.5,.12),face=dict(smile=1,op=.3)),A("body",shake(dict(DN,np=-10)),(-4.6,1.5,.12),face=dict(wide=.6))],phone="courier",claw=claw((.8,-3.2,8.0),(6,14,24),.75,1.25),cam=C((-1.9,-13.2,1.4),(.2,3,7.2),(-1.2,-11.2,2.0),(.1,2,6.0),26))
+dn("courier","курьер",C((-1.2,-12.2,2.9),(0,2,3.5),(-.7,-11.4,2.9),(0,2,3.4),28),dict(wide=1,op=.5))
+add("Кепка курьера",dur=.55,actors=[bg],cap=("courier",.0),cam=C((-3,-8.4,2.4),(0,1.4,1.0),(-2.6,-7.6,2.2),(0,1.2,.8),32),sfx="gulp2")
+shout=lambda t:dict(breath(dict(HU,Rx=-2.6,Lx=2.6,Rz=5.9,Lz=5.9,pit=-6,np=-8),.10,3.2)(t))
+add("Заорал",[("08",0,4,0)],post=.03,actors=[bg,A("hero",shout,(0,-1,.12),face=dict(op=1,angry=.7))],cam=C((2.6,-15,1.0),(0,6,9.5),(1.7,-13.2,1.1),(0,6,8.6),23))
+shout2=seq((0,dict(HU,Rx=-1.3,Ry=-1.0,Rz=4.9,Lx=1.3,Ly=-1.0,Lz=4.9,pit=12,np=-14)),(.25,dict(Rx=-2.5,Lx=2.5,Rz=5.7,Lz=5.7,Ry=-.5,Ly=-.5,pit=16)),(.55,dict(Rz=4.8,Lz=4.8,pit=6)),(.8,dict(Rz=5.9,Lz=5.9,pit=17)),(1.3,dict(Rz=5.1,Lz=5.1,pit=10)),(2.5,dict()))
+add("Уберите",[("08",5,6,0)],actors=[bg,A("hero",shout2,(0,-1,.12),face=dict(op=1.25,angry=1,wide=.3))],cam=C((0,-8.4,3.9),(0,0,4.7),(0,-6.6,4.3),(0,0,5.0),31))
+add("Все убрали",[("08",7,8,.05)],post=.06,actors=[],crowd=2,cam=C((0,3,8.5),(0,-22,2.4),(0,0,7.8),(0,-22,2.2),27))
+oops=seq((0,dict(DN,Rx=-1.15,Ry=-1.7,Rz=4.5,Lx=1.45)),(.5,dict()),(.68,dict(np=14,hz=-.12,Rz=4.2)),(2,dict(Rz=4.1)))
+add("Кроме меня",[("08",9,10,.05)],post=.22,actors=[bg,A("hero",oops,(0,-1,.12),face=dict(wide=1,op=.35,sad=.6))],phone="hero",cam=C((-.6,-9.4,3.9),(0,0,4.1),(-.4,-7.8,4.4),(0,0,4.7),33))
+call("hero",[("08",11,14,0)],shake(dict(DN,Rx=-1.3,Rz=2.9,np=-24)),dict(wide=1,op=.4,sad=1))
+def nightp(t): o=dict(d.CLIPS["hero"](49.40+(t*1.0)%2.6));return o
+add("Ночь",[("08",15,20,0)],night=1,actors=[A("hero",nightp,face=dict(angry=.3,smile=.4))],cam=C((-4.2,-15,1.6),(0,4,6.6),(-3.0,-13.6,1.8),(0,4,6.0),24))
+dn("hero","я",C((.9,-12.8,2.7),(.1,2,3.5),(.3,-11.4,2.8),(.1,2,3.5),28),dict(angry=.4,smile=.9,op=.2))
+grin=lambda t:dict(face_pose()(t),np=8-6*min(1,t),nr=-8*min(1,t*1.4))
+add("Улыбнулся",[("09",0,1,0)],post=.15,actors=[dict(mon(grin),jaw=lambda t:.1+.55*min(1,t/.6))],cam=face_cam(2,-1,-26))
+turn=lambda t:dict(mon_idle(t),pit=14,ny=-30*min(1,max(0,t-.1)/.8))
+add("Повернулся",[("09",2,3,0)],actors=[mon(turn,rzf=lambda t,D:-95*(lambda q:q*q*(3-2*q))(min(1,max(0,t-.05)/(D*.8))))],crowd=1,cam=C((2,-33,2.0),(0,22,20),(1.4,-31,2.2),(0,22,21),22))
+HX=90.
+sis=dict(DN,Rx=-1.9,Rz=5.0,Lx=1.9,Lz=5.0)
+sisd=seq(*[(i*.26,dict(Rx=-1.7,Ry=-.5,Rz=5.5 if i%2 else 3.6,Lx=1.7,Ly=-.5,Lz=3.6 if i%2 else 5.5,rol=8*(-1)**i,hx=.22*(-1)**i,hz=-.2*(i%2),yaw=8*(-1)**i,ko=.4)) for i in range(16)])
+SL=(HX,1.2,13.05)
+hm=mon(mon_idle,(HX+17,20,0),rz=-28)
+S_=lambda p,f,**k:A("sister",p,SL,face=f,sc=.80,**k)
+add("К дому",[("09",4,6,0)],actors=[S_(sisd,dict(smile=1))],home=1,cam=C((HX-3,-36,8),(HX,0,11),(HX-1.6,-27,10),(HX,0,12.5),30))
+add("Предупредил",[("09",7,10,0)],actors=[bg,A("hero",seq((0,dict(DN,Rx=-1.2,Ry=-.9,Rz=3.4,Lx=1.2,Ly=-.9,Lz=3.4)),(.5,dict(Rx=-1.9,Lx=1.9,Rz=3.9,Lz=3.9)),(1.1,dict(Rx=-1.4,Rz=2.9,Lx=1.4,Lz=2.9)),(2,dict())),(0,-1,.12),face=dict(sad=1,wide=.3))],cam=C((-.8,-9.6,3.8),(0,0,4.1),(-.4,-8.4,4.2),(0,0,4.5),33))
+add("Забыл",[("09",11,14,0)],post=.12,actors=[bg,A("hero",seq((0,dict(DN,np=6)),(.5,dict(np=6)),(.72,dict(Rx=-1.0,Ry=-.35,Rz=5.35,Lx=1.0,Ly=-.35,Lz=5.35,np=-4,hz=-.1)),(2,dict())),(0,-1,.12),face=dict(wide=1.2,op=.9,sad=1))],cam=C((0,-7.6,4.8),(0,0,5.1),(0,-5.9,5.1),(0,0,5.4),32))
+add("Стрим",[("09",15,19,0)],actors=[S_(sisd,dict(smile=1,op=.5))],home=1,stream=1,cam=C((HX+2.4,-8.6,17.0),(HX,2,16.0),(HX+1.4,-7.0,16.8),(HX,2,16.2),33))
+add("Крыша",[("09",20,25,0)],actors=[dict(hm,pose=breath(dict(LO,pit=24,np=26,Rx=-3.2,Ry=-1.4,Rz=5.0),.05,.6)),S_(sisd,dict(smile=1))],home=1,cam=C((HX-9,-22,3.0),(HX+4,6,22),(HX-7.5,-19,3.2),(HX+4,6,24),24))
+add("Вторая",[("09",26,29,0)],post=.10,actors=[S_(shake(dict(DN,Rx=-1.2,Rz=3.2,Lx=1.2,Lz=3.2,np=-14)),dict(wide=1.2,op=.8,sad=.7))],home=1,stream=1,claw=claw((HX+.5,-1.6,18.6),(HX+9,-4,30),0,.45),cam=C((HX+2.4,-10,15.2),(HX+.1,2,16.7),(HX+1.7,-8.8,15.4),(HX+.1,2,16.8),31))
+stare=lambda t:dict(face_pose()(t),np=12+4*min(1,t/2),nr=10*np.sin(min(1,max(0,t-.2)/.5)*np.pi/2),ny=-35*(1-min(1,t/.45)))
+add("Третий",[("09",30,31,0),("09",32,35,.05)],post=1.0,actors=[mon(stare,jaw=lambda t:.08+.5*max(0,min(1,(t-1.7)/.8)))],lens=1,claw=claw((.38,HEAD[1]-19.2,HEAD[2]-4.35),(6,HEAD[1]-8,HEAD[2]-13),1.0,1.45,.03),cam=C((0,HEAD[1]-28,HEAD[2]-5),(0,HEAD[1],HEAD[2]-.8),(0,HEAD[1]-23,HEAD[2]-4.2),(0,HEAD[1],HEAD[2]-.6),33))
+END=T
+if __name__=="__main__":
+    DM=dict(dog=d.D_DOG,body=d.D_BIG,monster=d.D_MON);out=[]
+    for s in shots:
+        o={k:v for k,v in s.items() if k not in("actors",)};o["actors"]=[]
+        for a in s["actors"]:
+            D=DM.get(a["who"],d.D_H);t=np.arange(s["n"])/FPS;po=[d.solve(a["pose"](x),D) for x in t]
+            for b in po[0]:          # сглаживаем одиночные перевороты кости
+                R=[p[b][1] for p in po]
+                for _ in range(2):
+                    v=[np.degrees(np.arccos(np.clip((np.trace(R[i+1].T@R[i])-1)/2,-1,1))) for i in range(len(R)-1)]
+                    hot={j for i in range(1,len(v)-1) if v[i]>45 and v[i]>2*max(v[i-1],v[i+1]) for j in(i,i+1)};N=list(R)
+                    for j in hot:
+                        M=.5*R[j]+.25*(R[max(0,j-1)]+R[min(len(R)-1,j+1)]);U,_s,Vt=np.linalg.svd(M);Q=U@Vt
+                        if np.linalg.det(Q)<0:U[:,-1]*=-1;Q=U@Vt
+                        N[j]=Q
+                    R=N
+                for p,q in zip(po,R):p[b]=(p[b][0],q,p[b][2])
+            loc=[tuple(a["loc"](x,s["dur"])) if callable(a["loc"]) else tuple(a["loc"]) for x in t]
+            rzv=[a["rzf"](x,s["dur"]) if "rzf" in a else a["rz"]+(200*x if a.get("spin") else 0) for x in t]
+            jaw=[a["jawD"](x,s["dur"]) for x in t] if "jawD" in a else ([a["jaw"](x) for x in t] if "jaw" in a else None)
+            o["actors"].append(dict(who=a["who"],poses=po,loc=loc,rz=rzv,sc=a["sc"],jaw=jaw,face=a.get("face",{}),hide_at=a.get("hide_at")))
+        out.append(o)
+    pickle.dump(dict(shots=out,DIM=dict(DM,human=d.D_H),end=round(END*FPS),HX=HX),open("ep.pkl","wb"))
+    json.dump(dict(fps=FPS,end=END,frames=round(END*FPS),sp=SP,voice=voice,shots=[{k:s.get(k) for k in("name","f0","n","t","dur","clip","sfx","sfxt","drop","voend")}|dict(claw=(s["claw"]["t1"] if s.get("claw") else None)) for s in shots],spans=d.SPAN),open("ep.json","w"),ensure_ascii=False,indent=1)
+    print("END",round(END,2),round(END*FPS));[print(f'{s["t"]:6.2f} {s["dur"]:5.2f} {s["name"]}') for s in shots]

@@ -1,10 +1,16 @@
-"""Готовые посты канала WinDrop → владельцу в личку бота. Очередь: channel/queue/<id>/{text.txt, image.png|jpg}."""
-import json, os, re, shutil, sys, time
+"""Готовые посты канала WinDrop → владельцу в личку бота. Очередь: channel/queue/<id>/{post.json, image.png|jpg}.
+
+Пост — Rich Message (Bot API 10.3): картинка, текст и кнопки внутри самого сообщения, как в канале WinDrop Live.
+post.json: {"title", "quote" (можно <b>), "note" (необязательно),
+            "game" — подпись второй кнопки с эмодзи, "path" — раздел сайта: "/slot", "/case/cs-tigertooth"}
+"""
+import html, json, os, re, shutil, sys, time
 from pathlib import Path
 import requests
 
 ROOT = Path(__file__).resolve().parent.parent
-CAPTION_MAX, COPY_MAX = 1024, 256  # лимиты Телеграма: подпись к фото и кнопка copy_text
+BOT = "https://t.me/windrop_game"
+SITE = "https://windrop.pro"
 
 
 def load(path, default):
@@ -13,6 +19,7 @@ def load(path, default):
 
 def api(method, data, files=None):
     token = os.environ["TG_BOT_TOKEN"].strip()
+    j = {}
     for _ in range(3):
         try:
             j = requests.post(f"https://api.telegram.org/bot{token}/{method}", data=data, files=files, timeout=60).json()
@@ -27,21 +34,39 @@ def api(method, data, files=None):
     raise RuntimeError(f"{method}: {j.get('description')}")
 
 
+def button(text, url, style=None):
+    s = f' style="{style}"' if style else ""
+    return f'<tg-button type="url" url="{html.escape(url)}"{s}>{html.escape(text)}</tg-button>'
+
+
+def build(p):
+    if not re.fullmatch(r"/[a-z0-9-]+(/[a-z0-9-]+)?", p["path"]):
+        raise ValueError(f"path: {p['path']}")
+    # раздел в мини-приложении: /case/cs-major → go-case__cs-major (так устроены ссылки самого канала)
+    app = "go-" + p["path"][1:].replace("/", "__")
+    note = f"<p>{p['note']}</p>" if p.get("note") else ""
+    return (
+        '<img src="tg://photo?id=card"/>'
+        f"<h3>{p['title']}</h3><blockquote>{p['quote']}</blockquote>{note}"
+        "<footer>18+. Выигрыш не гарантирован.</footer>"
+        f"<tg-button-row>{button('🚀 Играть', BOT + '?start=post', 'success')}"
+        f"{button(p['game'], BOT + '?startapp=' + app, 'primary')}</tg-button-row>"
+        f"<tg-button-row>{button('🛡 Играть на сайте', SITE + '/?go=' + p['path'])}</tg-button-row>"
+    )
+
+
 def send(folder, chat):
-    text = (folder / "text.txt").read_text("utf-8").strip()
+    content = build(load(folder / "post.json", {}))
     image = next((folder / n for n in ("image.png", "image.jpg") if (folder / n).exists()), None)
-    if not text or not image:
-        raise RuntimeError("нужны text.txt и image.png или image.jpg")
-    # длину Телеграм считает в UTF-16
-    size = len(text.encode("utf-16-le")) // 2
-    extra = {}
-    if len(text) <= COPY_MAX and size <= COPY_MAX:
-        extra["reply_markup"] = json.dumps({"inline_keyboard": [[{"text": "📋 Скопировать текст", "copy_text": {"text": text}}]]}, ensure_ascii=False)
-    long = size > CAPTION_MAX
-    with image.open("rb") as f:
-        api("sendPhoto", {"chat_id": chat} if long else {"chat_id": chat, "caption": text, **extra}, {"photo": (image.name, f.read())})
-    if long:
-        api("sendMessage", {"chat_id": chat, "text": text})
+    if not image:
+        raise RuntimeError("нет image.png или image.jpg")
+    rich = {"html": content, "skip_entity_detection": True,
+            "media": [{"id": "card", "media": {"type": "photo", "media": "attach://card"}}]}
+    m = api("sendRichMessage", {"chat_id": chat, "rich_message": json.dumps(rich, ensure_ascii=False)},
+            {"card": (image.name, image.read_bytes())})
+    # что Телеграм реально сохранил: видно в журнале, дошли ли картинка и кнопки
+    kinds = re.findall(r'"type": "(photo|button_row|buttons|button|url|blockquote|heading|footer)"', json.dumps(m))
+    print("  блоки:", ", ".join(kinds) or list(m))
 
 
 def run(root=ROOT, owner=None):
@@ -56,8 +81,8 @@ def run(root=ROOT, owner=None):
         if folder.name not in sent:
             try:
                 send(folder, owner)
-            except (RuntimeError, OSError) as e:
-                print(f"::error::{folder.name}: {e}")
+            except (RuntimeError, OSError, KeyError, ValueError) as e:
+                print(f"::error::{folder.name}: {type(e).__name__} {e}")
                 bad += 1
                 continue
             sent.append(folder.name)

@@ -46,6 +46,6 @@
 - Проверка ключа без трат: workflow `eleven-check` (`npx @elevenlabs/cli onboard check`). Ключ не печатать и не класть в код.
 
 ## Посты канала WinDrop в личку
-- Готовый пост — папка `channel/queue/<ГГГГ-ММ-ДД-NN-имя>/` с `text.txt` и картинкой `image.png` или `image.jpg`. Push в main запускает `tg-channel` (`scripts/channel_post.py`): бот шлёт пост владельцу (`OWNER_ID` в `bot/wrangler.toml`), убирает папку и пишет id в `channel/sent.json`.
+- Готовый пост — папка `channel/queue/<ГГГГ-ММ-ДД-NN-имя>/` с `post.json` (`title`, `quote`, `game`, `path`, см. `scripts/channel_post.py`) и картинкой `image.png` или `image.jpg` 1280×672 в стиле WinDrop Live, без хештегов. Уходит как Rich Message с тремя кнопками внутри: бот `/start`, игра или кейс, сайт. Push в main запускает `tg-channel` (`scripts/channel_post.py`): бот шлёт пост владельцу (`OWNER_ID` в `bot/wrangler.toml`), убирает папку и пишет id в `channel/sent.json`.
 - Кнопки «🟢 Включить пересылку / 🔴 Отключить пересылку» в личке меняют `channel/state.json`. Пока выключено, посты копятся в очереди.
 - В канал бот ничего не публикует: выкладывает владелец. Данные о выигрышах и выплатах — только реальные, не придумывать.

@@ -1,4 +1,4 @@
-import json, sys, tempfile, unittest
+import json, re, sys, tempfile, unittest
 from pathlib import Path
 from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
@@ -11,7 +11,7 @@ class ChannelPost(unittest.TestCase):
         self.root = Path(t.name); self.ch = self.root / "channel"
         for n in ("01-a", "02-b"):
             d = self.ch / "queue" / n; d.mkdir(parents=True)
-            (d / "text.txt").write_text("текст " + n, "utf-8"); (d / "image.png").write_bytes(b"x")
+            (d / "post.json").write_text(json.dumps({"title": n, "quote": "<b>A</b>", "game": "🎰 Bark & Roll", "path": "/case/cs-major"}), "utf-8"); (d / "image.png").write_bytes(b"x")
 
     def go(self, on, side=None):
         (self.ch / "state.json").write_text(json.dumps({"on": on}))
@@ -24,8 +24,13 @@ class ChannelPost(unittest.TestCase):
 
     def test_on_sends_in_order_and_clears(self):
         code, a = self.go(True)
-        self.assertEqual([c.args[1]["caption"] for c in a.call_args_list], ["текст 01-a", "текст 02-b"])
-        self.assertIn("copy_text", a.call_args.args[1]["reply_markup"])
+        self.assertEqual([c.args[0] for c in a.call_args_list], ["sendRichMessage"] * 2)
+        h = json.loads(a.call_args_list[0].args[1]["rich_message"])["html"]
+        self.assertIn("<h3>01-a</h3>", h)
+        self.assertEqual(re.findall(r'url="([^"]+)"', h), ["https://t.me/windrop_game?start=post",
+                         "https://t.me/windrop_game?startapp=go-case__cs-major", "https://windrop.pro/?go=/case/cs-major"])
+        self.assertIn("Bark &amp; Roll", h)
+        self.assertNotIn("#", h)
         self.assertEqual(json.loads((self.ch / "sent.json").read_text()), ["01-a", "02-b"])
         self.assertEqual(list((self.ch / "queue").iterdir()), [])
 
@@ -33,10 +38,10 @@ class ChannelPost(unittest.TestCase):
         code, _ = self.go(True, [RuntimeError("x"), {}])
         self.assertEqual((code, [p.name for p in (self.ch / "queue").iterdir()]), (1, ["01-a"]))
 
-    def test_long_text_separately(self):
-        (self.ch / "queue/01-a/text.txt").write_text("я" * 1100, "utf-8")
-        _, a = self.go(True)
-        self.assertEqual([c.args[0] for c in a.call_args_list], ["sendPhoto", "sendMessage", "sendPhoto"])
+    def test_bad_path_stays(self):
+        (self.ch / "queue/01-a/post.json").write_text(json.dumps({"title": "x", "quote": "x", "game": "x", "path": "https://evil"}))
+        code, a = self.go(True)
+        self.assertEqual((code, a.call_count), (1, 1))
 
 
 if __name__ == "__main__":

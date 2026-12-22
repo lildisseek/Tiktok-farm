@@ -135,7 +135,7 @@ async function ownerChat(m, text, cmd, env, tg) {
   const say = (t) => tg("sendMessage", { chat_id: m.chat.id, text: t, reply_markup: FWD_KEYBOARD });
   if (cmd === "/start") {
     const st = await readForward(env);
-    await say("Сюда приходят готовые посты для канала WinDrop: картинка, текст и кнопка «Скопировать текст».\n\n" +
+    await say("Сюда приходят готовые посты для канала WinDrop: картинка, текст и кнопки. Их можно переслать в канал.\n\n" +
       (!st ? "⚠️ Не смог узнать состояние пересылки, GitHub не ответил." : st.on ? "Сейчас пересылка включена 🟢" : "Сейчас пересылка отключена 🔴"));
     return true;
   }

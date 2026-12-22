@@ -19,8 +19,9 @@ on:
 permissions:
   contents: write
 
+# Отдельно на каждую карточку: в общей группе GitHub держит в очереди только один запуск, и несколько 👎 подряд терялись бы.
 concurrency:
-  group: tg-delete
+  group: tg-delete-${{ github.event.client_payload.message_id || inputs.msg_id }}
   cancel-in-progress: false
 
 jobs:

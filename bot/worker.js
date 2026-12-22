@@ -272,6 +272,24 @@ async function ownerChat(m, text, cmd, env, tg) {
   return true;
 }
 
+// Кнопки под готовым постом: «Опубликовал» / «Не нужен» — пост удаляется из лички, остаётся строка-отметка
+async function postMark(cq, env) {
+  const tg = (method, body) => fetch(`https://api.telegram.org/bot${env.TG_BOT_TOKEN}/${method}`, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+  }).then((r) => r.json()).catch(() => ({}));
+  const pm = cq.message, d = /^fwd:(ok|no):(\d+)$/.exec(cq.data);
+  if (!d || pm?.chat?.type !== "private" || !env.OWNER_ID || String(cq.from?.id) !== String(env.OWNER_ID)) {
+    await tg("answerCallbackQuery", { callback_query_id: cq.id });
+    return new Response("ok");
+  }
+  const gone = await tg("deleteMessage", { chat_id: pm.chat.id, message_id: Number(d[2]) }); // старше 48 часов Телеграм не удаляет
+  const title = String(pm.text || "").replace(/^☝️\s*/u, "");
+  await tg("editMessageText", { chat_id: pm.chat.id, message_id: pm.message_id,
+    text: `${d[1] === "ok" ? "✅ Опубликован" : "🗑 Не нужен"}: ${title}${gone.ok ? "" : "\n(сам пост удалить не смог, удали вручную)"}` });
+  await tg("answerCallbackQuery", { callback_query_id: cq.id });
+  return new Response("ok");
+}
+
 const PAGES_ORIGIN = "https://lildisseek.github.io";
 const cors = { "access-control-allow-origin": PAGES_ORIGIN, "access-control-allow-methods": "POST, OPTIONS", "access-control-allow-headers": "content-type" };
 
@@ -345,6 +363,7 @@ export default {
 
     // Кнопки «В ферму / Не надо» под видео из внешней темы
     const cq = update.callback_query;
+    if (cq && String(cq.data || "").startsWith("fwd:")) return postMark(cq, env);
     if (cq) {
       const tgc = (method, body) =>
         fetch(`https://api.telegram.org/bot${env.TG_BOT_TOKEN}/${method}`, {

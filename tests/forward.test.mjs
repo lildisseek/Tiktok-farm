@@ -45,3 +45,14 @@ test("чужой человек и группа кнопок не получаю
     assert.ok((await say("/start", o)).said.every((x) => !x.reply_markup));
   }
 });
+
+test("отметка поста: владелец — удаляет и помечает, чужой — ничего", async () => {
+  for (const [id, want] of [[42, ["deleteMessage", "editMessageText", "answerCallbackQuery"]], [7, ["answerCallbackQuery"]]]) {
+    const calls = [];
+    globalThis.fetch = async (u, o) => { calls.push([String(u).split("/").pop(), JSON.parse(o.body)]); return new Response(JSON.stringify({ ok: true })); };
+    await worker.fetch(new Request("https://x/", { method: "POST", headers: { "X-Telegram-Bot-Api-Secret-Token": "s" }, body: JSON.stringify({ callback_query: {
+      id: "q", from: { id }, data: "fwd:ok:15", message: { message_id: 16, chat: { id, type: "private" }, text: "☝️ ЗАНОС" } } }) }), env, {});
+    assert.deepEqual(calls.map((c) => c[0]), want);
+    if (id === 42) { assert.equal(calls[0][1].message_id, 15); assert.equal(calls[1][1].text, "✅ Опубликован: ЗАНОС"); }
+  }
+});

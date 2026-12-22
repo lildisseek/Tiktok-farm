@@ -77,6 +77,14 @@ def send(folder, chat):
             "media": [{"id": "card", "media": {"type": "photo", "media": "attach://card"}}]}
     m = api("sendRichMessage", {"chat_id": chat, "rich_message": json.dumps(rich, ensure_ascii=False)},
             {"card": (image.name, image.read_bytes())})
+    mid = m.get("message_id")
+    if mid:  # отдельным сообщением: кнопки в самом посте ушли бы в канал при пересылке
+        title = html.unescape(re.sub(r"<[^>]+>|:[a-z][a-z0-9_]*:", "", post["title"])).strip()
+        try:
+            api("sendMessage", {"chat_id": chat, "text": "☝️ " + title, "reply_markup": json.dumps({"inline_keyboard": [[
+                {"text": "✅ Опубликовал", "callback_data": f"fwd:ok:{mid}"}, {"text": "🗑 Не нужен", "callback_data": f"fwd:no:{mid}"}]]}, ensure_ascii=False)})
+        except RuntimeError as e:  # пост уже ушёл: из-за отметки не отправляем его повторно
+            print("::warning::", e)
     want, got = content.count("<tg-emoji"), json.dumps(m).count('"custom_emoji_id"')
     print(f"  фирменные эмодзи: {got} из {want}")
     if got < want:

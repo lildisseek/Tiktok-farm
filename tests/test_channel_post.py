@@ -46,6 +46,11 @@ class ChannelPost(unittest.TestCase):
         code, _ = self.go(True, [RuntimeError("x"), {}])
         self.assertEqual((code, [p.name for p in (self.ch / "queue").iterdir()]), (1, ["01-a"]))
 
+    def test_mark_buttons(self):
+        code, a = self.go(True, lambda *x, **k: {"message_id": 7})
+        self.assertEqual([c.args[0] for c in a.call_args_list], ["sendRichMessage", "sendMessage"] * 2)
+        self.assertIn("fwd:ok:7", a.call_args_list[1].args[1]["reply_markup"])
+
     def test_raw_without_image(self):
         (self.ch / "queue/01-a/post.json").write_text(json.dumps({"raw": "<p>:win: A</p>"}))
         (self.ch / "queue/01-a/image.png").unlink()

@@ -64,6 +64,44 @@ function isSource(list, chatId, threadId) {
 }
 const FARM_BUTTONS = { inline_keyboard: [[{ text: "✅ В ферму", callback_data: "farm:yes" }, { text: "✖️ Не надо", callback_data: "farm:no" }]] };
 
+// 👎 на карточке серии в «Описании» = убрать серию: карточку и черновик — из фермы, файлы — в корзину Google Диска.
+// Саму работу делает воркфлоу tg-delete. Срабатывает только на точное сообщение карточки (соседние не трогаем)
+// и только от админа группы.
+async function removeByReaction(mr, env) {
+  const mid = Number(mr.message_id);
+  const rel = await fetch(`https://api.github.com/repos/${env.GH_REPO}/releases/tags/voice-staging`, { headers: ghHeaders(env) })
+    .then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  if (!(rel?.assets || []).some((a) => a.name === `msg_${mid}.json`)) return new Response("ok");
+  const tg = (method, body) =>
+    fetch(`https://api.telegram.org/bot${env.TG_BOT_TOKEN}/${method}`, {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+    }).then((r) => r.json()).catch(() => ({}));
+  const say = (text) => tg("sendMessage", {
+    chat_id: mr.chat.id, text, parse_mode: "HTML",
+    reply_parameters: { message_id: mid, allow_sending_without_reply: true },
+  });
+  const anonAdmin = mr.actor_chat && String(mr.actor_chat.id) === String(mr.chat.id);
+  if (!anonAdmin) {
+    const mem = await tg("getChatMember", { chat_id: mr.chat.id, user_id: mr.user?.id });
+    if (!["creator", "administrator"].includes(mem?.result?.status)) {
+      await say("🔒 Удалять серии реакцией 👎 могут только админы группы.");
+      return new Response("ok");
+    }
+  }
+  const ack = await say("⏳ Принял 👎 — удаляю серию из фермы и с Google Диска…");
+  const gh = await fetch(`https://api.github.com/repos/${env.GH_REPO}/dispatches`, {
+    method: "POST", headers: ghHeaders(env),
+    body: JSON.stringify({
+      event_type: "tg_delete",
+      client_payload: { chat_id: mr.chat.id, message_id: mid, ack_id: ack?.result?.message_id ?? null },
+    }),
+  });
+  if (!gh.ok && ack?.result?.message_id) {
+    await tg("editMessageText", { chat_id: mr.chat.id, message_id: ack.result.message_id, text: `❌ GitHub не принял запуск (${gh.status}) — ничего не удалено.` });
+  }
+  return new Response("ok");
+}
+
 const PAGES_ORIGIN = "https://lildisseek.github.io";
 const cors = { "access-control-allow-origin": PAGES_ORIGIN, "access-control-allow-methods": "POST, OPTIONS", "access-control-allow-headers": "content-type" };
 
@@ -114,13 +152,15 @@ export default {
     }
     const update = await req.json().catch(() => ({}));
 
-    // Реакция на карточку серии в «Описании» (👍 / 🔥 / ❤ и др.) = выложить как есть со своей озвучкой
+    // Реакция на карточку серии в «Описании»: 👎 = удалить, 👍 / 🔥 / ❤ и др. = выложить как есть со своей озвучкой
     const mr = update.message_reaction;
     if (mr && mr.chat && mr.message_id && !mr.user?.is_bot) {
       const bound = env.TG_CHAT_ID && env.TG_CHAT_ID !== "none" ? String(env.TG_CHAT_ID) : "";
       if (bound && bound !== String(mr.chat.id)) return new Response("ok");
       const oldList = Array.isArray(mr.old_reaction) ? mr.old_reaction : [];
       const newList = Array.isArray(mr.new_reaction) ? mr.new_reaction : [];
+      const down = (l) => l.some((x) => x?.type === "emoji" && x.emoji === "👎");
+      if (down(newList) && !down(oldList)) return removeByReaction(mr, env); // в том числе когда 👍 сменили на 👎
       if (newList.length <= oldList.length || newList.length === 0) return new Response("ok");
       const added = newList[newList.length - 1];
       const neg = new Set(["👎", "❌", "💩", "🤬", "🤮"]);
@@ -303,6 +343,7 @@ export default {
         "• /farmhere — в теме другой группы: под видео оттуда спрошу «отправить в ферму?»; /farmoff — отключить\n" +
         "• пришли видео до 20 МБ (или ссылку с Яндекс/Google Диска, Dropbox) — пришлю описание, хештеги и обложку в «Описание»\n" +
         "• поставь реакцию (👍 / 🔥 / ❤) на карточку серии в «Описании» — сразу выложу в TikTok как есть (если озвучка уже внутри)\n" +
+        "• 👎 на карточку — удалю серию из фермы и с Google Диска (файлы 30 дней лежат в корзине Диска)\n" +
         "• или ответь (Reply) голосовым/аудиофайлом — вклею говорящую обложку в начало и опубликую в TikTok"
       );
       return new Response("ok");

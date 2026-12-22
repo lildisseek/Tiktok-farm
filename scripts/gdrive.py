@@ -133,6 +133,25 @@ def upload(path: str, folder: str, name: str | None = None, description: str = "
     return {"url": link, "folder": j.get("folder"), "id": res.get("id")}
 
 
+class OldScript(RuntimeError):
+    """На Диске развёрнута старая версия Apps Script — удаления в ней ещё нет."""
+
+
+def trash(item_id: str, file_id: str = "", dry: bool = False) -> list[dict]:
+    """Файлы серии на Диске → в корзину (30 дней можно вернуть). Возвращает найденные файлы."""
+    r = requests.post(os.environ["GDRIVE_WEBAPP_URL"].strip(),
+                      json={"action": "trash", "id": item_id, "fileId": file_id, "dry": dry}, timeout=180)
+    try:
+        j = r.json()
+    except ValueError:
+        raise RuntimeError(f"веб-приложение ответило не JSON ({r.status_code})") from None
+    if j.get("ok") and isinstance(j.get("files"), list):
+        return j["files"]
+    if "name и mime" in str(j.get("error")):  # старый скрипт принял запрос за загрузку без имени файла
+        raise OldScript("скрипт Диска ещё старый — обнови код Apps Script (scripts/gdrive_appscript.gs)")
+    raise RuntimeError(f"Диск отказал: {j.get('error')}")
+
+
 def run_farm(outdir: str):
     if not enabled():
         log("GDRIVE_WEBAPP_URL не задан — пропускаю Google Диск")

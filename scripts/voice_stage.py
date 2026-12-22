@@ -205,3 +205,28 @@ def load_json(name: str) -> dict | None:
     d = requests.get(a["url"], headers={**hdr, "Accept": "application/octet-stream"}, timeout=60, allow_redirects=True)
     d.raise_for_status()
     return d.json()
+
+
+def assets() -> dict:
+    """Все файлы черновиков: имя → запись GitHub."""
+    repo = (os.environ.get("GITHUB_REPOSITORY") or "").strip()
+    token = (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_PAT") or "").strip()
+    r = requests.get(f"{API}/repos/{repo}/releases/tags/{TAG}", headers=_headers(token), timeout=30)
+    if r.status_code == 404:
+        return {}
+    r.raise_for_status()
+    return {a["name"]: a for a in r.json().get("assets") or [] if a.get("name")}
+
+
+def read_json(asset: dict) -> dict:
+    token = (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_PAT") or "").strip()
+    r = requests.get(asset["url"], headers={**_headers(token), "Accept": "application/octet-stream"}, timeout=60)
+    r.raise_for_status()
+    return r.json()
+
+
+def delete_asset(asset: dict):
+    token = (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_PAT") or "").strip()
+    r = requests.delete(asset["url"], headers=_headers(token), timeout=30)
+    if r.status_code not in (204, 404):
+        r.raise_for_status()

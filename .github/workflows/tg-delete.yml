@@ -1,0 +1,54 @@
+name: tg-delete
+
+# 👎 на карточке серии в «Описании» → убрать серию из фермы (карточка в чате, черновик) и с Google Диска
+# (файлы — в корзину, 30 дней их можно вернуть). Реакцию ловит bot/worker.js, работу делает scripts/farm_delete.py.
+# Ручной запуск: id сообщения карточки; с галочкой dry только показывает в логе, что будет удалено.
+on:
+  repository_dispatch:
+    types: [tg_delete]
+  workflow_dispatch:
+    inputs:
+      msg_id:
+        description: "id сообщения карточки"
+        required: true
+      dry:
+        description: "Только показать, что будет удалено"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tg-delete
+  cancel-in-progress: false
+
+jobs:
+  delete:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q requests==2.32.5
+      - name: Удалить серию
+        run: |
+          if [ "$EVENT" = "repository_dispatch" ]; then python3 scripts/farm_delete.py --payload "$PAYLOAD"
+          else python3 scripts/farm_delete.py --msg "$MSG_ID" $([ "$DRY" = "false" ] || echo --dry); fi
+        env:
+          EVENT: ${{ github.event_name }}
+          PAYLOAD: ${{ toJson(github.event.client_payload) }}
+          MSG_ID: ${{ inputs.msg_id }}
+          DRY: ${{ inputs.dry }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ vars.TG_CHAT_ID }}
+          GDRIVE_WEBAPP_URL: ${{ secrets.GDRIVE_WEBAPP_URL }}
+      - name: Отметить в index.json и gdrive_seen.json
+        run: |
+          git config user.name "farm-bot"
+          git config user.email "farm-bot@users.noreply.github.com"
+          git add index.json gdrive_seen.json
+          git diff --cached --quiet && exit 0
+          git commit -m "farm: серия удалена по реакции"
+          for i in 1 2 3; do git pull --rebase && git push && exit 0; sleep 4; done
+          exit 1

@@ -7,6 +7,7 @@ from PIL import Image, ImageDraw, ImageFont
 ap = argparse.ArgumentParser()
 ap.add_argument("video"); ap.add_argument("audio"); ap.add_argument("out")
 ap.add_argument("--top", default="", help="планы, где титр наверху (лицо или стопы внизу)")
+ap.add_argument("--patch", help="папка с перерендеренными кадрами f_0001.png")
 ap.add_argument("--sheet", help="только лист проверки: кадр каждого плана с титром")
 a = ap.parse_args()
 
@@ -128,6 +129,8 @@ while True:
     buf = dec.stdout.read(size)
     if len(buf) < size:
         break
+    if a.patch and Path(f"{a.patch}/f_{n + 1:04d}.png").exists():
+        buf = Image.open(f"{a.patch}/f_{n + 1:04d}.png").convert("RGB").tobytes()
     tile, y = caption_for(n)
     if tile:
         im = Image.frombuffer("RGB", (W, H), buf).copy()

@@ -25,6 +25,9 @@ for o in bpy.data.objects:
     if o.parent and o.parent.name=="moroz риг":o.animation_data_clear();o.hide_render=True
 km.update(angry=.55,squint=.10,up=.3,wide=.5);kh.update(blink=0,winkL=0,winkR=0,smile=1.1,op=.75,up=.7,squint=0,sad=0,angry=0)
 freeze(mon,pm,km,(0,-6.5,0),0,3.0);freeze(hero,ph,kh,(.2,-19.5,.22),0,1.12)
+from mathutils import Quaternion
+for b_ in("head","head.lag"):
+    if b_ in hero.pose.bones:hero.pose.bones[b_].rotation_quaternion=hero.pose.bones[b_].rotation_quaternion@Quaternion((1,0,0),-.30)
 for o in list(hero.children):
     if o.name in("Рюкзак","Фонарик") or o.name.startswith("Слеза"):o.animation_data_clear();o.hide_render=True
 cam=s.camera;cam.animation_data_clear();cam.data.animation_data_clear();cam.location=(-1.9,-36.5,2.3);cam.rotation_quaternion=(Vector((.1,-14,5.6))-cam.location).to_track_quat('-Z','Y');cam.data.lens=24.5

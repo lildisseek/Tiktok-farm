@@ -167,12 +167,12 @@ add("Тимкин",[("11",4,6)],post=.18,set="gate",night=1,spot=1,actors=[A("he
 FG=fx((0,dict(angry=.6,squint=.4)),(.7,dict(grin=.9,squint=.3)),(1.5,dict(smile=1.1,op=.5,up=.6)),(2.3,dict(squint=.7,smile=1,brL=.8)),(3.1,dict(winkL=1,grin=1,brR=1)),(3.7,dict(op=.7,smile=1.1)))
 mdance("я","dougie",DG,4.45,"hero",orb((0,-18,0),173,13.4,2.4,3.5,11.8,2.5,3.3,33,dphi=1.055),FG,rz=180,set="gate",night=1,spot=1,street=1)
 # ================================================================ 8. Монстр узнал танец
-add("Замер",[("12",0,1)],pre=.12,post=.20,set="gate",night=1,actors=[mon(lambda t:dict(sit()(t),np=8,pit=20),face=fx((0,dict(sad=.8,lookz=-.3)),(.35,dict(wide=1.1,up=1.2,pup=.15,lookz=-.35))),jaw=lambda t:.03+.22*min(1,max(0,t-.35)*4))],cam=C((1.2,-29,10.4),(0,-13.2,13.2),(.9,-26.6,10.8),(0,-13.2,13.4),38))
+add("Замер",[("12",0,1)],pre=.12,post=.20,noblink=1,set="gate",night=1,actors=[mon(lambda t:dict(sit()(t),np=8,pit=20),face=fx((0,dict(sad=.8,lookz=-.3)),(.35,dict(wide=1.1,up=1.2,pup=.15,lookz=-.35))),jaw=lambda t:.03+.22*min(1,max(0,t-.35)*4))],cam=C((1.2,-29,10.4),(0,-13.2,13.2),(.9,-26.6,10.8),(0,-13.2,13.4),38))
 CT=orb((0,-18,0),173,12.6,2.4,3.6,11.6,2.5,3.5,33,dphi=1.03)
 MT=1.30
 add("Уже видел: я",dur=.42,set="gate",night=1,spot=1,street=1,song=("dougie",MT,-7),actors=[A("hero",mc=mc("dougie",MT),rz=180,face=dict(smile=1,squint=.3))],cam=CT)
 add("Уже видел: Тимка",[("12",2,6,-.40)],pre=0,post=.05,set="gate",night=1,spot=1,street=1,actors=[A("timka",mc=mc("dougie",MT+13/30),rz=180,sc=1.06,face=fx((0,dict(grin=1,squint=.4)),(.7,dict(op=.8,smile=1.1,up=.8))))],cam=CT,song=("dougie",MT+13/30,-7),flash=1)
-add("Один раз",[("12",7,8)],pre=.06,post=.18,set="gate",night=1,actors=[mon(lambda t:dict(sit()(t),np=8,pit=20,hz=-2.02),face=dict(wide=.7,up=.7,pup=1.0,lookz=-.1),jaw=lambda t:.06),A("timka",mc=mc("dougie",MT+43/30),rz=0,sc=.115,face=dict(smile=1),eyepos=1)],eyecam=1,song=("dougie",MT+43/30,-13,700),cam=C((0,-24,13),(0,-14,13),(0,-24,13),(0,-14,13),50))
+add("Один раз",[("12",7,8)],pre=.06,post=.18,noblink=1,set="gate",night=1,actors=[mon(lambda t:dict(sit()(t),np=8,pit=20,hz=-2.02),face=dict(wide=.7,up=.7,pup=1.0,lookz=-.1),jaw=lambda t:.06),A("timka",mc=mc("dougie",MT+43/30),rz=0,sc=.115,face=dict(smile=1),eyepos=1)],eyecam=1,song=("dougie",MT+43/30,-13,700),cam=C((0,-24,13),(0,-14,13),(0,-24,13),(0,-14,13),50))
 OG=(-11.8,-9.5,0)
 push=seq((0,dict(LO,yaw=-20,Lx=2.0,Ly=-1.6,Lz=4.2)),(.35,dict(yaw=-26,Lx=1.9,Ly=-2.0,Lz=4.4,pit=8)),(1.2,dict(yaw=-4,Lx=2.6,Ly=-2.9,Lz=4.6,pit=18)),(3,dict()))
 OW=T
@@ -259,7 +259,9 @@ if __name__=="__main__":
                 loc=L2
             jaw=a.get("jaw");jaw=[float(jaw(x)) for x in t] if callable(jaw) else None
             if who=="monster" and jaw is None:jaw=[.25+.25*abs(sin(x*2*np.pi/.88)) for x in t]
-            o["actors"].append(dict(who=who,poses=po,loc=loc,rz=rzv,sc=a["sc"],jaw=jaw,face=face_anim(a.get("face"),po,t,s["f0"]*7+sum(map(ord,who)),who=="monster"),eyepos=a.get("eyepos")))
+            FA=face_anim(a.get("face"),po,t,s["f0"]*7+sum(map(ord,who)),who=="monster")
+            if s.get("noblink"):FA["blink"]=FA["blink"]*0
+            o["actors"].append(dict(who=who,poses=po,loc=loc,rz=rzv,sc=a["sc"],jaw=jaw,face=FA,eyepos=a.get("eyepos")))
         out.append(o)
     pickle.dump(dict(shots=out,DIM=dict(DM,human=d.D_H),end=round(END*FPS)),open("ep.pkl","wb"))
     json.dump(dict(fps=FPS,end=END,frames=round(END*FPS),sp=SP,voice=voice,shots=[{k:s.get(k) for k in("name","f0","n","t","dur","sfx","drop","dance","song","voend","slot","slot2","thump","door","quake","lid","set","night","rocks")} for s in shots]),open("ep.json","w"),ensure_ascii=False,indent=1,default=float)

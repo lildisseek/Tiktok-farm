@@ -57,12 +57,14 @@ def weave_images(w=256, n=16):
     def im(name, rgb):
         i = bpy.data.images.new(name, w, w, alpha=False); i.colorspace_settings.name = 'Non-Color'; px = np.ones((w, w, 4), np.float32); px[..., :3] = rgb[::-1]; i.pixels.foreach_set(px.ravel()); i.update(); i.pack(); return i
     return im('weave_n', nn * .5 + .5), im('weave_c', np.repeat((.45 + .55 * hgt / hgt.max())[..., None], 3, -1))
+WV = []
 def fabric(name, color, metal, rough, imgs, scale, nstr=.7, sheen=0.0, coat=0.0, spec=.5, cav=.5):
-    m = M(name); uv = m.node('UVMap'); uv.uv_map = 'uv'; mp = m.node('Mapping'); m.put(mp.inputs[0], uv.outputs[0]); mp.inputs['Scale'].default_value = (scale, scale, 1)
+    m = M(name); wv = m.node('Value'); wv.outputs[0].default_value = 1.0; WV.append(wv.outputs[0])        # weave strength: full in close-ups, melts away when threads get thinner than a pixel
+    uv = m.node('UVMap'); uv.uv_map = 'uv'; mp = m.node('Mapping'); m.put(mp.inputs[0], uv.outputs[0]); mp.inputs['Scale'].default_value = (scale, scale, 1)
     tn = m.node('TexImage'); tn.image = imgs[0]; m.put(tn.inputs[0], mp.outputs[0]); tc = m.node('TexImage'); tc.image = imgs[1]; m.put(tc.inputs[0], mp.outputs[0])
-    nm = m.node('NormalMap'); nm.uv_map = 'uv'; nm.inputs['Strength'].default_value = nstr; m.put(nm.inputs['Color'], tn.outputs[0])
-    c = hexlin(color); col = m.mix(cav, c, m.mix(1.0, c, tc.outputs[0], 'MULTIPLY'))
-    m.bsdf(color=col, metal=metal, rough=rough, normal=nm.outputs[0], sheen=sheen, sheen_rough=.4, coat=coat, coat_rough=.25, spec=spec); return m.m
+    nm = m.node('NormalMap'); nm.uv_map = 'uv'; m.put(nm.inputs['Strength'], m.math('MULTIPLY', wv.outputs[0], nstr)); m.put(nm.inputs['Color'], tn.outputs[0])
+    c = hexlin(color); col = m.mix(m.math('MULTIPLY', wv.outputs[0], cav), c, m.mix(1.0, c, tc.outputs[0], 'MULTIPLY'))
+    m.bsdf(color=col, metal=metal, rough=m.math('ADD', rough, m.math('MULTIPLY', m.math('SUBTRACT', 1.0, wv.outputs[0]), .15)), normal=nm.outputs[0], sheen=sheen, sheen_rough=.4, coat=coat, coat_rough=.25, spec=spec); return m.m
 PLANE_V = [[-38.595, -9.514], [37.773, -40.755], [42.82, -34.89], [24.093, 35.316], [11.738, 37.501], [-10.872, 14.721], [-10.399, 6.289], [18.388, -18.537], [15.689, -21.274], [-19.223, .79], [-29.707, 1.94], [-39.153, -2.576]]
 PLANE_I = [[-2.924, .991], [0, 0], [.972, -3.643], [0, 0], [5.187, 5.226], [0, 0], [-2.46, 2.1], [0, 0], [3.579, -2.332], [0, 0], [3.132, 1.527], [0, 0]]
 PLANE_O = [[0, 0], [3.179, -1.077], [0, 0], [-1.856, 6.746], [0, 0], [-2.216, -2.233], [0, 0], [2.467, -2.378], [0, 0], [-3.895, 2.327], [0, 0], [-2.738, -1.334]]
@@ -82,7 +84,7 @@ def poly_solid(name, outline, depth, bevel, mats, seg=3, res=None):
     for m in mats: cu.materials.append(m)
     o = bpy.data.objects.new(name, cu); link(o); o.rotation_mode = 'XYZ'; o.rotation_euler = (math.pi / 2, 0, 0); return o
 def build(name='Cap', hi=True):
-    imgs = weave_images(); root = empty(name)
+    imgs = weave_images(); root = empty(name); WV.clear()
     silver = fabric('cap_silver', '#8F97A5', .92, .36, imgs, 1, nstr=.55, cav=.35); black = fabric('cap_black', '#0C0D10', .0, .62, imgs, 1, nstr=.8, sheen=.5, cav=.5)
     under = fabric('cap_under', '#2B2E38', 0, .7, imgs, 1, nstr=.6, sheen=.3); thr_s = simple('thread_s', '#AEB5C0', rough=.45, metal=.45); thr_b = simple('thread_b', '#2A2C33', rough=.5, sheen=.3)
     # crown
@@ -149,4 +151,4 @@ def build(name='Cap', hi=True):
             x, y, z = v.co; s = float(np.interp(mid + y, arc, ts)); th = x / max(.35, float(np.interp(s, ts, rad)) * .97); q = crown_pt(th, s, .0); n = (crown_pt(th, s, .05) - q).normalized(); v.co = q + n * (lift + z + dep / 2 + bev)
         bm.to_mesh(me); bm.free(); me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), dtype=bool)); ob = bpy.data.objects.new(nm, me); link(ob); ob.parent = root; mod(ob, 'EDGE_SPLIT', split_angle=math.radians(28)); return ob
     emblem(name + '_emE', 1.10, .010, .008, chrome, .0); emblem(name + '_emI', 1.0, .030, .010, ink, .010)
-    return dict(root=root, visor=piv)
+    return dict(root=root, visor=piv, weave=list(WV))

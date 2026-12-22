@@ -67,7 +67,7 @@ def build_field(p, h=.03):
     for sx in (-1, 1):
         F.add(ell((sx * .70, -.14, 2.24), (.50, .52, .50)), k=.30)         # eye mounds
         F.add(ell((sx * .90, -.60, 1.46), (.34, .34, .28)), k=.30)         # cheeks
-    if p.get('crown', 0) > .01: F.add(ell((0, .10, 2.20 + .30 * p['crown']), (.66, .66, .46)), k=.30)        # fuller skull so a cap sits on a head, not on air
+    if p.get('crown', 0) > .01: F.add(ell((0, .0, 2.20 + .31 * p['crown']), (.70, .78, .47)), k=.30)        # fuller skull so a cap sits on a head, not on air
     O, D = mouth_dirs(p['smile'], reach=.97); ml = smooth_curve(F.trace(O, D))            # lips follow the real surface
     gp = gape(p['open'], np.linspace(-.97, .97, len(ml))); jaw = np.zeros_like(ml); jaw[:, 2] = gp
     F.add(chain(ml + (0, 0, .085), .070), k=.12); F.add(chain(ml - (0, 0, .085) - jaw, .076), k=.12)

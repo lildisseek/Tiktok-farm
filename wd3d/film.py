@@ -135,7 +135,7 @@ def cap_state(f):
         n = smooth(pr(t, MK['leap'] + 5, 8)); loc = loc + Vector((-1.12, 0, 1.02)) * n; roll = rl0 - 15 * n; pit = pit - 9 * n; yaw = yaw + 14 * n                    # nudged upwards by the frog's fingertips
         return compose(loc, eul(pit, roll, yaw), sc), 0
     fr = frog_state(max(f, MK['VIN'])); base = compose(*frog_mat(fr)); up = o_back(pr(f, 349, 13), 1.5) if f >= 349 else 0; fl = bump(f, 349, 6, 15); pk = math.sin(math.pi * pr(f, 333, 14))
-    l = CAPDN[0].lerp(CAPUP[0], up) + Vector((-.62, 0, .26)) * pk; r = [lerp(CAPDN[1][i], CAPUP[1][i], up) for i in range(3)]; r[1] += 21 * pk; r[0] -= 8 * fl; l = l + Vector((0, .04, .08)) * fl; land = base @ compose(l, eul(*r), lerp(CAPDN[2], CAPUP[2], cl(up)))
+    l = CAPDN[0].lerp(CAPUP[0], up) + Vector((-.62, 0, .26)) * pk; r = [lerp(CAPDN[1][i], CAPUP[1][i], up) for i in range(3)]; r[1] += 21 * pk; r[0] -= 5 * fl; l = l + Vector((0, .02, .04)) * fl; land = base @ compose(l, eul(*r), lerp(CAPDN[2], CAPUP[2], cl(up)))
     kick = 9 * math.exp(-max(0, f - 326) / 6) * math.sin(max(0, f - 326) / 2.3) + 7 * math.exp(-max(0, f - 356) / 6) * math.sin(max(0, f - 356) / 2.3)
     if f >= MK['VIN']: return land, kick
     q = i_quad(pr(t, tau(MK['na']), TVIN - tau(MK['na']))); a, _ = cap_state(MK['na'] - .01); la, ra, sa = a.decompose(); lb, rb, sb = land.decompose(); return compose(la.lerp(lb, q), ra.slerp(rb, min(1, q * 1.15)), sa.lerp(sb, q)), 0
@@ -148,7 +148,7 @@ def leds(f, s):
     n = 72; a = np.arange(n) * 5.0; base = np.tile(np.array([.015, .05, .22]), (n, 1)); W = np.array([1.0, 1.0, 1.0]); CY = np.array(hexlin('#45D9FF')[:3]); GO = np.array(hexlin('#FFB405')[:3]); EL = np.array(hexlin('#3263EA')[:3]); on = smooth(pr(f, 42, 14))
     def comet(c0, wid, col, amp, dirn=-1): d = ((a - c0) * -dirn) % 360; return (np.exp(-d / wid)[:, None]) * col * amp
     if s in 'ABC':
-        w = wheel(f); base = base * on + comet(90 + w * 2, 26, CY, 5 * on) + comet(270 + w * 2, 26, CY, 5 * on)
+        w = wheel(f); fl0 = (1 - smooth(pr(f, 43, 13))) * (f >= 36); base = base * on + (CY * 5 + W * 3) * fl0 + comet(90 + w * 2, 26, CY, 5 * on) + comet(270 + w * 2, 26, CY, 5 * on)
         if f >= 127: e = math.exp(-(f - 127) / 9); base = base * (1 - .7 * min(1, (f - 127) / 6)) + W * 9 * e + CY * (1.3 + .5 * math.sin(f / 5)) * (((np.arange(n) + (f // 5)) % 3) == 0)[:, None]
         return base
     if f < 186: return base * .6
@@ -190,6 +190,7 @@ class Film:
             e = s.capw['root'] if k == 'cap' else gifts3d.ALL[k](); e.parent = s.W.pads[i + 1][0]; e.scale = (.98,) * 3 if k == 'cap' else (1.0,) * 3; e.location = (0, .1, .36 if k == 'cap' else .03); e.rotation_quaternion = eul(0, 0, dict(cap=-24, knife=8, heart=0, bear=6).get(k, -10)); s.items.append(e)
         s.caph = cap3d.build('CapH', hi=hi); s.cam = camera((0, -D0, 0), (0, 0, 0), lens=45, fstop=.1, focus=D0); s.gold = simple('g_drop', '#FFC02E', rough=.12, metal=1.0, emit=hexlin('#FF9A00'), emit_s=.15); s.tl = [area(f'tun{i}', (C0[0] + x, y, C0[2] + z), (C0[0], y - 1.5, C0[2]), 2.2, 0, c, spread=120) for i, (x, y, z, c) in enumerate(((-2.6, 20, 3.0, (.55, .75, 1)), (3.0, 14.5, 2.4, (.35, .85, 1)), (-3.0, 9, 2.6, (1, 1, 1)), (2.6, 4.5, 3.0, (.6, .8, 1))))]; s.face = area('face', (1.2, -9, -4.6), (-.1, -1.5, -.6), 2.4, 0, (1, .93, .88), spread=60); s.sweep = area('sweep', (0, -8, 3), (0, 0, 1), .5, 0, (1, 1, 1), size_y=7); s.tmp = []
         s.lc = bpy.data.collections.new('sweep_recv'); [s.lc.objects.link(o) for o in [s.caph['root']] + list(s.caph['root'].children_recursive) if o.type != 'EMPTY']; s.sweep.light_linking.receiver_collection = s.lc; s.lg = bpy.data.collections.new('sweep_logo'); [s.lg.objects.link(o) for o in s.logo.root.children_recursive if o.type != 'EMPTY']
+        s.fc = bpy.data.collections.new('face_recv'); [s.fc.objects.link(o) for o in list(s.fh.root.children_recursive) + list(s.caph['root'].children_recursive) if o.type != 'EMPTY' and o is not s.fh.body]; s.face.light_linking.receiver_collection = s.fc
         s.groups = {k: [o] + list(o.children_recursive) for k, o in (('car', s.W.car), ('ptr', s.W.ptr), ('fh', s.fh.root), ('caph', s.caph['root']), ('logo', s.logo.root), ('hand', s.hand.root))}
     def show(s, k, on):
         for o in s.groups[k]:
@@ -274,6 +275,10 @@ class Film:
                 kk = (round(L['mix'], 3), round(L['smile'], 2), f >= MK['VIN']); 
                 if kk != s.key_: p_ = frog.mixpose(frog.SIT, frog.LEAP, L['mix']); p_['smile'] = L['smile']; p_['crown'] = 1.0 * (f >= MK['VIN']); s.fh.set_body(p_); s.key_ = kk
                 s.fh.set_face(look=L['look'], lid=(L['lid'],) * 2, low=(L['low'],) * 2); s.key(s.fh.root, lambda q: frog_mat(frog_state(q)), f); s.fh.body.hide_render = False
+            if s.fh.body and s.fh.body.name not in s.fc.objects: s.fc.objects.link(s.fh.body)
+            wd = (cam(f, sh)[0] - cap_state(f)[0].translation).length; [setattr(w_, 'default_value', lerp(.20, 1, smooth(cl((19.5 - wd) / 6)))) for w_ in s.caph['weave']]
+            g_ = smooth(pr(f, 298, 9)) * (1 - smooth(pr(f, 326, 12)))                      # no mirror-white faces while the letters fly home
+            for k_, r0 in (('win', .20), ('drp', .22), ('plate', .28)): b_ = s.logo.m[k_].node_tree.nodes['Principled BSDF'].inputs; b_['Roughness'].default_value = lerp(r0, .60, g_); b_['Coat Weight'].default_value = 1 - .92 * g_; b_['Specular IOR Level'].default_value = .5 * (1 - .8 * g_)
             _, kick = cap_state(f); s.key(s.caph['root'], lambda q: cap_state(q)[0].decompose(), f); v = s.caph['visor']; v.rotation_mode = 'XYZ'; v.rotation_euler = (math.radians(-kick), 0, 0)
             sw = bump(f, 158, 10, 14) + bump(f, 203, 7, 12) * .8 + bump(f, 364, 6, 14) * .7; s.sweep.data.energy = (900 if f < 340 else 520) * sw; s.sweep.light_linking.receiver_collection = s.lg if f > 340 else s.lc; k = pr(f, 156, 26) if f < 190 else pr(f, 203, 19) if f < 240 else pr(f, 364, 20); loc = Vector((lerp(-5, 5, k), -7, 2.6)); s.sweep.location = loc; s.sweep.rotation_quaternion = (Vector((-.1, 0, 1.2)) - loc).to_track_quat('-Z', 'Y')
         else: s.sweep.data.energy = 0

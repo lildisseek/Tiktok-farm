@@ -61,8 +61,8 @@ put("st",obj(B,"Часы"));HND=[]
 for L,wd,c_ in((.52,.15,'2a2f45'),(.82,.10,'c9302a')):e=empty("Стрелка",(CX_,CY-.24,CZ));B=MB();B.box((0,0,CR*L/2-.1),(CR*wd,.07,CR*L),c_,b=.02);o=obj(B,"Стрелка часов");o.parent=e;HND.append(e);put("st",o)
 # объявление над окошком
 B=MB();B.box((PX_,FY-.62,PZ),(3.05,.06,2.75),'fffdf2');[B.box((PX_,FY-.66,PZ+sz*1.27),(2.9,.03,.09),'c8303a') for sz in(-1,1)];[B.box((PX_+sx*1.42,FY-.66,PZ),(.09,.03,2.6),'c8303a') for sx in(-1,1)];[B.ball((PX_+sx*1.36,FY-.70,PZ+sz*1.22),(.09,.07,.09),'3f8fd8',sub=2) for sx in(-1,1) for sz in(-1,1)]
-put("st",obj(B,"Объявление"),text("ЗАПИСЬ",(PX_,FY-.68,PZ+.62),.72,'c8303a',ex=.012),text("НА",(PX_,FY-.68,PZ-.10),.50,'2a2f45',ex=.012),text("ТАНЦЫ",(PX_,FY-.68,PZ-.82),.82,'c8303a',ex=.012))
-B=MB();x,y=LX,LY;B.box((x,y,LZ-.14),(2.2,1.8,.26),'c8844a',b=.08);[B.cone((x+sx*.8,y+sy*.6,0),(x+sx*.62,y+sy*.45,LZ-.2),.12,.12,'8a5630',k=8) for sx in(-1,1) for sy in(-1,1)];B.box((x,y,1.2),(1.7,.12,.14),'8a5630');put("st",obj(B,"Табуретка"))
+put("psa",obj(B,"Объявление"),text("ЗАПИСЬ",(PX_,FY-.68,PZ+.62),.72,'c8303a',ex=.012),text("НА",(PX_,FY-.68,PZ-.10),.50,'2a2f45',ex=.012),text("ТАНЦЫ",(PX_,FY-.68,PZ-.82),.82,'c8303a',ex=.012))
+B=MB();x,y=LX,LY;B.box((x,y,LZ-.14),(2.2,1.8,.26),'c8844a',b=.08);[B.cone((x+sx*.8,y+sy*.6,0),(x+sx*.62,y+sy*.45,LZ-.2),.12,.12,'8a5630',k=8) for sx in(-1,1) for sy in(-1,1)];B.box((x,y,1.2),(1.7,.12,.14),'8a5630');put("psa",obj(B,"Табуретка"))
 # внутри: полки, лампа, засечки
 B=MB();IN='4a6a70';B.box((0,18.6,5.5),(18,.4,12),IN);[B.box((sx*8.2,14,5.5),(.4,9.4,12),'3e5a60') for sx in(-1,1)];B.box((0,14,-.1),(17,9.6,.3),'6a5648');B.box((0,14,11.2),(17,9.6,.4),'3e5a60');B.box((0,10.4,2.86),(16,1.7,.26),'b9783f',b=.05);B.box((0,10.9,1.3),(16,.3,2.7),'8a5630')
 for sx in(-1,1):
@@ -182,6 +182,7 @@ def hook(q,x):
     f0,n,fr,u,t=x.f0,x.n,x.fr,x.u,x.t;D=q["dur"];nm=q["name"];g=lambda k,d=None:q.get(k) if q.get(k) is not None else d;on=set();st=q["set"];T=q["t"]+t
     if st=="st":on|={"st","snow"}
     if st in("ph","nb"):on|={st}
+    if st=="st" and nm not in("Был худой","В очках","И плакал","Никто не дошёл","Никого не ел"):on|={"psa"}      # объявление видно только после разгадки
     c=g("crowd");on|={c} if c else set()
     cx=float(np.mean(np.asarray(x.l)[:,0])) if st=="st" else 0.
     near0=st=="st" and cx>-40

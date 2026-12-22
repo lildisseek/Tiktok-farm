@@ -38,7 +38,6 @@ FONT = os.path.join(ROOT, "assets", "fonts", "Montserrat.ttf")
 CF_URL = "https://api.cloudflare.com/client/v4/accounts/{acc}/ai/v1/chat/completions"
 CF_MODELS = ["@cf/meta/llama-4-scout-17b-16e-instruct", "@cf/google/gemma-4-26b-a4b-it",
              "@cf/mistralai/mistral-small-3.1-24b-instruct"]
-REQUIRED_TAGS = ["#shm_project", "#WinDrop"]
 N_FRAMES = 8
 W, H = 1080, 1920
 
@@ -327,7 +326,7 @@ def analyze(video, note=""):
     # Кадр с обложки берём в полном размере.
     data["cover_frame"] = idx
     data["cover_sec"] = times[idx]
-    tags = norm_tags(REQUIRED_TAGS, (os.environ.get("HASHTAGS") or "").split(), data.get("hashtags") or [])
+    tags = norm_tags(account()["tags"], (os.environ.get("HASHTAGS") or "").split(), data.get("hashtags") or [])
     data["tiktok_text"] = post_text(str(data.get("description") or ""), tags)
     data["model"] = model
     return data, frames[idx]
@@ -455,14 +454,39 @@ def download_url(url: str, dest: str) -> str:
     return got[0]
 
 
-def zernio_account(item_id: str = "") -> str:
-    """Аккаунт TikTok: серии «В этом городе» (id town_*) → town, остальное → main (config/tiktok-accounts.json)."""
-    town = bool(re.search(r"(^|[^a-z])town_", item_id or "", re.I))
-    env = (os.environ.get("ZERNIO_ACCOUNT_ID_TOWN" if town else "ZERNIO_ACCOUNT_ID") or "").strip()
-    if env:
-        return env
+def accounts() -> dict:
     cfg = json.load(open(os.path.join(ROOT, "config", "tiktok-accounts.json"), encoding="utf-8"))
-    return cfg["town" if town else "main"]["id"]
+    return {k: v for k, v in cfg.items() if isinstance(v, dict)}
+
+
+def account_key(item_id: str = "") -> str:
+    """Серии «В этом городе» (id town_*) → town, остальное → main (config/tiktok-accounts.json)."""
+    return "town" if re.search(r"(^|[^a-z])town_", item_id or "", re.I) else "main"
+
+
+def account(item_id: str = "") -> dict:
+    return accounts()[account_key(item_id)]
+
+
+def retag(text: str, item_id: str = "") -> str:
+    """Подпись под свой аккаунт: хештег или упоминание другого аккаунта меняем на свой, повтор хештега убираем."""
+    acc, key = accounts(), account_key(item_id)
+    me = acc[key]["username"]
+    for k, a in acc.items():
+        if k != key:
+            text = re.sub(rf"(?<![\w])([#@]?){re.escape(a['username'])}(?!\w)", lambda m: m[1] + me, text or "", flags=re.I)
+    seen = []
+
+    def once(m):
+        seen.append(1)
+        return m[0] if len(seen) == 1 else ""
+    return re.sub(rf"[ \t]*#{re.escape(me)}(?!\w)", once, text or "", flags=re.I)
+
+
+def zernio_account(item_id: str = "") -> str:
+    """id аккаунта в Zernio."""
+    env = (os.environ.get("ZERNIO_ACCOUNT_ID_TOWN" if account_key(item_id) == "town" else "ZERNIO_ACCOUNT_ID") or "").strip()
+    return env or account(item_id)["id"]
 
 
 def zernio_publish(video_path: str, cover_path: str, caption: str, cover_ms: int = 1500, item_id: str = "", ad: bool = True) -> dict:
@@ -478,6 +502,7 @@ def zernio_publish(video_path: str, cover_path: str, caption: str, cover_ms: int
     hdr = {"Authorization": f"Bearer {api_key}"}
 
     acc_id = zernio_account(item_id or os.path.basename(video_path))
+    caption = retag(caption, item_id or os.path.basename(video_path))      # чужой хештег не уйдёт ни с какой дороги
     log(f"Zernio: аккаунт {acc_id} ({'«В этом городе»' if 'town_' in (item_id or video_path) else 'основной'})")
 
     def _upload(local_file: str, ctype: str) -> str:

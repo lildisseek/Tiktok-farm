@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 // node --test tests/  — реакции на карточку серии: 👎 удаляет, 👍 публикует, остальное не трогаем
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -97,10 +98,18 @@ test("👍 ничего не публикует, а присылает пане�
   assert.ok(btn(p.kb, /Баннер: ВЫКЛ/) && btn(p.kb, /Субтитры: ВКЛ/) && btn(p.kb, /Опубликовать/) && btn(p.kb, /Отмена/));
   for (const b of p.kb) assert.ok(new TextEncoder().encode(b.callback_data).length <= 64);
 });
+test("в панели — свой аккаунт и свой хештег: Mogg City без упоминаний SHM и наоборот", async () => {
+  const cfg = JSON.parse(readFileSync(new URL("../config/tiktok-accounts.json", import.meta.url), "utf8"));
+  const town = (await panel()).text, main = (await panel({ card: { id: "gd_1", title: "Свидетель", has_banner: false } })).text;
+  assert.ok(town.includes(cfg.town.name) && town.includes("#" + cfg.town.username) && town.includes("без #WinDrop"));
+  assert.doesNotMatch(town, /shm/i);
+  assert.ok(main.includes(cfg.main.name) && main.includes("#" + cfg.main.username + " #WinDrop"));
+  assert.doesNotMatch(main, /mogg/i);
+});
 test("кнопки переключают баннер и субтитры туда и обратно, не публикуя", async () => {
   let kb = (await panel()).kb, r = await press(btn(kb, /Баннер/).callback_data);
   assert.ok(btn(r.kb, /Баннер: ВКЛ/) && btn(r.kb, /Субтитры: ВКЛ/));
-  assert.match(r.text, /с баннером WinDrop, с субтитрами, с пометкой «рекламный контент»/);
+  assert.match(r.text, /с баннером WinDrop, с субтитрами\. Хештеги #mogglox #WinDrop, с пометкой «рекламный контент»/);
   assert.match(r.text, /Ворота — серия 6/);
   r = await press(btn(r.kb, /Субтитры/).callback_data);
   assert.ok(btn(r.kb, /Баннер: ВКЛ/) && btn(r.kb, /Субтитры: ВЫКЛ/));

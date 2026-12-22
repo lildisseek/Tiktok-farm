@@ -5,6 +5,7 @@ name: tg-card
 # card/video_nosub.mp4 — тот же ролик без субтитров, если есть (кнопка «Субтитры» в панели публикации).
 # "has_banner": true/false — вшит ли баннер WinDrop; без этого поля бот посмотрит в ролике сам.
 # {"update": [{"id": "town_e06", "nosub": "town_e06.mp4", "has_banner": false}]} вместо этого — дописать готовые карточки, ничего не присылая.
+# {"recaption": "town_"} — переписать подписи ещё не вышедших карточек с такими id (хештег своего аккаунта); "dry": true — только показать.
 # "drive_ids": [...] — если видео уже лежит на Диске не под нашим именем: по ним его уберёт реакция 👎.
 # После отправки ветка удаляется. Сам ничего не публикует: публикация — реакцией 👍 на карточку.
 on:
@@ -44,6 +45,15 @@ jobs:
                   n = voice_stage.update_staged(x["id"], "card/" + x["nosub"] if x.get("nosub") else "", x.get("has_banner"))
                   print("UPDATED", x["id"], "записей:", n)
               sys.exit(0)
+          if m.get("recaption"):                   # поправить подписи готовых карточек: хештег своего аккаунта, без #WinDrop (его добавит кнопка «Баннер»)
+              import re
+              hint = "🎙 В TikTok: поставь 👍 — появятся кнопки: баннер, субтитры, «Опубликовать»"
+              def fix(t, i):
+                  t = re.sub(r"[ \t]*#windrop\b", "", describe.retag(t, i), flags=re.I) if i.startswith("town_") else describe.retag(t, i)
+                  return "\n".join(hint if l.startswith("🎙") else l for l in t.split("\n"))
+              print("RECAPTION", voice_stage.recaption(m["recaption"], fix, bool(m.get("dry"))))
+              sys.exit(0)
+          m["caption"] = describe.retag(m["caption"], m["id"])
           chat, thread = os.environ["TG_CHAT_ID"].strip(), (os.environ.get("TG_TOPIC_DESC") or "").strip() or None
           cfg = json.load(open("config/tiktok-accounts.json", encoding="utf-8"))
           acc = cfg["town" if m["id"].startswith("town_") else "main"]

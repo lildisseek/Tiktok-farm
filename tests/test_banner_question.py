@@ -97,8 +97,7 @@ class Question(unittest.TestCase):
         post = self.answer("skip")
         self.assertFalse(post["ad"])
         self.assertNotIn("windrop", post["caption"].lower())
-        self.assertTrue(post["caption"].startswith("Ты бы вышел?\n\n#вэтомгороде #shm_project"))
-        self.assertIn("#Сериал", post["caption"])
+        self.assertEqual(post["caption"], "Ты бы вышел?\n\n#вэтомгороде #mogglox")
         q = next(p for m, p in self.calls if m == "sendMessage")
         self.assertIn("без пометки «рекламный контент»", q["text"])
 
@@ -116,6 +115,20 @@ class Question(unittest.TestCase):
         post = self.answer("skip")
         self.assertTrue(post["ad"])
         self.assertIn("#WinDrop", post["caption"])
+
+    def test_each_account_has_its_own_tag(self):
+        """На @mogglox нет ни слова про SHM, на @shm_project — про mogglox; общие теги фермы — только в основной."""
+        for choice in ("skip", "add"):
+            self.item, self.caption = "town_e05", "Ты бы вышел?\n\n#вэтомгороде #shm_project #WinDrop"
+            cap = self.answer(choice)["caption"]
+            self.assertNotIn("shm", cap.lower())
+            self.assertEqual(cap.count("#mogglox"), 1)
+            self.assertEqual("#WinDrop" in cap, choice == "add")
+        self.item, self.caption = "gd_1CfAJH1F1vq2", "Кто звонит?\n\n#страшилки #mogglox"
+        cap = self.answer("skip")["caption"]
+        self.assertEqual(cap, "Кто звонит?\n\n#страшилки #shm_project #WinDrop #Сериал")
+        self.item = "town_e06"
+        self.assertEqual(self.answer("skip", note="пост Привет от @shm_project и SHM_PROJECT")["caption"], "Привет от @mogglox и mogglox\n\n#mogglox")
 
     def test_brand_in_own_text_keeps_the_mark(self):
         """Владелец сам написал про WinDrop — текст не режем, пометка остаётся."""
@@ -232,7 +245,7 @@ class Stage(unittest.TestCase):
 
 
 class Zernio(unittest.TestCase):
-    def kind(self, **k):
+    def kind(self, text="Текст", **k):
         sent = []
 
         class R:
@@ -251,12 +264,43 @@ class Zernio(unittest.TestCase):
         with mock.patch.dict(os.environ, {"ZERNIO_API_KEY": "k", "SPONSOR_THIRD_PARTY": "0"}), \
                 mock.patch.object(vp.describe.requests, "post", post), \
                 mock.patch.object(vp.describe.requests, "put", lambda *a, **kw: R({})):
-            vp.describe.zernio_publish(__file__, __file__, "Текст", item_id="town_e06", **k)
+            vp.describe.zernio_publish(__file__, __file__, text, item_id="town_e06", **k)
+        self.content = sent[-1]["content"]
         return sent[-1]["tiktokSettings"]["commercialContentType"]
+
+    def test_foreign_tag_never_leaves(self):
+        self.kind("Раз #SHM_PROJECT два #shm_project #тест")
+        self.assertEqual(self.content, "Раз #mogglox два #тест")
 
     def test_mark(self):
         self.assertEqual(self.kind(ad=False), "none")
         self.assertEqual(self.kind(), "brand_organic")
+
+
+class Recaption(unittest.TestCase):
+    def test_cards_in_chat(self):
+        """Подписи готовых карточек меняются и в чате, и в черновике; вышедшие и чужие не трогаются."""
+        vs = vp.voice_stage
+        T = "🎬 Ворота\n🎙 старая подсказка\n<code>Текст\n\n#роблокс #shm_project #WinDrop</code>"
+        rows = {"msg_1.json": dict(id="town_e06", caption="Текст\n\n#роблокс #shm_project #WinDrop", sent_caption=T, caption_msg_id=1, nosub_asset="n"),
+                "msg_2.json": dict(id="town_e06", caption="Текст\n\n#роблокс #shm_project #WinDrop", sent_caption=T, caption_msg_id=1, nosub_asset="n"),
+                "msg_3.json": dict(id="town_e05", caption="#shm_project", sent_caption="#shm_project", caption_msg_id=3, posted=True),
+                "msg_4.json": dict(id="gd_1", caption="#shm_project", sent_caption="#shm_project", caption_msg_id=4)}
+        calls, saved = [], {}
+        with mock.patch.dict(os.environ, {"GITHUB_REPOSITORY": "o/r", "GITHUB_TOKEN": "t", "TG_CHAT_ID": "-1"}), \
+                mock.patch.object(vs, "assets", lambda: {n: n for n in rows}), mock.patch.object(vs, "read_json", lambda n: dict(rows[n])), \
+                mock.patch.object(vs, "_ensure_release", lambda *a: {}), \
+                mock.patch.object(vs, "_upload_asset", lambda r, t, rel, n, b, c: saved.__setitem__(n, json.loads(b))), \
+                mock.patch.object(vp.tg, "call", lambda m, **k: calls.append((m, k))):
+            fix = lambda t, i: vp.describe.retag(t, i).replace(" #WinDrop", "")
+            self.assertEqual(vs.recaption("town_", fix, dry=True), ["town_e06"])
+            self.assertEqual((calls, saved), ([], {}))
+            vs.recaption("town_", fix)
+        self.assertEqual(sorted(saved), ["msg_1.json", "msg_2.json"])
+        self.assertEqual(saved["msg_2.json"]["caption"], "Текст\n\n#роблокс #mogglox")
+        self.assertEqual(saved["msg_1.json"]["nosub_asset"], "n")
+        self.assertEqual([(m, k["message_id"]) for m, k in calls], [("editMessageCaption", 1)])
+        self.assertIn("#роблокс #mogglox</code>", calls[0][1]["caption"])
 
 
 if __name__ == "__main__":

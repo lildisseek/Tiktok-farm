@@ -1,13 +1,21 @@
 {
-  "_": "Аккаунты TikTok в Zernio. main — ферма и всё остальное (SHM_PROJECT); town — серии «В этом городе» (файлы и id с town_).",
+  "_": "Аккаунты TikTok в Zernio. main — ферма и всё остальное (SHM_PROJECT); town — серии «В этом городе» (файлы и id с town_). tags — обязательные хештеги аккаунта; хештег и упоминание другого аккаунта из подписи убираются (describe.retag).",
   "main": {
     "id": "6b24717f6b4c3442c4c836c6",
     "username": "shm_project",
-    "name": "SHM_PROJECT"
+    "name": "SHM_PROJECT",
+    "tags": [
+      "#shm_project",
+      "#WinDrop"
+    ]
   },
   "town": {
     "id": "6b281db513d4a69a9d26d46c",
     "username": "mogglox",
-    "name": "Mogg City"
+    "name": "Mogg City",
+    "tags": [
+      "#mogglox",
+      "#WinDrop"
+    ]
   }
 }

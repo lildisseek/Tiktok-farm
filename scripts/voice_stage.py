@@ -126,6 +126,35 @@ def save_staged(msg_ids: list[int], item_id: str, video_path: str, cover_path: s
         _upload_asset(repo, token, rel, f"msg_{mid}.json", meta_bytes, "application/json")
 
 
+def recaption(prefix: str, fix, dry: bool = False) -> list[str]:
+    """Переписывает подписи ещё не вышедших карточек с id на prefix: и в чате, и в черновике. fix(текст, id) → новый текст.
+    Возвращает id изменённых. Сами видео и обложки не трогает."""
+    import tg
+    repo = (os.environ.get("GITHUB_REPOSITORY") or "").strip()
+    token = (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_PAT") or "").strip()
+    cards: dict[str, list] = {}
+    for name, a in assets().items():
+        if re.fullmatch(r"msg_\d+\.json", name):
+            m = read_json(a)
+            if str(m.get("id") or "").startswith(prefix) and not m.get("posted"):
+                cards.setdefault(m["id"], []).append((name, m))
+    done = []
+    for item_id, rows in sorted(cards.items()):
+        m = rows[0][1]
+        cap, sent = fix(m.get("caption") or "", item_id), fix(m.get("sent_caption") or "", item_id)
+        if cap == m.get("caption") and sent == m.get("sent_caption"):
+            continue
+        done.append(item_id)
+        if dry:
+            continue
+        if sent and m.get("caption_msg_id"):
+            tg.call("editMessageCaption", chat_id=os.environ["TG_CHAT_ID"].strip(), message_id=m["caption_msg_id"], caption=sent, parse_mode="HTML")
+        rel = _ensure_release(repo, token)
+        for name, row in rows:
+            _upload_asset(repo, token, rel, name, json.dumps({**row, "caption": cap, "sent_caption": sent}, ensure_ascii=False).encode("utf-8"), "application/json")
+    return done
+
+
 def update_staged(item_id: str, nosub_path: str = "", has_banner: bool | None = None) -> int:
     """Дописывает готовую карточку: версия без субтитров, вшит ли баннер. В чат ничего не шлёт. Возвращает число записей."""
     repo = (os.environ.get("GITHUB_REPOSITORY") or "").strip()

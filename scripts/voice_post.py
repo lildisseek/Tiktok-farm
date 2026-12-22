@@ -22,7 +22,6 @@ import banner  # noqa: E402
 
 FFMPEG = os.environ.get("FFMPEG") or "ffmpeg"
 FFPROBE = os.environ.get("FFPROBE") or "ffprobe"
-REQUIRED_TAGS = ["#shm_project", "#WinDrop"]
 
 
 def log(*a):
@@ -63,19 +62,23 @@ def probe_media(path: str) -> dict:
     return {"width": vw, "height": vh, "fps": fps, "has_audio": has_audio, "duration": dur}
 
 
-def ensure_required_tags(caption: str, brand: bool = True) -> str:
-    """Дописывает обязательные хештеги. brand=False — без #WinDrop: серия выходит без рекламы."""
-    extra = [t for t in (os.environ.get("HASHTAGS") or "").split() if t.startswith("#")]
-    base = (caption or "").strip()
+def ensure_required_tags(caption: str, brand: bool = True, item_id: str = "") -> str:
+    """Хештеги своего аккаунта (config/tiktok-accounts.json): SHM_PROJECT — #shm_project, Mogg City — #mogglox.
+    Общие теги фермы (переменная HASHTAGS) идут только в основной аккаунт. brand=False — без #WinDrop: серия выходит без рекламы."""
+    extra = [] if is_town(item_id) else [t for t in (os.environ.get("HASHTAGS") or "").split() if t.startswith("#")]
+    base = describe.retag(caption, item_id).strip()
     lower = base.lower()
     missing = []
-    for t in [*REQUIRED_TAGS, *extra]:
+    for t in [*describe.account(item_id)["tags"], *extra]:
         if not brand and "windrop" in t.lower():
             continue
         if t.lower() not in lower and not any(x.lower() == t.lower() for x in missing):
             missing.append(t)
-    res = f"{base}\n\n{' '.join(missing)}".strip() if missing else base
-    return res[:2200]
+    if not missing:
+        return base[:2200]
+    tail = base.rsplit("\n", 1)[-1].split()      # подпись уже кончается строкой хештегов — дописываем в неё
+    sep = " " if tail and all(t.startswith("#") for t in tail) else "\n\n"
+    return f"{base}{sep}{' '.join(missing)}".strip()[:2200]
 
 
 def is_town(item_id: str) -> bool:
@@ -300,7 +303,7 @@ def run_telegram_voice(payload_json: str):
         no_brand = choice == "skip" and not inside and is_town(item_id)
         if no_brand and not custom_note:
             base_caption = re.sub(r"[ \t]*#windrop\b", "", base_caption, flags=re.I)
-        caption = ensure_required_tags(custom_note if custom_note else base_caption, brand=not no_brand)
+        caption = ensure_required_tags(custom_note if custom_note else base_caption, brand=not no_brand, item_id=item_id or "")
         ad = not no_brand or "windrop" in caption.lower()
 
         # Кадр на 100 мс у склеенного ролика — это сама обложка (двойная гарантия вместе с cover.jpg)

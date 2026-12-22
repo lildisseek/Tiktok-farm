@@ -1,0 +1,170 @@
+[
+ {
+  "file": "01",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] В этом городе..."
+ },
+ {
+  "file": "02",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] ...левую половину забрали пришельцы. Правую — монстры."
+ },
+ {
+  "file": "03",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Они не дерутся. Они танцуют."
+ },
+ {
+  "file": "04",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Кто упал — проиграл. Победитель забирает кусок города."
+ },
+ {
+  "file": "05",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Мы с мамой живём ровно на линии. Последний дом."
+ },
+ {
+  "file": "06",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[excited] Начали с маленьких. Раунд первый!"
+ },
+ {
+  "file": "07",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Монстрик упал. Луч забрал школу. И автобус. Водитель так и рулил."
+ },
+ {
+  "file": "08",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[excited] Раунд второй! Размером с дом."
+ },
+ {
+  "file": "09",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Пришелец упал. Монстр съел Садовую улицу. Целиком. Бабушка помахала с крыльца."
+ },
+ {
+  "file": "10",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Нам было всё равно, кто победит. После каждого раунда нас оставалось меньше."
+ },
+ {
+  "file": "11",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Последний раунд. Самые большие. И один дом. Наш."
+ },
+ {
+  "file": "12",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] В правилах ничего не сказано про третью сторону. И я вышел. Между их ног."
+ },
+ {
+  "file": "13",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[excited] Они никогда не танцевали вокруг такого маленького. Пришелец споткнулся о монстра. Монстр — о пришельца. Упали оба. А я — нет."
+ },
+ {
+  "file": "14",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[happy] Школа вернулась. Автобус тоже. Мама плакала."
+ },
+ {
+  "file": "15",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Весь город кричал «ура». А эти двое лежали... и улыбались."
+ },
+ {
+  "file": "16",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[whispers] Сто раундов. И каждый раз кто-то падал. Я думал, они неуклюжие."
+ },
+ {
+  "file": "17",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Они поддавались. Победитель выходит в финал."
+ },
+ {
+  "file": "18",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Синее и рыжее — это не небо. Это прожекторы."
+ },
+ {
+  "file": "19",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[whispers] А белый... нашёл меня."
+ },
+ {
+  "file": "20",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Они впервые танцевали от радости."
+ },
+ {
+  "file": "21",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] В этом городе главное — упасть первым."
+ }
+]

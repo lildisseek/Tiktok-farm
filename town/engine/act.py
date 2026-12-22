@@ -149,7 +149,7 @@ def export(keys=(),verbose=False):
             done[who]=(po,loc,rzv,a["sc"])
             jaw=a.get("jaw");jaw=[float(jaw(x)) for x in t] if callable(jaw) else [.25+.25*abs(sin(x*2*pi/.88)) for x in t] if who in st.dims and who not in("moon",) else None
             mo=who in st.dims and who not in("moon",);FA=face_anim(a.get("face"),po,t,s["f0"]*7+sum(map(ord,who)),mo,auto=not s.get("noblink"))
-            o["actors"].append(dict(who=a.get("as",who),poses=po,loc=loc,rz=rzv,sc=[float(a["scf"](x)) for x in t] if "scf" in a else a["sc"],jaw=jaw,face=FA,rx=rxv,**{k:a[k] for k in("eyepos","tag") if k in a}))
+            o["actors"].append(dict(who=a.get("as",who),poses=po,loc=loc,rz=rzv,sc=[float(a["scf"](x)) for x in t] if "scf" in a else a["sc"],jaw=jaw,face=FA,rx=rxv,**{k:(ev(a[k],t,s["dur"]) if k=="tag" and isinstance(a[k],dict) else a[k]) for k in("eyepos","tag") if k in a}))
         out.append(o)
     E=round(st.T*FPS);pickle.dump(dict(shots=out,DIM=dict(st.dims,human=d.D_H),end=E),open(st.ep+"/ep.pkl","wb"))
     K=["name","f0","n","t","dur","voend","sfx","drop","dance","song","set","night","dawn","thump","door","quake","rocks",*keys]

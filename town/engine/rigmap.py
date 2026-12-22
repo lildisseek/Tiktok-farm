@@ -54,7 +54,8 @@ def clip(H,D,t0,t1,fps=30,amp=1.22,hx=1.2,face=0.,lock=True,head=None,squash=.8,
     def boost(R,a,base=None):
         y,tl=split(R);ys=gf(y,14*fps/30,mode="nearest") if len(y)>8 else y;return y,ys,tl
     yc,ycs,tc=boost(Rc,amp);yh,yhs,tht=boost(Rh,amp);yH,yHs,tH=boost(RH,amp);f0=0.
-    if yaw_fix:f0=np.median(ycs)
+    if yaw_fix:                       # перед — там, куда танцор смотрит дольше всего; полный оборот не сбивает
+        wr=lambda q:(q+np.pi)%(2*np.pi)-np.pi;cand=wr(ycs[::max(1,len(ycs)//120)]);f0=float(cand[np.argmin([np.abs(wr(ycs-c)).sum() for c in cand])])
     med=np.median(tH[:,0]-tc[:,0]*.6)*.85;medc=np.median(tc[:,0])*.5
     Rc=[rz(ycs[i]-f0+(yc[i]-ycs[i])*amp)@rexp((tc[i]-V([medc,0,0]))*amp) for i in range(n)]
     Rh=[rz(yhs[i]-f0+(yh[i]-yhs[i])*min(amp,1.1))@rexp((tht[i]-V([medc*.6,0,0]))*V([.8,1,1])*amp) for i in range(n)]

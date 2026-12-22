@@ -633,10 +633,28 @@ def run_telegram(payload_json: str):
         raise
 
 
+TG_LIMIT = 49 * 1024 * 1024  # Bot API принимает до 50 МБ
+
+
+def telegram_copy(video: str) -> str:
+    """Копия ролика для чата, которая влезает в лимит бота. Размер кадра и длина не меняются."""
+    dur, out = max(1.0, duration(video)), os.path.splitext(video)[0] + ".tg.mp4"
+    for mb in (45, 40):
+        br = int(mb * 8 * 1024 * 1024 / dur) - 140_000
+        ff("-i", video, "-c:v", "libx264", "-preset", "veryfast", "-b:v", str(br), "-maxrate", str(int(br * 1.3)),
+           "-bufsize", str(br * 2), "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", out)
+        log(f"копия для чата: {os.path.getsize(video) / 1e6:.0f} → {os.path.getsize(out) / 1e6:.0f} МБ")
+        if os.path.getsize(out) <= TG_LIMIT:
+            return out
+    return video
+
+
 def send_album(chat, thread, video, cover, head_lines, tiktok_text):
     """Одно сообщение: альбом из видео и обложки, подпись — заголовок и текст для TikTok (нажми — скопируется)."""
+    if os.path.getsize(video) > TG_LIMIT:
+        video = telegram_copy(video)  # в чат — лёгкая копия, на публикацию идёт исходник из voice-staging
     size = os.path.getsize(video)
-    if size > 50 * 1024 * 1024:  # лимит Bot API на отправку
+    if size > TG_LIMIT:
         head_lines = head_lines + [f"⚠️ Видео {size / 1e6:.0f} МБ — больше лимита бота 50 МБ, забери его в GitHub → Actions → farm → Artifacts"]
         return send_result(chat, thread, cover, head_lines, tiktok_text)
     body = "\n\n<b>Текст для TikTok</b> (нажми — скопируется):\n" + f"<code>{tg.esc(tiktok_text)}</code>"

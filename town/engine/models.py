@@ -114,7 +114,7 @@ def human(name,col,D,o):
         k=R["sh"+n][2];ft=D["ank"];lx=x*(lw/2+.01)
         def cl(q,ft=ft): return g("sock",pants) if q<ft+.16 else (g("leg2",pants) if q<g("short",-9) else pants)
         B.limb(lx,0,z+.16,ft-.04,lw,lw+.02,cl,lerpw("th"+n,"sh"+n,k+.44,k-.44),step=.07,ch=.10)
-        B.box((lx,-.12,.17),(lw+.05,1.24,.34),shoe,"ft"+n,b=.09);B.box((lx,-.12,.045),(lw+.09,1.30,.09),g("sole",'f4efe4'),"ft"+n,b=.03)
+        B.box((lx,-.12,.187),(lw+.05,1.24,.306),shoe,"ft"+n,b=.09);B.box((lx,-.12,.045),(lw+.09,1.30,.09),g("sole",'f4efe4'),"ft"+n,b=.03)
         if g("stripe"):
             for i in(-1,0,1):B.box((lx+x*(lw/2+.012),i*.16,(z+ft)/2+.05),(.02,.06,z-ft-.1),g("stripe"),lerpw("th"+n,"sh"+n,k+.28,k-.28))
     # голова

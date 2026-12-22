@@ -1,16 +1,16 @@
 """Игра и хронометраж серий «В этом городе»: озвучка → планы → позы, танцы с живых людей, камеры. Серия делает from act import *; start(...); add(...); mdance(...); export()."""
 import json,pickle,sys,os,numpy as np
 sys.path.insert(0,"/home/claude/town")
-import dances as d,rigmap as R
+import dances as d,rigmap as R,lib
 from facelife import fx,face_anim
 rad=np.radians;sin=np.sin;cos=np.cos;pi=np.pi;FPS=30
 class _S:pass
 st=_S()
 def start(ep,vo,sp=1.2,mocap=None,dims=None,scale=None,n=None):
-    """ep — папка серии; vo — папка озвучки (01.json…); mocap={имя:файл_3d.npz}; dims={персонаж:размеры}; scale={персонаж:масштаб}"""
+    """ep — папка серии; vo — папка озвучки (01.json…); mocap={имя:файл_3d.npz} или {имя:"lib:танец"} из библиотеки (lib.py); dims={персонаж:размеры}; scale={персонаж:масштаб}"""
     st.ep,st.vo,st.sp=ep,vo,sp;st.T=0.;st.win={};st.voice=[];st.shots=[];st.dims=dims or {};st.scale=scale or {}
     st.W={f[:-5]:json.load(open(vo+"/"+f))["words"] for f in sorted(os.listdir(vo)) if f.endswith(".json")}
-    st.mc={k:R.load(f"{ep}/hum/{f}_3d.npz") for k,f in (mocap or {}).items()};st.used={k:[0]*len(v) for k,v in st.W.items()}
+    st.mc={k:R.load(lib.npz(f) if f.startswith("lib:") else f"{ep}/hum/{f}_3d.npz") for k,f in (mocap or {}).items()};st.libopt={k:lib.opt(f) for k,f in (mocap or {}).items() if f.startswith("lib:")};_MC.clear();st.used={k:[0]*len(v) for k,v in st.W.items()}
 now=lambda:st.T
 def wdur(f,a,b):w=st.W[f];return (w[b]["endMs"]-w[a]["startMs"])/1000/st.sp
 def wat(f,i,a=0):w=st.W[f];return (w[i]["startMs"]-w[a]["startMs"])/1000/st.sp      # когда звучит слово i внутри фразы, начатой словом a
@@ -77,6 +77,7 @@ def mdance(name,clip,t0,dur,who,cam,face,loc=(0,0,0),rz=0,song=None,extra=(),opt
 # ================================================================ сборка
 _MC={}
 def mc_seq(clip,D,key,t0,n,opt):
+    opt={**st.libopt.get(clip,{}),**opt}      # у танцев из библиотеки настройки переноса уже подобраны
     k=(clip,key,tuple(sorted(opt.items())))
     if k not in _MC:                 # танцор держится середины кадра: вычитаем средний сдвиг за главный кусок
         H=st.mc[clip];P=R.clip(H,D,0,float(H["T"][-1]),**opt);a,b=st.win.get(clip,(0,99));W=np.array([p["hips"][0][:2] for p in P[int(a*FPS):max(int(a*FPS)+2,int(b*FPS))]]);c=np.array([*(.5*(W.min(0)+W.max(0))),0.]);_MC[k]=[{b_:(np.asarray(v[0])-c,*v[1:]) for b_,v in p.items()} for p in P]

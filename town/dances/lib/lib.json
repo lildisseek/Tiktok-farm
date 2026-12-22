@@ -1,0 +1,1364 @@
+{
+ "songs": {
+  "toctoc": {
+   "name": "Toc Toc",
+   "by": "звук Weird Dude",
+   "views": 252400000,
+   "videos": 19,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7709585442231815457",
+   "file": "songs/toctoc.flac",
+   "dur": 11.45,
+   "bpm": 165.0,
+   "beat0": 0.225,
+   "power": 44.2
+  },
+  "balenci": {
+   "name": "Balenci",
+   "by": "Playboi Vert",
+   "views": 73000000,
+   "videos": 9,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7709623912094502176",
+   "file": "songs/balenci.flac",
+   "dur": 7.18,
+   "bpm": 142.2,
+   "beat0": 0.045,
+   "power": 19.2
+  },
+  "heyhi": {
+   "name": "Hey, hi, hello",
+   "by": "звук nickdoesedits0r",
+   "views": 66500000,
+   "videos": 5,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7704457340048772384",
+   "file": "songs/heyhi.flac",
+   "dur": 6.25,
+   "bpm": 119.0,
+   "beat0": 0.116,
+   "power": 9.2
+  },
+  "gotta": {
+   "name": "Широкая стойка",
+   "by": "звук GottaGetItGaming",
+   "views": 60000000,
+   "videos": 8,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7709584970909633825",
+   "file": "songs/gotta.flac",
+   "dur": 11.68,
+   "bpm": 170.5,
+   "beat0": 0.177,
+   "power": 38.7
+  },
+  "sloyer": {
+   "name": "Прыжок под SLOYER",
+   "by": "звук SLOYER",
+   "views": 28700000,
+   "videos": 1,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7719210379317923111",
+   "file": "songs/sloyer.flac",
+   "dur": 20.23,
+   "bpm": 147.9,
+   "beat0": 0.052,
+   "power": 24.0
+  },
+  "nasty": {
+   "name": "Nasty, Jersey Remix",
+   "by": "prodbysaint",
+   "views": 25900000,
+   "videos": 1,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7704703257620253984",
+   "file": "songs/nasty.flac",
+   "dur": 8.43,
+   "bpm": 166.1,
+   "beat0": 0.141,
+   "power": 13.1
+  },
+  "aeao": {
+   "name": "AEAO (Slowed)",
+   "by": "Dynamicduo, DJ Premier",
+   "views": 23100000,
+   "videos": 5,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7704457526753905953",
+   "file": "songs/aeao.flac",
+   "dur": 11.96,
+   "bpm": 151.9,
+   "beat0": 0.074,
+   "power": 20.7
+  },
+  "supa": {
+   "name": "Bop House",
+   "by": "звук SUPA",
+   "views": 16200000,
+   "videos": 1,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7709586129770646816",
+   "file": "songs/supa.flac",
+   "dur": 15.02,
+   "bpm": 188.1,
+   "beat0": 0.217,
+   "power": 19.7
+  },
+  "fikis": {
+   "name": "Слёзы",
+   "by": "звук Fikis",
+   "views": 14700000,
+   "videos": 1,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7709585247007935777",
+   "file": "songs/fikis.flac",
+   "dur": 9.87,
+   "bpm": 194.9,
+   "beat0": 0.213,
+   "power": 67.6
+  },
+  "midas": {
+   "name": "Midas Dance",
+   "by": "звук Osto",
+   "views": 14300000,
+   "videos": 2,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7704456749679430945",
+   "file": "songs/midas.flac",
+   "dur": 8.57,
+   "bpm": 160.4,
+   "beat0": 0.082,
+   "power": 28.5
+  },
+  "dudu": {
+   "name": "Dudu",
+   "by": "DUDU MUSIC",
+   "views": 13000000,
+   "videos": 2,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7713280650891119911",
+   "file": "songs/dudu.flac",
+   "dur": 8.62,
+   "bpm": 159.6,
+   "beat0": 0.022,
+   "power": 29.1
+  },
+  "mj": {
+   "name": "Ночной, под Майкла",
+   "by": "звук michael_jackson_551",
+   "views": 11600000,
+   "videos": 2,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7699961776368110881",
+   "file": "songs/mj.flac",
+   "dur": 15.02,
+   "bpm": 176.1,
+   "beat0": 0.198,
+   "power": 13.3
+  },
+  "lux": {
+   "name": "Широкая стойка 2",
+   "by": "звук luxuryxsh",
+   "views": 8500000,
+   "videos": 1,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7701779972549037345",
+   "file": "songs/lux.flac",
+   "dur": 8.8,
+   "bpm": 142.3,
+   "beat0": 0.128,
+   "power": 23.9
+  },
+  "deepend": {
+   "name": "Deep End (Hardtekk)",
+   "by": "aulol 6eats",
+   "views": 7600000,
+   "videos": 1,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7712307578327321889",
+   "file": "songs/deepend.flac",
+   "dur": 15.02,
+   "bpm": 156.0,
+   "beat0": 0.3,
+   "power": 16.8
+  },
+  "loser": {
+   "name": "Take the L",
+   "by": "Fortnite",
+   "views": 6100000,
+   "videos": 1,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7709609623531048224",
+   "file": "songs/loser.flac",
+   "dur": 12.24,
+   "bpm": 152.9,
+   "beat0": 0.384,
+   "power": 30.5
+  },
+  "nuja": {
+   "name": "Куртка нараспашку",
+   "by": "звук nujaork",
+   "views": 6000000,
+   "videos": 2,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7721337758333111585",
+   "file": "songs/nuja.flac",
+   "dur": 8.71,
+   "bpm": 168.6,
+   "beat0": 0.174,
+   "power": 10.1
+  },
+  "huss": {
+   "name": "Huss huss huss",
+   "by": "голос, без музыки",
+   "views": 5300000,
+   "videos": 1,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7718091166599613735",
+   "file": "songs/huss.flac",
+   "dur": 8.2,
+   "bpm": 139.3,
+   "beat0": 0.2,
+   "power": 19.1
+  },
+  "tai": {
+   "name": "If you jump",
+   "by": "звук Tai2Talented",
+   "views": 5200000,
+   "videos": 1,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7708482102680915233",
+   "file": "songs/tai.flac",
+   "dur": 13.35,
+   "bpm": 124.9,
+   "beat0": 0.076,
+   "power": 10.6
+  },
+  "voudy": {
+   "name": "Локти в стороны",
+   "by": "звук voudyclip",
+   "views": 4300000,
+   "videos": 1,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7715504301359123751",
+   "file": "songs/voudy.flac",
+   "dur": 10.24,
+   "bpm": 176.4,
+   "beat0": 0.3,
+   "power": 31.9
+  },
+  "nifour": {
+   "name": "Бразильский фанк",
+   "by": "prod.Nifour",
+   "views": 4115200,
+   "videos": 2,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7721381450292956455",
+   "file": "songs/nifour.flac",
+   "dur": 9.59,
+   "bpm": 173.3,
+   "beat0": 0.069,
+   "power": 14.2
+  },
+  "wipe": {
+   "name": "Стряхивает с плеч",
+   "by": "звук kookiesandcream",
+   "views": 3800000,
+   "videos": 1,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7705201663887412512",
+   "file": "songs/wipe.flac",
+   "dur": 15.02,
+   "bpm": 165.3,
+   "beat0": 0.089,
+   "power": 30.8
+  },
+  "jaywalk": {
+   "name": "Jaywalking",
+   "by": "Fortnite",
+   "views": 3700000,
+   "videos": 1,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7704467409322691872",
+   "file": "songs/jaywalk.flac",
+   "dur": 7.36,
+   "bpm": 178.4,
+   "beat0": 0.096,
+   "power": 15.8
+  },
+  "tiktok": {
+   "name": "Шаги с щелчком",
+   "by": "звук TIK TOK",
+   "views": 3600000,
+   "videos": 1,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7705184096829377825",
+   "file": "songs/tiktok.flac",
+   "dur": 9.36,
+   "bpm": 179.2,
+   "beat0": 0.145,
+   "power": 11.2
+  },
+  "allo": {
+   "name": "Allo Doudou",
+   "by": "Niska",
+   "views": 3100000,
+   "videos": 1,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7701373663983062305",
+   "file": "songs/allo.flac",
+   "dur": 15.02,
+   "bpm": 159.9,
+   "beat0": 0.301,
+   "power": 43.5
+  },
+  "xmas": {
+   "name": "Подарок",
+   "by": "его микс",
+   "views": 2894600,
+   "videos": 2,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7722193664839060775",
+   "file": "songs/xmas.flac",
+   "dur": 17.07,
+   "bpm": 150.6,
+   "beat0": 0.333,
+   "power": 35.5
+  },
+  "toctoc2": {
+   "name": "Toc Toc, вторая версия",
+   "by": "Miimii KDS",
+   "views": 2700000,
+   "videos": 1,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7699925796902898976",
+   "file": "songs/toctoc2.flac",
+   "dur": 11.22,
+   "bpm": 160.0,
+   "beat0": 0.035,
+   "power": 35.2
+  }
+ },
+ "dances": {
+  "toctoc": {
+   "clip": "b099",
+   "song": "toctoc",
+   "off": 0,
+   "a": 0,
+   "b": 11.3,
+   "what": "прыжки на одной ноге, руки в стороны, указывает пальцем",
+   "grade": "A",
+   "views": 3800000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7709585442231815457",
+   "opt": {
+    "kick": 1.2
+   },
+   "best": [
+    0.225,
+    5.818,
+    16
+   ],
+   "energy": 1.01
+  },
+  "toctoc_b": {
+   "clip": "b001",
+   "song": "toctoc",
+   "off": 0,
+   "a": 0,
+   "b": 10.9,
+   "what": "то же, с оборотом вокруг себя",
+   "grade": "A",
+   "views": 39400000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7700227976142523680",
+   "opt": {
+    "kick": 1.2,
+    "trend": 1.0
+   },
+   "best": [
+    0.225,
+    5.818,
+    16
+   ],
+   "energy": 0.98
+  },
+  "toctoc_c": {
+   "clip": "b002",
+   "song": "toctoc",
+   "off": 0,
+   "a": 0,
+   "b": 9.6,
+   "what": "то же, руки низко",
+   "grade": "A",
+   "views": 34500000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7699962515253431585",
+   "opt": {
+    "kick": 1.2
+   },
+   "best": [
+    3.498,
+    5.818,
+    16
+   ],
+   "energy": 0.92
+  },
+  "toctoc_d": {
+   "clip": "b009",
+   "song": "toctoc",
+   "off": 0,
+   "a": 0,
+   "b": 11.3,
+   "what": "то же, с поворотами спиной",
+   "grade": "A",
+   "views": 22900000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7700684471237905696",
+   "opt": {
+    "kick": 1.2
+   },
+   "best": [
+    5.316,
+    5.818,
+    16
+   ],
+   "energy": 0.92
+  },
+  "toctoc_e": {
+   "clip": "b010",
+   "song": "toctoc",
+   "off": -0.16,
+   "a": 0,
+   "b": 11.5,
+   "what": "то же, хватается за голову",
+   "grade": "A",
+   "views": 21800000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7705861683037605153",
+   "opt": {
+    "kick": 1.2,
+    "trend": 1.0
+   },
+   "best": [
+    2.93,
+    5.818,
+    16
+   ],
+   "energy": 0.9
+  },
+  "toctoc_f": {
+   "clip": "b018",
+   "song": "toctoc",
+   "off": -0.05,
+   "a": 0,
+   "b": 9.6,
+   "what": "то же, ровная нога",
+   "grade": "A",
+   "views": 15600000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7712623267260943649",
+   "opt": {
+    "kick": 1.2
+   },
+   "best": [
+    0.275,
+    5.818,
+    16
+   ],
+   "energy": 0.85
+  },
+  "toctoc_g": {
+   "clip": "b030",
+   "song": "toctoc",
+   "off": 0,
+   "a": 0,
+   "b": 11.2,
+   "what": "то же, наклоны ниже",
+   "grade": "A",
+   "views": 10000000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7702166592922078497",
+   "opt": {
+    "kick": 1.2,
+    "trend": 1.0
+   },
+   "best": [
+    4.225,
+    5.818,
+    16
+   ],
+   "energy": 0.9
+  },
+  "toctoc_h": {
+   "clip": "b052",
+   "song": "toctoc",
+   "off": 0.15,
+   "a": 0.6,
+   "b": 10.9,
+   "what": "то же, прыжки выше",
+   "grade": "B",
+   "views": 7300000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7711536834056293664",
+   "opt": {
+    "kick": 1.2,
+    "trend": 1.0
+   },
+   "best": [
+    2.984,
+    5.818,
+    16
+   ],
+   "energy": 0.9
+  },
+  "toctoc_i": {
+   "clip": "b096b",
+   "song": "toctoc",
+   "off": 0,
+   "a": 0.3,
+   "b": 10.2,
+   "what": "то же, машет назад",
+   "grade": "A",
+   "views": 4200000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7700756942813252896",
+   "opt": {
+    "kick": 1.2
+   },
+   "best": [
+    4.225,
+    5.818,
+    16
+   ],
+   "energy": 1.08
+  },
+  "toctoc_j": {
+   "clip": "b106",
+   "song": "toctoc",
+   "off": 2.428,
+   "a": 0.4,
+   "b": 9.0,
+   "what": "то же, закрывает голову руками",
+   "grade": "A",
+   "views": 3500000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7701774437921738017",
+   "opt": {
+    "kick": 1.2,
+    "trend": 1.0
+   },
+   "best": [
+    0.706,
+    5.818,
+    16
+   ],
+   "energy": 0.85
+  },
+  "toctoc_k": {
+   "clip": "b108",
+   "song": "toctoc",
+   "off": 0.4,
+   "a": 0.6,
+   "b": 10.6,
+   "what": "то же, бег на месте",
+   "grade": "A",
+   "views": 3300000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7701776188913634592",
+   "opt": {
+    "kick": 1.2,
+    "trend": 1.0
+   },
+   "best": [
+    4.552,
+    5.818,
+    16
+   ],
+   "energy": 1.1
+  },
+  "toctoc_s": {
+   "clip": "b018s",
+   "song": "toctoc",
+   "off": -0.05,
+   "a": 0.2,
+   "b": 10.8,
+   "what": "спокойный шаг — для второго плана",
+   "grade": "B",
+   "views": 15600000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7712623267260943649",
+   "opt": {},
+   "best": [
+    0.275,
+    5.818,
+    16
+   ],
+   "energy": 0.55
+  },
+  "balenci": {
+   "clip": "b060",
+   "song": "balenci",
+   "off": 0.0,
+   "a": 0,
+   "b": 6.0,
+   "what": "боком, корпус откинут назад, ладонь ко лбу",
+   "grade": "A",
+   "views": 6800000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7709623912094502176",
+   "opt": {
+    "yaw_fix": false,
+    "keep": 1.0,
+    "amp": 1.3,
+    "low": -0.1,
+    "kick": 1.15
+   },
+   "best": [
+    0.045,
+    5.063,
+    12
+   ],
+   "energy": 1.61
+  },
+  "balenci_b": {
+   "clip": "b097",
+   "song": "balenci",
+   "off": 0.0,
+   "a": 0,
+   "b": 5.9,
+   "what": "то же, с разворотом",
+   "grade": "A",
+   "views": 4100000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7704456492002446625",
+   "opt": {
+    "yaw_fix": false,
+    "keep": 1.0,
+    "amp": 1.3,
+    "low": -0.1,
+    "kick": 1.15
+   },
+   "best": [
+    0.045,
+    5.063,
+    12
+   ],
+   "energy": 1.38
+  },
+  "balenci_c": {
+   "clip": "b116",
+   "song": "balenci",
+   "off": 0.319,
+   "a": 0,
+   "b": 5.4,
+   "what": "то же, рука за голову",
+   "grade": "A",
+   "views": 2800000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7699919860838501665",
+   "opt": {
+    "yaw_fix": false,
+    "keep": 1.0,
+    "amp": 1.3,
+    "low": -0.1,
+    "kick": 1.15
+   },
+   "best": [
+    0.148,
+    5.063,
+    12
+   ],
+   "energy": 1.33
+  },
+  "balenci_d": {
+   "clip": "b072",
+   "song": "balenci",
+   "off": 0.0,
+   "a": 0,
+   "b": 7.0,
+   "what": "то же, крупные прыжки",
+   "grade": "A",
+   "views": 5300000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7704704265213791521",
+   "opt": {
+    "yaw_fix": false,
+    "keep": 1.0,
+    "amp": 1.3,
+    "low": -0.1,
+    "kick": 1.15
+   },
+   "best": [
+    0.045,
+    5.063,
+    12
+   ],
+   "energy": 1.25
+  },
+  "balenci_e": {
+   "clip": "b076",
+   "song": "balenci",
+   "off": 0.319,
+   "a": 0,
+   "b": 5.4,
+   "what": "то же, с посохом",
+   "grade": "B",
+   "views": 5100000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7700227882919988513",
+   "opt": {
+    "yaw_fix": false,
+    "keep": 1.0,
+    "amp": 1.3,
+    "low": -0.1,
+    "kick": 1.15
+   },
+   "best": [
+    0.148,
+    5.063,
+    12
+   ],
+   "energy": 1.08
+  },
+  "balenci_f": {
+   "clip": "b037",
+   "song": "balenci",
+   "off": 0.319,
+   "a": 0,
+   "b": 5.4,
+   "what": "0% Balenci → сел → 100% Balenci",
+   "grade": "A",
+   "views": 9200000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7702433863678659873",
+   "opt": {
+    "yaw_fix": false,
+    "keep": 1.0,
+    "amp": 1.3,
+    "low": -0.1,
+    "kick": 1.15
+   },
+   "best": [
+    0.148,
+    5.063,
+    12
+   ],
+   "energy": 0.7
+  },
+  "balenci_g": {
+   "clip": "b062",
+   "song": "balenci",
+   "off": 0.319,
+   "a": 0,
+   "b": 5.4,
+   "what": "то же, с оборотом",
+   "grade": "B",
+   "views": 6700000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7700361427856411936",
+   "opt": {
+    "yaw_fix": false,
+    "keep": 1.0,
+    "amp": 1.3,
+    "low": -0.1,
+    "kick": 1.15
+   },
+   "best": [
+    0.148,
+    5.063,
+    12
+   ],
+   "energy": 1.42
+  },
+  "heyhi": {
+   "clip": "b025",
+   "song": "heyhi",
+   "off": 0.0,
+   "a": 0,
+   "b": 6.0,
+   "what": "шаг на камеру, руки в стороны, крестит ногами",
+   "grade": "A",
+   "views": 10300000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7704457340048772384",
+   "opt": {
+    "trend": 1.0
+   },
+   "best": [
+    0.62,
+    4.034,
+    8
+   ],
+   "energy": 0.86
+  },
+  "heyhi_b": {
+   "clip": "b027",
+   "song": "heyhi",
+   "off": 0.0,
+   "a": 0,
+   "b": 6.9,
+   "what": "то же, с оборотом",
+   "grade": "A",
+   "views": 10200000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7704413766900813089",
+   "opt": {
+    "trend": 1.0
+   },
+   "best": [
+    0.116,
+    6.05,
+    12
+   ],
+   "energy": 0.76
+  },
+  "gotta": {
+   "clip": "b036",
+   "song": "gotta",
+   "off": 0.0,
+   "a": 0,
+   "b": 11.5,
+   "what": "широкая стойка, локоть вбок, пинок назад",
+   "grade": "A",
+   "views": 9200000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7709584970909633825",
+   "opt": {},
+   "best": [
+    2.288,
+    5.63,
+    16
+   ],
+   "energy": 1.02
+  },
+  "gotta_b": {
+   "clip": "b017",
+   "song": "gotta",
+   "off": 4.3,
+   "a": 0,
+   "b": 7.1,
+   "what": "то же, размашистее",
+   "grade": "A",
+   "views": 15700000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7708085217470270752",
+   "opt": {
+    "trend": 1.0
+   },
+   "best": [
+    1.507,
+    5.63,
+    16
+   ],
+   "energy": 1.02
+  },
+  "gotta_c": {
+   "clip": "b080",
+   "song": "gotta",
+   "off": 0.0,
+   "a": 0,
+   "b": 9.5,
+   "what": "то же, руки-крылья",
+   "grade": "A",
+   "views": 5000000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7705200867510586657",
+   "opt": {},
+   "best": [
+    1.937,
+    5.63,
+    16
+   ],
+   "energy": 1.11
+  },
+  "sloyer": {
+   "clip": "b004",
+   "song": "sloyer",
+   "off": 8.7,
+   "a": 0,
+   "b": 10.3,
+   "what": "прыжки на одной ноге с посохом",
+   "grade": "A",
+   "views": 28700000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7719210379317923111",
+   "opt": {
+    "kick": 1.2,
+    "trend": 1.0
+   },
+   "best": [
+    0.277,
+    6.491,
+    16
+   ],
+   "energy": 0.8
+  },
+  "nasty": {
+   "clip": "b007",
+   "song": "nasty",
+   "off": 0.9,
+   "a": 0,
+   "b": 7.4,
+   "what": "идёт боком, щелчок, падает на руку и встаёт",
+   "grade": "A",
+   "views": 25900000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7704703257620253984",
+   "opt": {
+    "yaw_fix": false
+   },
+   "best": [
+    1.047,
+    5.78,
+    16
+   ],
+   "energy": 1.0
+  },
+  "aeao": {
+   "clip": "b115",
+   "song": "aeao",
+   "off": 0.0,
+   "a": 0.3,
+   "b": 8.1,
+   "what": "выпад, волна руками, шаг боком",
+   "grade": "A",
+   "views": 2800000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7704457526753905953",
+   "opt": {
+    "yaw_fix": false
+   },
+   "best": [
+    1.654,
+    6.32,
+    16
+   ],
+   "energy": 1.17
+  },
+  "aeao_b": {
+   "clip": "b093",
+   "song": "aeao",
+   "off": 0.0,
+   "a": 3.2,
+   "b": 12.8,
+   "what": "оборачивается и садится в широкую стойку",
+   "grade": "B",
+   "views": 4300000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7709591983324466465",
+   "opt": {
+    "yaw_fix": false,
+    "trend": 1.0
+   },
+   "best": [
+    6.394,
+    6.32,
+    16
+   ],
+   "energy": 1.03
+  },
+  "aeao_c": {
+   "clip": "b083",
+   "song": "aeao",
+   "off": 2.125,
+   "a": 0,
+   "b": 5.4,
+   "what": "опирается спиной, пружинит ногой",
+   "grade": "B",
+   "views": 4900000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7700228266325527841",
+   "opt": {
+    "yaw_fix": false,
+    "trend": 1.0
+   },
+   "best": [
+    0.319,
+    4.74,
+    12
+   ],
+   "energy": 0.89
+  },
+  "supa": {
+   "clip": "b016",
+   "song": "supa",
+   "off": 7.4,
+   "a": 0,
+   "b": 5.1,
+   "what": "медленный разворот, руки у груди",
+   "grade": "B",
+   "views": 16200000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7709586129770646816",
+   "opt": {
+    "yaw_fix": false
+   },
+   "best": [
+    1.11,
+    3.828,
+    12
+   ],
+   "energy": 0.46
+  },
+  "fikis": {
+   "clip": "b021",
+   "song": "fikis",
+   "off": 0.0,
+   "a": 0,
+   "b": 9.7,
+   "what": "качается, грозит пальцем, вытирает слёзы",
+   "grade": "A",
+   "views": 14700000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7709585247007935777",
+   "opt": {},
+   "best": [
+    4.523,
+    4.926,
+    16
+   ],
+   "energy": 0.25
+  },
+  "midas": {
+   "clip": "b029",
+   "song": "midas",
+   "off": 0.0,
+   "a": 0,
+   "b": 8.4,
+   "what": "удары ногами, кулаки",
+   "grade": "A",
+   "views": 10100000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7704456749679430945",
+   "opt": {},
+   "best": [
+    0.83,
+    5.985,
+    16
+   ],
+   "energy": 1.37
+  },
+  "dudu": {
+   "clip": "b043",
+   "song": "dudu",
+   "off": 3.4,
+   "a": 0.2,
+   "b": 5.0,
+   "what": "рука к плечу наискосок, ноги на месте",
+   "grade": "A",
+   "views": 8000000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7713280650891119911",
+   "opt": {
+    "legs": "plant"
+   },
+   "best": [
+    0.381,
+    4.511,
+    12
+   ],
+   "energy": 0.53
+  },
+  "dudu_s": {
+   "clip": "b043s",
+   "song": "dudu",
+   "off": 3.4,
+   "a": 0.2,
+   "b": 5.0,
+   "what": "то же, для второго в паре",
+   "grade": "A",
+   "views": 8000000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7713280650891119911",
+   "opt": {},
+   "best": [
+    0.381,
+    4.511,
+    12
+   ],
+   "energy": 0.53
+  },
+  "mj": {
+   "clip": "b082",
+   "song": "mj",
+   "off": 3.0,
+   "a": 2.0,
+   "b": 10.2,
+   "what": "стоит, указывает вдаль, поправляет шляпу",
+   "grade": "B",
+   "views": 5000000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7699961776368110881",
+   "opt": {},
+   "best": [
+    2.309,
+    5.451,
+    16
+   ],
+   "energy": 0.17
+  },
+  "lux": {
+   "clip": "b040",
+   "song": "lux",
+   "off": 0.0,
+   "a": 0,
+   "b": 8.6,
+   "what": "широкая стойка, пинки назад",
+   "grade": "A",
+   "views": 8500000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7701779972549037345",
+   "opt": {},
+   "best": [
+    3.501,
+    5.06,
+    12
+   ],
+   "energy": 0.9
+  },
+  "deepend": {
+   "clip": "b048",
+   "song": "deepend",
+   "off": 7.4,
+   "a": 0,
+   "b": 7.3,
+   "what": "попурри: откидывается назад, широкая стойка, прыжки",
+   "grade": "B",
+   "views": 7600000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7712307578327321889",
+   "opt": {
+    "kick": 1.15
+   },
+   "best": [
+    0.208,
+    6.154,
+    16
+   ],
+   "energy": 0.99
+  },
+  "loser": {
+   "clip": "b066",
+   "song": "loser",
+   "off": 0.0,
+   "a": 0,
+   "b": 8.9,
+   "what": "буква L на лбу, ноги в стороны",
+   "grade": "A",
+   "views": 6100000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7709609623531048224",
+   "opt": {},
+   "best": [
+    1.169,
+    6.279,
+    16
+   ],
+   "energy": 1.55
+  },
+  "nuja": {
+   "clip": "b124",
+   "song": "nuja",
+   "off": 2.4,
+   "a": 0.6,
+   "b": 6.1,
+   "what": "широкая стойка, распахивает куртку",
+   "grade": "A",
+   "views": 1400000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7721337758333111585",
+   "opt": {},
+   "best": [
+    0.621,
+    4.27,
+    12
+   ],
+   "energy": 0.38
+  },
+  "huss": {
+   "clip": "b070",
+   "song": "huss",
+   "off": 0.0,
+   "a": 0,
+   "b": 7.9,
+   "what": "широкая стойка, рука с посохом",
+   "grade": "A",
+   "views": 5300000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7718091166599613735",
+   "opt": {},
+   "best": [
+    2.354,
+    5.169,
+    12
+   ],
+   "energy": 0.69
+  },
+  "tai": {
+   "clip": "b075a",
+   "song": "tai",
+   "off": 0.0,
+   "a": 0,
+   "b": 3.5,
+   "what": "перекрёстный шаг, руки у груди",
+   "grade": "A",
+   "views": 5200000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7708482102680915233",
+   "opt": {},
+   "best": [
+    1.517,
+    1.922,
+    4
+   ],
+   "energy": 0.89
+  },
+  "tai_b": {
+   "clip": "b075b",
+   "song": "tai",
+   "off": 4.1,
+   "a": 0,
+   "b": 3.3,
+   "what": "руки вверх, выпад в сторону",
+   "grade": "A",
+   "views": 5200000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7708482102680915233",
+   "opt": {},
+   "best": [
+    1.26,
+    1.922,
+    4
+   ],
+   "energy": 0.94
+  },
+  "tai_c": {
+   "clip": "b075c",
+   "song": "tai",
+   "off": 8.1,
+   "a": 0,
+   "b": 2.7,
+   "what": "ноги крест-накрест, руки волной",
+   "grade": "A",
+   "views": 5200000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7708482102680915233",
+   "opt": {},
+   "best": [
+    0.143,
+    1.922,
+    4
+   ],
+   "energy": 0.84
+  },
+  "voudy": {
+   "clip": "b092",
+   "song": "voudy",
+   "off": 0.0,
+   "a": 0,
+   "b": 9.5,
+   "what": "прыжки, предплечья в стороны",
+   "grade": "A",
+   "views": 4300000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7715504301359123751",
+   "opt": {
+    "kick": 1.2,
+    "trend": 1.0
+   },
+   "best": [
+    1.32,
+    5.442,
+    16
+   ],
+   "energy": 0.85
+  },
+  "nifour": {
+   "clip": "b126",
+   "song": "nifour",
+   "off": 1.1,
+   "a": 2.8,
+   "b": 8.3,
+   "what": "рука к подбородку, пружинит",
+   "grade": "B",
+   "views": 915200,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7721381450292956455",
+   "opt": {
+    "trend": 1.0
+   },
+   "best": [
+    4.162,
+    4.155,
+    12
+   ],
+   "energy": 0.79
+  },
+  "wipe": {
+   "clip": "b100",
+   "song": "wipe",
+   "off": 3.4,
+   "a": 0.7,
+   "b": 11.2,
+   "what": "наклон, рука в сторону, подпрыгивает",
+   "grade": "A",
+   "views": 3800000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7705201663887412512",
+   "opt": {},
+   "best": [
+    1.045,
+    5.808,
+    16
+   ],
+   "energy": 1.08
+  },
+  "jaywalk": {
+   "clip": "b102",
+   "song": "jaywalk",
+   "off": 0.0,
+   "a": 0,
+   "b": 6.6,
+   "what": "развязная походка, руки врозь",
+   "grade": "A",
+   "views": 3700000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7704467409322691872",
+   "opt": {
+    "trend": 1.0
+   },
+   "best": [
+    0.096,
+    5.381,
+    16
+   ],
+   "energy": 0.68
+  },
+  "tiktok": {
+   "clip": "b104",
+   "song": "tiktok",
+   "off": 0.8,
+   "a": 0,
+   "b": 4.5,
+   "what": "шаги в стороны, щелчок пальцами",
+   "grade": "B",
+   "views": 3600000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7705184096829377825",
+   "opt": {},
+   "best": [
+    0.015,
+    4.018,
+    12
+   ],
+   "energy": 0.31
+  },
+  "allo": {
+   "clip": "b112",
+   "song": "allo",
+   "off": 3.2,
+   "a": 0,
+   "b": 11.5,
+   "what": "боком в стойке, тянет руки",
+   "grade": "A",
+   "views": 3100000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7701373663983062305",
+   "opt": {
+    "trend": 1.0
+   },
+   "best": [
+    5.356,
+    6.004,
+    16
+   ],
+   "energy": 0.69
+  },
+  "xmas": {
+   "clip": "b128",
+   "song": "xmas",
+   "off": 3.3,
+   "a": 0,
+   "b": 11.6,
+   "what": "прыжки на одной ноге, размах руками",
+   "grade": "A",
+   "views": 294600,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7722193664839060775",
+   "opt": {
+    "kick": 1.2,
+    "trend": 1.0
+   },
+   "best": [
+    0.22,
+    6.375,
+    16
+   ],
+   "energy": 0.96
+  },
+  "xmas_b": {
+   "clip": "b118",
+   "song": "xmas",
+   "off": 4.3,
+   "a": 0.9,
+   "b": 10.8,
+   "what": "то же",
+   "grade": "A",
+   "views": 2600000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7721493233762684199",
+   "opt": {
+    "kick": 1.2,
+    "trend": 1.0
+   },
+   "best": [
+    2.806,
+    6.375,
+    16
+   ],
+   "energy": 0.97
+  },
+  "toctoc2": {
+   "clip": "b117",
+   "song": "toctoc2",
+   "off": 0.0,
+   "a": 0,
+   "b": 11.1,
+   "what": "высокое колено, потом широкая стойка",
+   "grade": "A",
+   "views": 2700000,
+   "url": "https://www.tiktok.com/@1bisouuuh/video/7699925796902898976",
+   "opt": {},
+   "best": [
+    0.035,
+    6.0,
+    16
+   ],
+   "energy": 0.81
+  }
+ }
+}

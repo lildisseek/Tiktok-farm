@@ -1,6 +1,8 @@
 """Звук серий «В этом городе»: голос, загадочная мелодия пользователя, музыка танцев, шумы, сведение −14 LUFS.
 Серия (запуск из её папки): from snd import *; load(озвучка, MUS); voice(); music(); melody(); …cue(...)…; ambience(...); master()"""
 import json,subprocess,os,sys,numpy as np,pyloudnorm as pyln
+sys.path.insert(0,"/home/claude/town")
+import lib
 from scipy.signal import resample_poly,butter,sosfilt,sosfiltfilt,fftconvolve
 from scipy.ndimage import minimum_filter1d
 S=48000;tau=2*np.pi;rng=np.random.default_rng(6);db=lambda x:10**(x/20);ix=lambda t:int(round(t*S));met=pyln.Meter(S);KIT="/home/claude/townlab/TownLab-V2/audio/"
@@ -9,7 +11,7 @@ k_=_K()
 def read(p,af="anull",ch=2):
     r=subprocess.check_output(["ffmpeg","-v","error","-i",p,"-vn","-af",af,"-ar",str(S),"-ac",str(ch),"-f","f32le","-"]);x=np.frombuffer(r,"<f4").astype(float);return x.reshape(-1,ch) if ch>1 else x
 def load(vo,mus):
-    os.makedirs("audio",exist_ok=True);k_.E=E=json.load(open("ep.json"));k_.vo=vo;k_.N=N=int(round(E["end"]*S));k_.V,k_.M,k_.D,k_.X,k_.A=[np.zeros((N,2)) for _ in range(5)];k_.t=np.arange(N)/S;k_.mus=mus;k_.src={};k_.cues=[];k_.wins=[];k_.mel=np.ones(N);k_.sh={s["name"]:s for s in E["shots"]};return E
+    os.makedirs("audio",exist_ok=True);k_.E=E=json.load(open("ep.json"));k_.vo=vo;k_.N=N=int(round(E["end"]*S));k_.V,k_.M,k_.D,k_.X,k_.A=[np.zeros((N,2)) for _ in range(5)];k_.t=np.arange(N)/S;k_.mus={k:lib.song(v) if isinstance(v,str) else v for k,v in mus.items()};k_.src={};k_.cues=[];k_.wins=[];k_.mel=np.ones(N);k_.sh={s["name"]:s for s in E["shots"]};return E
 def fade(x,a=.004,b=.012):
     n=len(x);w=np.ones(n);i,j=min(n,ix(a)),min(n,ix(b));w[:i]*=np.linspace(0,1,i);w[n-j:]*=np.linspace(1,0,j);return x*(w[:,None] if x.ndim>1 else w)
 def put(tr,t,x,g=1.,pan=0.):

@@ -1,0 +1,634 @@
+[
+ {
+  "file": "10-01",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] В этом городе..."
+ },
+ {
+  "file": "10-02",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] ...монстр грабит нас каждый день."
+ },
+ {
+  "file": "10-03",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Слезает по бобовому стеблю. Берёт одну вещь. И танцует."
+ },
+ {
+  "file": "10-04",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Сегодня он взял школьную курицу. А Тимка её не отпустил."
+ },
+ {
+  "file": "10-05",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Тимка вообще ничего не отпускает."
+ },
+ {
+  "file": "10-06",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Триста лет назад мой прапрадед срубил этот стебель и всех спас. Ему памятник. Почему-то с курицей."
+ },
+ {
+  "file": "10-07",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Весной стебель вырос снова. Мэр спрятал золото под кровать. Монстр поправил ему одеяло и ушёл."
+ },
+ {
+  "file": "10-08",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Золото он не берёт. Только старьё. Чайник. Тапок. Курицу, которая не несётся."
+ },
+ {
+  "file": "10-09",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Но в мешке сидел Тимка. И я прыгнул следом."
+ },
+ {
+  "file": "10-10",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Дом у него размером с гору. А внутри — наше старьё. Чистое. И на каждой вещи бирка."
+ },
+ {
+  "file": "10-11",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Он посадил курицу в гнездо. И она снесла яйцо. Золотое. У нас она так не делала."
+ },
+ {
+  "file": "10-12",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] А на стене — рисунок. Монстр и мальчик с курицей. Танцуют."
+ },
+ {
+  "file": "10-13",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[whispers] Я знаю это лицо. Оно на памятнике. Оно у меня."
+ },
+ {
+  "file": "10-14",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Монстр посмотрел на рисунок. Потом на меня. И протянул лапу."
+ },
+ {
+  "file": "10-15",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Я схватил Тимку — и бежать. Он что-то кричал. Я кричал громче: рубите!"
+ },
+ {
+  "file": "10-16",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Раз. Два. Лапа уже над нами. Три."
+ },
+ {
+  "file": "10-17",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Стебель упал. И он вместе с ним."
+ },
+ {
+  "file": "10-18",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Все хлопали. А он сидел в пруду и протягивал нам Тимкин ботинок."
+ },
+ {
+  "file": "10-19",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[whispers] Он кричал: вы забыли."
+ },
+ {
+  "file": "10-20",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] А на обороте рисунка — почерк прапрадеда. «Я на минуту. Курицу верну»."
+ },
+ {
+  "file": "10-21",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[whispers] Он нас не грабил. Он триста лет искал, с кем дотанцевать."
+ },
+ {
+  "file": "10-22",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] А курицу Тимка так и не отдал."
+ },
+ {
+  "file": "11-01",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] В этом городе..."
+ },
+ {
+  "file": "11-02",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] ...мы живём у великана на голове. И он танцует."
+ },
+ {
+  "file": "11-03",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Вокруг океан. Суша одна — его макушка."
+ },
+ {
+  "file": "11-04",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Танцует он день и ночь. Поэтому улицы у нас ездят."
+ },
+ {
+  "file": "11-05",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Вчера аптека заехала в пекарню. Теперь булочки по рецепту."
+ },
+ {
+  "file": "11-06",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Почтальон носит письма туда, где твой дом сегодня. Суп мы едим из шланга. В школе один урок — держаться."
+ },
+ {
+  "file": "11-07",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] И только бабушка попадает в ритм. Ей девяносто."
+ },
+ {
+  "file": "11-08",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] У неё одно правило: не трогать музыку. Почему — не говорит."
+ },
+ {
+  "file": "11-09",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] А моя сестра так и не научилась ходить. На танцующей земле не научишься."
+ },
+ {
+  "file": "11-10",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] И я полез к великану в ухо. Там стояло радио. Сто лет играло одну песню."
+ },
+ {
+  "file": "11-11",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[whispers] Я его выключил."
+ },
+ {
+  "file": "11-12",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Великан замер. Земля встала. И сестра пошла. Сама."
+ },
+ {
+  "file": "11-13",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Город впервые доел суп."
+ },
+ {
+  "file": "11-14",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] А потом всё поехало вниз. Великан засыпал."
+ },
+ {
+  "file": "11-15",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Музыка была не для танцев. Она его будила. Сто лет он не спал, чтобы мы не утонули."
+ },
+ {
+  "file": "11-16",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Радио больше не включалось. Вода дошла до пекарни."
+ },
+ {
+  "file": "11-17",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Я выбежал ему на нос. Прямо перед закрытым глазом. И станцевал то, чему учила бабушка."
+ },
+ {
+  "file": "11-18",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Глаз открылся. И великан встал."
+ },
+ {
+  "file": "11-19",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Теперь мы танцуем ему по очереди. Без выходных."
+ },
+ {
+  "file": "11-20",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[whispers] А вчера я увидел на горизонте вторую макушку. С домами. Вода — уже по крыши."
+ },
+ {
+  "file": "11-21",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[whispers] Там кто-то тоже выключил музыку."
+ },
+ {
+  "file": "12-01",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] В этом городе..."
+ },
+ {
+  "file": "12-02",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] ...за нас танцует монстр. А у соседей монстра нет. Поэтому они собрали робота."
+ },
+ {
+  "file": "12-03",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Раз в год наши города танцуют. Кто проиграл — тот съезжает."
+ },
+ {
+  "file": "12-04",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Робот знает четыре тысячи танцев. Наш знает пять. И один из них — падать."
+ },
+ {
+  "file": "12-05",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Поэтому помогали все. Даже памятник."
+ },
+ {
+  "file": "12-06",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Даже мэр. Первый раз за весь срок."
+ },
+ {
+  "file": "12-07",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Даже бабушка. Она отпросилась с уколов."
+ },
+ {
+  "file": "12-08",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Робот повторил всех троих. Лучше."
+ },
+ {
+  "file": "12-09",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] И посмотрел на меня. А я не умею танцевать. Я шагнул... и споткнулся."
+ },
+ {
+  "file": "12-10",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Робот искал этот танец. Не нашёл. И завис."
+ },
+ {
+  "file": "12-11",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] А наш монстр споткнулся следом. За ним — весь город."
+ },
+ {
+  "file": "12-12",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Робот поклонился. Все хлопали. А я спросил: откуда у тебя столько танцев?"
+ },
+ {
+  "file": "12-13",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Он открыл дверцу на груди. Там были таблички. Четыре тысячи городов. По танцу от каждого."
+ },
+ {
+  "file": "12-14",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[whispers] Ни одного из них больше нет."
+ },
+ {
+  "file": "12-15",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Он не соревновался. Он нас запоминал."
+ },
+ {
+  "file": "12-16",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[whispers] Потом он обернулся на горизонт. И попросил: ещё раз. Пока можно."
+ },
+ {
+  "file": "13-01",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] В этом городе..."
+ },
+ {
+  "file": "13-02",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] ...мы живём на спине у монстра. Он убегает от монстра побольше."
+ },
+ {
+  "file": "13-03",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] А тот — от ещё большего."
+ },
+ {
+  "file": "13-04",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Поэтому вперёд у нас никто не смотрит. Только назад."
+ },
+ {
+  "file": "13-05",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Суп мы пьём через трубочку. Парикмахер стрижёт в прыжке. Кровати — с ремнями."
+ },
+ {
+  "file": "13-06",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Рулит бабушка. Пирогом на палке."
+ },
+ {
+  "file": "13-07",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Наш дом — на хвосте. Самый дешёвый в городе. Угадай почему."
+ },
+ {
+  "file": "13-08",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] В прошлом году до волка был километр. Сегодня — два дома."
+ },
+ {
+  "file": "13-09",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Вчера он откусил школу. Никто не расстроился."
+ },
+ {
+  "file": "13-10",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Я взял дедову трубу и посмотрел волку в глаза. А он смотрел не на нас. Он оглядывался."
+ },
+ {
+  "file": "13-11",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] За ним бежал кто-то больше. И тоже оглядывался. Я насчитал семерых."
+ },
+ {
+  "file": "13-12",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Последний закрывал полнеба. И бежал быстрее всех."
+ },
+ {
+  "file": "13-13",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] И тогда я сделал то, чего у нас никто не делал. Посмотрел вперёд."
+ },
+ {
+  "file": "13-14",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[whispers] Там была спина. Самая большая. Он бежал перед нами. И оглядывался... на нас."
+ },
+ {
+  "file": "13-15",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Земля-то круглая."
+ },
+ {
+  "file": "13-16",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Никто ни за кем не гнался. Все убегали по кругу."
+ },
+ {
+  "file": "13-17",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Я дёрнул пирог на себя. Наш встал. Волк врезался в нас. В волка — третий. И так все семеро."
+ },
+ {
+  "file": "13-18",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Стало тихо. Первый раз за сто лет. И кто-то включил музыку."
+ },
+ {
+  "file": "13-19",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Теперь мы бегаем только по утрам. Для здоровья."
+ },
+ {
+  "file": "13-20",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] А школу волк вернул. Вот тогда все и расстроились."
+ }
+]

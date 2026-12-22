@@ -3,6 +3,7 @@ import html
 import json
 import os
 import time
+import traceback
 
 import requests
 
@@ -22,9 +23,12 @@ def call(method: str, files=None, **params):
         try:
             r = requests.post(f"{API}/bot{token()}/{method}", data=data, files=files, timeout=(20, 180))
         except requests.exceptions.ConnectionError as e:
-            # Файл не догрузился до конца — сообщения ещё нет, поэтому повтор не даст дубля.
-            if "write operation timed out" not in str(e) or attempt == 2:
+            # Соединение не открылось или файл не догрузился до конца — сообщения ещё нет, поэтому повтор не даст дубля.
+            tb = traceback.format_exc()
+            safe = any(k in tb for k in ("write operation timed out", "do_handshake", "NewConnectionError", "ConnectTimeout"))
+            if not safe or attempt == 2:
                 raise RuntimeError(f"Telegram {method}: связь оборвалась ({type(e).__name__})") from None
+            time.sleep(5 * (attempt + 1))
             for fh in (files or {}).values():
                 fh.seek(0)
             continue

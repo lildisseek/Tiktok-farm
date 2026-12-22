@@ -465,8 +465,11 @@ def zernio_account(item_id: str = "") -> str:
     return cfg["town" if town else "main"]["id"]
 
 
-def zernio_publish(video_path: str, cover_path: str, caption: str, cover_ms: int = 1500, item_id: str = "") -> dict:
-    """Публикует видео и обложку в TikTok через бесплатный API Zernio (zernio.com/api/v1)."""
+def zernio_publish(video_path: str, cover_path: str, caption: str, cover_ms: int = 1500, item_id: str = "", ad: bool = True) -> dict:
+    """Публикует видео и обложку в TikTok через бесплатный API Zernio (zernio.com/api/v1).
+
+    ad — пометка TikTok «рекламный контент». Снимать можно, только если рекламы нет ни в видео, ни в подписи:
+    хештег с названием бренда TikTok тоже считает рекламой."""
     import time
     api_key = (os.environ.get("ZERNIO_API_KEY") or "").strip()
     if not api_key:
@@ -506,7 +509,8 @@ def zernio_publish(video_path: str, cover_path: str, caption: str, cover_ms: int
         "allow_comment": True, "allow_duet": True, "allow_stitch": True,
         "video_cover_timestamp_ms": int(cover_ms),
         "video_made_with_ai": True,
-        "commercialContentType": "brand_content" if os.environ.get("SPONSOR_THIRD_PARTY") == "1" else "brand_organic",
+        "commercialContentType": ("none" if not ad else
+                                  "brand_content" if os.environ.get("SPONSOR_THIRD_PARTY") == "1" else "brand_organic"),
         "content_preview_confirmed": True, "express_consent_given": True,
     }
     if cover_url:

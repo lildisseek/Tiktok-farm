@@ -63,16 +63,23 @@ def probe_media(path: str) -> dict:
     return {"width": vw, "height": vh, "fps": fps, "has_audio": has_audio, "duration": dur}
 
 
-def ensure_required_tags(caption: str) -> str:
+def ensure_required_tags(caption: str, brand: bool = True) -> str:
+    """Дописывает обязательные хештеги. brand=False — без #WinDrop: серия выходит без рекламы."""
     extra = [t for t in (os.environ.get("HASHTAGS") or "").split() if t.startswith("#")]
     base = (caption or "").strip()
     lower = base.lower()
     missing = []
     for t in [*REQUIRED_TAGS, *extra]:
+        if not brand and "windrop" in t.lower():
+            continue
         if t.lower() not in lower and not any(x.lower() == t.lower() for x in missing):
             missing.append(t)
     res = f"{base}\n\n{' '.join(missing)}".strip() if missing else base
     return res[:2200]
+
+
+def is_town(item_id: str) -> bool:
+    return (item_id or "").startswith("town_")
 
 
 def prepend_voiced_cover(video_path: str, cover_path: str, audio_path: str, out_path: str) -> float:
@@ -182,14 +189,15 @@ def mark_original_uploaded(chat, target_msg_id: int, orig_html: str, title: str,
     tg.react(chat, target_msg_id)
 
 
-def ask_banner(chat, thread, reply_to_id: int, ack, title: str) -> int:
+def ask_banner(chat, thread, reply_to_id: int, ack, title: str, town: bool = False) -> int:
     """Вопрос «с баннером / без». Всегда новым сообщением: правка старого приходит без уведомления, и вопрос не замечают."""
     kb = {"inline_keyboard": [[{"text": "1 — добавить баннер", "callback_data": "bn:add"},
                                {"text": "2 — без баннера, опубликовать", "callback_data": "bn:skip"}]]}
     q_id = tg.call("sendMessage", chat_id=chat, message_thread_id=thread, parse_mode="HTML", reply_markup=kb,
                    text=(f"❗️ Серия <b>{tg.esc(title)}</b> ещё не опубликована: в ней нет баннера WinDrop. Выбери кнопкой:\n"
-                         "1 — вставить баннер в середину (в паузу между фразами) и опубликовать\n"
-                         "2 — опубликовать как есть"),
+                         "1 — вставить баннер в середину (в паузу между фразами) и опубликовать с пометкой «рекламный контент»\n"
+                         + ("2 — опубликовать без баннера, без #WinDrop в подписи и без пометки «рекламный контент»" if town else
+                            "2 — опубликовать как есть")),
                    reply_parameters={"message_id": reply_to_id, "allow_sending_without_reply": True}
                    if reply_to_id else None)["message_id"]
     if ack:
@@ -259,7 +267,13 @@ def run_telegram_voice(payload_json: str):
 
         raw_note = (p.get("note") or "").strip()
         custom_note = re.sub(r"^(/post|пост|опубликовать)\b[\s:—-]*", "", raw_note, flags=re.I).strip()
-        caption = ensure_required_tags(custom_note if custom_note else base_caption)
+        choice = p.get("banner")
+        # Серия «В этом городе» без баннера — не реклама: убираем и #WinDrop из подписи. Текст, который написал сам владелец, не режем.
+        no_brand = choice == "skip" and is_town(item_id)
+        if no_brand and not custom_note:
+            base_caption = re.sub(r"[ \t]*#windrop\b", "", base_caption, flags=re.I)
+        caption = ensure_required_tags(custom_note if custom_note else base_caption, brand=not no_brand)
+        ad = not no_brand or "windrop" in caption.lower()
 
         audio_id = p.get("audio_file_id")
         intro_sec = 0.0
@@ -272,12 +286,11 @@ def run_telegram_voice(payload_json: str):
             final_video = video
 
         # Баннер WinDrop: если его нет — спрашиваем кнопками, публикуем после ответа
-        choice = p.get("banner")
         if choice is None:
             bc = banner.check(final_video)
             log(f"баннер: {bc}")
             if not bc["banner"]:
-                q_id = ask_banner(chat, out_thread, reply_to_id, ack, title)
+                q_id = ask_banner(chat, out_thread, reply_to_id, ack, title, is_town(item_id))
                 voice_stage.save_json(f"bnq_{q_id}.json", {k: v for k, v in p.items() if k not in ("banner", "banner_q", "ack_id")})
                 return
         elif choice == "add":
@@ -287,11 +300,13 @@ def run_telegram_voice(payload_json: str):
             final_video = with_b
 
         # Кадр на 100 мс у склеенного ролика — это сама обложка (двойная гарантия вместе с cover.jpg)
-        zr = describe.zernio_publish(final_video, cover, caption, cover_ms=100 if audio_id else 1500, item_id=item_id or "")
+        zr = describe.zernio_publish(final_video, cover, caption, cover_ms=100 if audio_id else 1500, item_id=item_id or "", ad=ad)
         link = f' (<a href="{tg.esc(zr["postUrl"])}">открыть пост</a>)' if zr.get("postUrl") else ""
         badge = f"🎙 Озвученная обложка: {intro_sec} с" if audio_id else "📥 Без озвучки обложки"
         if choice == "add":
             badge += " · 🟩 баннер WinDrop вставлен"
+        if not ad:
+            badge += " · без пометки «рекламный контент»"
         head = [
             f"✅ <b>ЗАГРУЖЕНО В TIKTOK</b>{link}",
             f"🎬 <b>{tg.esc(title)}</b>",
@@ -329,7 +344,7 @@ def run_telegram_voice(payload_json: str):
             # Видео не менялось (выкладка по реакции 👍 или слову «пост») — не дублируем ролик в чате, галочка уже на карточке
             if ack:
                 card_link = f'<a href="{tg.msg_link(chat, out_thread, orig_msg_id)}">{tg.esc(title)}</a>' if orig_msg_id else tg.esc(title)
-                tg.edit_text(chat, ack, f"✅ Загружено в TikTok: {card_link}{link}")
+                tg.edit_text(chat, ack, f"✅ Загружено в TikTok: {card_link}{link}" + ("" if ad else "\nБез пометки «рекламный контент» и без #WinDrop."))
 
         # Если это серия из index.json фермы — отметим статус posted
         idx_path = os.path.join(describe.ROOT, "index.json")

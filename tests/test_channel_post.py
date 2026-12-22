@@ -15,7 +15,7 @@ class ChannelPost(unittest.TestCase):
 
     def go(self, on, side=None):
         (self.ch / "state.json").write_text(json.dumps({"on": on}))
-        with mock.patch.object(cp, "api", side_effect=side) as a:
+        with mock.patch.object(cp, "api", side_effect=side, return_value={}) as a:
             return cp.run(self.root, "42"), a
 
     def test_off(self):

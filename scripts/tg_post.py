@@ -58,7 +58,7 @@ class _Flat(HTMLParser):
             self.out.append("</b>\n")
         elif tag == "blockquote":
             self.out.append("</blockquote>\n")
-        elif tag in ("p", "caption"):
+        elif tag in ("p", "caption", "summary", "footer"):
             self.out.append("\n")
         elif tag in ("b", "strong") and not self.in_cell:
             self.out.append("</b>")

@@ -2,7 +2,8 @@ name: tg-stats
 
 # Статистика аккаунтов TikTok → тема «Статистика». По команде /stats (текстом).
 # Ежедневно в 00:00 МСК — таблица по видео со сводкой по аккаунту: её запускает таймер бота (bot/worker.js → tg_statvideo, daily).
-# /statvideo — таблица по последним видео (просмотры, лайки, комменты, репосты, ER) в тему, где написали команду.
+# /statvideo — сводка по каналам и таблица последних видео каждого (просмотры, лайки, комменты, репосты, ER) в тему, где написали команду.
+# Каналы — из config/tiktok-accounts.json. Повторный запуск daily за тот же день сравнивает со вчерашней таблицей, а не с самой собой.
 on:
   repository_dispatch:
     types: [tg_stats, tg_statvideo]
@@ -28,7 +29,7 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
-      - run: pip install requests==2.32.5
+      - run: pip install -q requests==2.32.5 yt-dlp
       - run: python3 scripts/tg_stats.py $([ "$MODE" = videos ] && echo --videos) $([ "$MODE" = daily ] && echo --videos --daily)
         env:
           MODE: ${{ github.event.action == 'tg_statvideo' && 'videos' || inputs.mode || 'stats' }}
@@ -39,6 +40,7 @@ jobs:
           GH_PAT: ${{ secrets.GH_PAT }}
           TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
           TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+          ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}      # второй канал (Mogg City): подписчики и лайки
           TT_REFRESH_TOKEN: ${{ secrets.TT_REFRESH_TOKEN }}
           TT_REFRESH_TOKEN_2: ${{ secrets.TT_REFRESH_TOKEN_2 }}
           TT_REFRESH_TOKEN_3: ${{ secrets.TT_REFRESH_TOKEN_3 }}

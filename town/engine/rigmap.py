@@ -35,7 +35,7 @@ def swivel(S,T,pole,w,sig):
 HB_HEAD=V([.085,.105,.125]);HB_CH=V([.175,.115,.24])            # полуразмеры человека, м
 def load(f):
     z=np.load(f);return {k:z[k] for k in("X","T","con","L","RH") if k in z.files}
-def clip(H,D,t0,t1,fps=30,amp=1.22,hx=1.2,face=0.,lock=True,head=None,squash=.8,arm=1.,sm=.55,t_pad=.25,yaw_fix=True,mirror=False,hi=0.,kick=1.,low=0.,legs=None,trend=0.):
+def clip(H,D,t0,t1,fps=30,amp=1.22,hx=1.2,face=0.,lock=True,head=None,squash=.8,arm=1.,sm=.55,t_pad=.25,yaw_fix=True,mirror=False,hi=0.,kick=1.,low=0.,legs=None,trend=0.,keep=0.):
     """H — load(); t0,t1 — секунды клипа; D — размеры рига. → список поз (как dances.solve)"""
     n=int(round((t1-t0)*fps));t=t0+np.arange(n)/fps;t=np.clip(t,H["T"][0],H["T"][-1]);X=CubicSpline(H["T"],gf(H["X"],sm,axis=0),axis=0)(t);con=np.clip(interp1d(H["T"],H["con"],axis=0)(t),0,1)
     if mirror:
@@ -57,7 +57,7 @@ def clip(H,D,t0,t1,fps=30,amp=1.22,hx=1.2,face=0.,lock=True,head=None,squash=.8,
     yc,ycs,tc=boost(Rc,amp);yh,yhs,tht=boost(Rh,amp);yH,yHs,tH=boost(RH,amp);f0=0.
     if yaw_fix:                       # перед — там, куда танцор смотрит дольше всего; полный оборот не сбивает
         wr=lambda q:(q+np.pi)%(2*np.pi)-np.pi;cand=wr(ycs[::max(1,len(ycs)//120)]);f0=float(cand[np.argmin([np.abs(wr(ycs-c)).sum() for c in cand])])
-    med=np.median(tH[:,0]-tc[:,0]*.6)*.85;medc=np.median(tc[:,0])*.5
+    med=np.median(tH[:,0]-tc[:,0]*.6)*.85*(1-keep);medc=np.median(tc[:,0])*.5*(1-keep)      # keep=1 — танец весь с наклоном (корпус откинут), постоянный наклон не вычитать
     Rc=[rz(ycs[i]-f0+(yc[i]-ycs[i])*amp)@rexp((tc[i]-V([medc,0,0]))*amp) for i in range(n)]
     Rh=[rz(yhs[i]-f0+(yh[i]-yhs[i])*min(amp,1.1))@rexp((tht[i]-V([medc*.6,0,0]))*V([.8,1,1])*amp) for i in range(n)]
     RHd=[rz(yHs[i]-f0+(yH[i]-yHs[i])*1.05)@rexp((tH[i]-V([med,0,0]))*V([.9,1.08,1])) for i in range(n)]
@@ -68,7 +68,7 @@ def clip(H,D,t0,t1,fps=30,amp=1.22,hx=1.2,face=0.,lock=True,head=None,squash=.8,
     # стопы
     foot={}
     for s,q in(("l",0),("r",1)):
-        sd=1 if s=="l" else -1;an,to,he=g(s+"an"),g(s+"toe"),g(s+"heel");an_f=((full[:,I[s+"an"]]-org)@Q0.T);az0=run(an_f[:,2],12) if trend else np.percentile(an_f[:,2],12);c=gf(con[:,q],.8)
+        sd=1 if s=="l" else -1;an,to,he=g(s+"an"),g(s+"toe"),g(s+"heel");an_f=((full[:,I[s+"an"]]-org)@Q0.T);az0=run(an_f[:,2],12) if trend else np.percentile(an_f[:,2],12);lo_=np.minimum(full[:,I["lan"],2],full[:,I["ran"],2]);fl_=run(lo_,12) if trend else np.percentile(lo_,12);az0=np.where(az0>fl_+.05,fl_+.01,az0);c=gf(con[:,q],.8)      # нога поджата весь клип — пол берём по опорной
         dx=sd*(D["hipw"]-H["L"][11+0*q]*0-.112*sL*.9);yw=gf(np.unwrap([np.arctan2(r[1,0],r[0,0]) for r in Rh]),4*fps/30,mode="nearest")
         A=np.stack([an[:,0]*sL*hx+dx*np.cos(yw),an[:,1]*sL*.9+dx*np.sin(yw),np.maximum(0,an[:,2]-az0-.012)*sL],1)
         v=to-he;psi=np.unwrap(np.arctan2(v[:,0],-v[:,1]));psi=gf(psi,1.6*fps/30,mode="nearest");th=np.arcsin(np.clip(-v[:,2]/(np.linalg.norm(v,axis=1)+1e-6),-1,1));th0=np.median(th[c>.6]) if (c>.6).sum()>4 else 0;th=gf(th-th0,.8);w=np.clip((A[:,2]-.06)/.25,0,1);th=th*np.clip(w+ .15,0,1)

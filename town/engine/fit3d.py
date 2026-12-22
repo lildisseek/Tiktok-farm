@@ -19,7 +19,7 @@ def fit(inp,out,speed=1.,f_k=.85,it=900,verbose=True,depth=False):
     if depth:        # человек ходит к камере и от неё: глубина каждого кадра — по видимой длине костей, наклон — по следу стоп
         from scipy.ndimage import gaussian_filter1d as gf0,percentile_filter as pf
         bb=[q for q in B if q[2]>=.23 and q[0] not in("nose","lear")];ra=np.stack([np.linalg.norm(P[:,IX[q[0]],:2]-P[:,IX[q[1]],:2],axis=1)/q[2]*np.where(np.minimum(P[:,IX[q[0]],3],P[:,IX[q[1]],3])>.35,1,np.nan) for q in bb],1)
-        pt=np.nanpercentile(ra,86,axis=1);pt=gf0(pf(pt,80,size=9,mode="nearest"),3.,mode="nearest");Zt=f/pt;px=float(np.percentile(pt,60));Z0=f/px
+        pt=np.nanpercentile(ra,86,axis=1);g_=np.isfinite(pt);pt=np.interp(np.arange(n),np.arange(n)[g_],pt[g_]);pt=gf0(pf(pt,80,size=9,mode="nearest"),3.,mode="nearest");Zt=f/pt;px=float(np.percentile(pt,60));Z0=f/px
         fy=np.maximum(P[:,[17,19],1].max(1),P[:,[18,20],1].max(1));Yf=(fy-H/2)/f*Zt;ok=fy>np.percentile(fy,8);A_=np.stack([Zt[ok]-Z0,np.ones(ok.sum())],1);w_=np.ones(ok.sum())
         for _ in range(12):q_=np.linalg.lstsq(A_*w_[:,None],Yf[ok]*w_,rcond=None)[0];w_=1/np.sqrt(1+((A_@q_-Yf[ok])/.04)**2)
         pit0=float(np.arctan(q_[0]));Gm=float(q_[1]*np.cos(pit0));print("глубина от %.2f до %.2f м, наклон по следу стоп %.1f°"%(Zt.min(),Zt.max(),np.degrees(pit0)))

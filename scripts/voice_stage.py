@@ -9,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 import json
 import os
 import re
+import time
 import requests
 
 TAG = "voice-staging"
@@ -129,12 +130,19 @@ def update_staged(item_id: str, nosub_path: str = "", has_banner: bool | None = 
     """Дописывает готовую карточку: версия без субтитров, вшит ли баннер. В чат ничего не шлёт. Возвращает число записей."""
     repo = (os.environ.get("GITHUB_REPOSITORY") or "").strip()
     token = (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_PAT") or "").strip()
-    found = {}
-    for name, a in assets().items():
-        if re.fullmatch(r"msg_\d+\.json", name):
-            m = read_json(a)
-            if m.get("id") == item_id and not m.get("posted"):
-                found[name] = m
+    for attempt in range(5):
+        found = {}
+        try:
+            for name, a in assets().items():
+                if re.fullmatch(r"msg_\d+\.json", name):
+                    m = read_json(a)
+                    if m.get("id") == item_id and not m.get("posted"):
+                        found[name] = m
+            break
+        except requests.HTTPError as e:      # соседний запуск как раз заменяет чью-то запись: её старый номер уже удалён
+            if attempt == 4 or getattr(e.response, "status_code", 0) != 404:
+                raise
+            time.sleep(2 + 2 * attempt)
     if not found:
         return 0
     add = {} if has_banner is None else {"has_banner": has_banner}

@@ -66,3 +66,8 @@ test("👎 в чужом чате и реакция бота — ничего", 
 test("GitHub не принял — пишет, что ничего не удалено", async () => {
   assert.match((await react({ now: e("👎"), gh: 403 })).said[1], /ничего не удалено/);
 });
+test("👍: сразу не обещает публикацию — предупреждает про вопрос о баннере", async () => {
+  const { said } = await react({ now: e("👍") });
+  assert.match(said[0], /баннер/);
+  assert.doesNotMatch(said[0], /Публикую/);
+});

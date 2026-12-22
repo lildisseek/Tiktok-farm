@@ -189,7 +189,7 @@ export default {
 
       const ack = await tgCall("sendMessage", {
         chat_id: mr.chat.id,
-        text: "⏳ Принял реакцию! Публикую серию в TikTok через Zernio (со своей озвучкой)…",
+        text: "⏳ Принял 👍. Проверяю баннер WinDrop, около минуты. Если он есть, опубликую сразу, если нет — спрошу отдельным сообщением.",
         parse_mode: "HTML",
         reply_parameters: { message_id: mid, allow_sending_without_reply: true },
       });
@@ -422,8 +422,8 @@ export default {
       }
       const ack = await reply(
         audioMedia
-          ? "⏳ Принял озвучку! Вшиваю обложку со звуком в начало видео и публикую в TikTok через Zernio (1–2 мин)…"
-          : "⏳ Публикую видео в TikTok через Zernio без озвучки обложки (1 мин)…"
+          ? "⏳ Принял озвучку. Вшиваю обложку со звуком и проверяю баннер WinDrop (1–2 мин). Если баннер есть, опубликую сразу, если нет — спрошу отдельным сообщением."
+          : "⏳ Принял. Проверяю баннер WinDrop, около минуты. Если он есть, опубликую сразу без озвучки обложки, если нет — спрошу отдельным сообщением."
       );
       const r = m.reply_to_message;
       const rDoc = r.document && /^video\//i.test(r.document.mime_type || "") ? r.document : null;

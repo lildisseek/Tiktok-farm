@@ -182,6 +182,25 @@ def mark_original_uploaded(chat, target_msg_id: int, orig_html: str, title: str,
     tg.react(chat, target_msg_id)
 
 
+def ask_banner(chat, thread, reply_to_id: int, ack, title: str) -> int:
+    """Вопрос «с баннером / без». Всегда новым сообщением: правка старого приходит без уведомления, и вопрос не замечают."""
+    kb = {"inline_keyboard": [[{"text": "1 — добавить баннер", "callback_data": "bn:add"},
+                               {"text": "2 — без баннера, опубликовать", "callback_data": "bn:skip"}]]}
+    q_id = tg.call("sendMessage", chat_id=chat, message_thread_id=thread, parse_mode="HTML", reply_markup=kb,
+                   text=(f"❗️ Серия <b>{tg.esc(title)}</b> ещё не опубликована: в ней нет баннера WinDrop. Выбери кнопкой:\n"
+                         "1 — вставить баннер в середину (в паузу между фразами) и опубликовать\n"
+                         "2 — опубликовать как есть"),
+                   reply_parameters={"message_id": reply_to_id, "allow_sending_without_reply": True}
+                   if reply_to_id else None)["message_id"]
+    if ack:
+        try:
+            tg.call("deleteMessage", chat_id=chat, message_id=int(ack))
+        except RuntimeError as e:
+            log(f"сообщение «Принял» не удалилось: {e}")
+            tg.edit_text(chat, ack, "👇 Серия ещё не опубликована — ответь на вопрос про баннер ниже.")
+    return q_id
+
+
 def run_telegram_voice(payload_json: str):
     p = json.loads(payload_json)
     if p.get("banner_q"):                       # ответ кнопкой «с баннером / без» — берём исходный запрос
@@ -258,18 +277,7 @@ def run_telegram_voice(payload_json: str):
             bc = banner.check(final_video)
             log(f"баннер: {bc}")
             if not bc["banner"]:
-                kb = {"inline_keyboard": [[{"text": "1 — добавить баннер", "callback_data": f"bn:add"},
-                                           {"text": "2 — без баннера, опубликовать", "callback_data": f"bn:skip"}]]}
-                q_text = (f"⚠️ В серии <b>{tg.esc(title)}</b> нет баннера WinDrop.\n"
-                          "1 — вставить баннер в середину (в паузу между фразами) и опубликовать\n"
-                          "2 — опубликовать как есть")
-                if ack:
-                    tg.call("editMessageText", chat_id=chat, message_id=int(ack), text=q_text, parse_mode="HTML", reply_markup=kb)
-                    q_id = int(ack)
-                else:
-                    q_id = tg.call("sendMessage", chat_id=chat, message_thread_id=out_thread, text=q_text, parse_mode="HTML",
-                                   reply_markup=kb, reply_parameters={"message_id": reply_to_id, "allow_sending_without_reply": True}
-                                   if reply_to_id else None)["message_id"]
+                q_id = ask_banner(chat, out_thread, reply_to_id, ack, title)
                 voice_stage.save_json(f"bnq_{q_id}.json", {k: v for k, v in p.items() if k not in ("banner", "banner_q", "ack_id")})
                 return
         elif choice == "add":

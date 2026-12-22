@@ -265,7 +265,7 @@ def play(hook,pre=None):
                 if k_ in kb.key_blocks:A.addkeys(act,f'key_blocks["{k_}"].value',0,fr,v_)
         c=q["cam"];e=sm(u)*.5+u*.5;ez=c.get("ease");e=(1-(1-u)**3) if ez=="out" else u**2 if ez=="in" else e;p=np.outer(1-e,c["p0"])+np.outer(e,c["p1"]);l=np.outer(1-e,c["l0"])+np.outer(e,c["l1"]);lens=c["f0"]+(c["f1"]-c["f0"])*e
         if c.get("follow"):      # камера едет за актёром: follow=(кто, dx,dy,dz камеры, высота взгляда)
-            w,dx,dy,dz,hz=c["follow"];L=np.array(pres[w]["loc"],float);k=np.ones(9)/9;L=np.stack([np.convolve(np.pad(L[:,i],4,mode="edge"),k,"valid") for i in range(3)],1);p=L+np.array([dx,dy,dz])+np.outer(e,np.array(c["p1"])-np.array(c["p0"]));l=L+np.array([0,0,hz])
+            w,dx,dy,dz,hz=c["follow"];L=np.array(pres[w]["loc"],float);m_=int(c.get("fsm",9));k=np.ones(m_)/m_;L=np.stack([np.convolve(np.pad(L[:,i],m_//2,mode="edge"),k,"valid") for i in range(3)],1);p=L+np.array([dx,dy,dz])+np.outer(e,np.array(c["p1"])-np.array(c["p0"]));l=L+np.array([0,0,hz])
         if q.get("dance") and q["dance"][0] in G.beat:Pb,ph=G.beat[q["dance"][0]];lens=lens*(1+.026*np.exp(-5.5*(((t+q["dance"][1]-ph)/Pb)%1)))
         for z in q.get("thump") or []:k=np.where(t>z,np.exp(-(t-z)*11),0);p[:,2]+=.22*q.get("thumpk",1)*np.sin((t-z)*46)*k
         if q.get("quake"):g=q["quake"]*np.minimum(1,t*3);p[:,0]+=.16*g*np.sin(t*41);p[:,2]+=.13*g*np.sin(t*53+1);l[:,0]+=.22*g*np.sin(t*37+2)

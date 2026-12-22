@@ -204,3 +204,44 @@ def ex_bob(B,q):
     for i in range(13):a=2*pi*i/13;leaf(B,(1.12*cos(a),.06+.88*sin(a),zt+.12),(cos(a),sin(a),-.75),r.uniform(.85,1.15),.30,r.choice(['5fb040','78c850','4f9a34']),{"chest":.6,"head":.2,"chest.lag":.2})
     B.ball((0,-1.06,cz-.05),(.30,.24,.22),'c86a86',H,3)
 BOB=dict(col=dict(dk='4b3288',md='7450bc',lt='9c79e2',hi='c7aaff',hand='d9c197',claw='fff6e0',head='8a64d0',jaw='6d49b4'),torso=[(0,1.05),(.2,1.40),(.45,1.50),(.7,1.34),(.9,.98),(1.,.42)],skin="fur",asp=.84,head=(1.12,.98,.92),head_sq=.92,eyes=[(.44,.34,.36)],eyec='fffdf0',iris='3f9a4a',brow='2c1c58',rim='3c2870',arm=(.50,.44),hand_size=.56,claw_len=.35,leg=(.66,.56),foot=(1.35,1.75,.56),mouth="square",nt=5,tl=.75,tw=1,mw=.95,my=-.10,extra=ex_bob,seed=31,fur_len=.9)
+
+# ---------------------------------------------------------------- серия 13: беглец с городом на спине и волк
+def ex_nash(B,q):
+    """длинные уши, рюкзак-город на спине, лямки, хвост с домиком"""
+    import giants as GT
+    cz,zt,z,r=q["cz"],q["zt"],q["z"],q["r"];C=q["C"];H="head"
+    for sx in(-1,1):
+        P=[(sx*.42,.10,cz+.60),(sx*.60,.16,cz+1.35),(sx*.92,.30,cz+2.00),(sx*1.42,.46,cz+2.22),(sx*1.86,.56,cz+1.92)];w=(.24,.33,.34,.28,.06);W=[{"head":1-.24*i,"head.lag":.24*i} if i else {"head":1} for i in range(5)]
+        for i in range(4):B.cone(P[i],P[i+1],w[i],w[i+1],C["md"],W[i+1],k=12,sm=True);B.ball(P[i+1],(w[i+1],)*3,C["md"],W[i+1],2);B.cone((P[i][0],P[i][1]-w[i]*.55,P[i][2]),(P[i+1][0],P[i+1][1]-w[i+1]*.55,P[i+1][2]),w[i]*.62,w[i+1]*.62,'ffd9d2',W[i+1],k=10,sm=True)
+    for sx in(-1,1):B.box((sx*.15,-1.10,cz-.62),(.27,.12,.50),'fffdf0',H,b=.04)                 # два резца
+    B.ball((0,-.98,cz+.02),(.17,.12,.12),'8a2a4a',H,2)
+    GT.merge(B,GT.townhill(0,"chest",2.55,5,True),lambda p:(p[0],2.95+p[1]*.995,zt+.05+p[2]-.06*p[1]))
+    for sx in(-1,1):
+        P=[(sx*.74,1.05,zt+.15),(sx*.80,.30,zt+.36),(sx*.80,-.55,zt+.18),(sx*.86,-1.10,zt-.55),(sx*1.02,-.95,zt-1.35),(sx*1.10,.2,zt-1.75),(sx*.9,1.1,zt-1.35)]
+        for a,b in zip(P,P[1:]):B.cone(a,b,.13,.13,'7a4a2a',"chest",k=7,sm=True)
+        B.box((sx*.93,-1.12,zt-.90),(.34,.10,.30),'ffcf45',"chest",b=.03);B.cone((sx*1.3,1.0,z+.3),(sx*1.5,2.4,zt-.62),.10,.10,'8a5a34',"chest",k=6)
+    T=[(0,.95,z-.05),(0,1.9,z-.55),(0,3.1,z-.75),(0,4.5,z-.55),(0,5.9,z+.05),(0,7.0,z+.75)]
+    for i in range(5):k=i/5;w={"hips":max(0,.85-k),"hips.lag":min(1,.15+k)};B.cone(T[i],T[i+1],.42-.045*i,.375-.045*i,C["md"],w,k=11,sm=True);B.ball(T[i+1],(.375-.045*i,)*3,C["md"],w,2)
+    for i in range(70):
+        u=r.uniform(.05,4.9);j=int(u);f=u-j;p=Vector(T[j]).lerp(Vector(T[j+1]),f);a=r.uniform(0,2*pi);R_=.42-.045*u;n=Vector((cos(a),0,sin(a)));e=p+n*(R_+.22)+Vector((0,.38,0));B.cone(tuple(p+n*R_*.7),tuple(e),.11,.004,r.choice([C["md"],C["lt"],C["hi"]]),{"hips.lag":1},k=4)
+    x,y,zz=0,7.3,z+.98;W={"hips.lag":1};B.cone((x,y,zz-.24),(x,y,zz),.55,1.05,'8a5a34',W,k=22);B.cone((x,y,zz),(x,y,zz+.07),1.08,1.05,'74c456',W,k=22);GT.mh(B,x,y+.10,zz+.07,0,.92,.78,.86,'ffd76a','c9402f',W,True)
+    for i in range(14):
+        a=2*pi*i/14
+        if abs(a-1.5*pi)>.35:B.box((x+.95*cos(a),y+.95*sin(a),zz+.20),(.09,.05,.30),'ffffff',W,(0,0,a+pi/2))
+    B.ball((x+.68,y-.30,zz+.44),(.22,.22,.28),'3f8f3a',W,1,sm=False);B.cone((x+.68,y-.30,zz),(x+.68,y-.30,zz+.3),.05,.05,'6a4526',W,k=5)
+def ex_wolf(B,q):
+    """морда, уши, грива, хвост"""
+    cz,zt,z,r=q["cz"],q["zt"],q["z"],q["r"];C=q["C"];H="head"
+    B.ball((0,-1.10,cz-.10),(.60,.86,.36),C["md"],H,3);B.ball((0,-1.22,cz+.10),(.34,.66,.20),C["lt"],H,3);B.ball((0,-1.92,cz+.10),(.22,.17,.16),'0c0c14',H,3)
+    for sx in(-1,1):
+        B.cone((sx*.62,.10,cz+.52),(sx*.92,.14,cz+1.62),.36,.02,C["md"],H,k=9);B.cone((sx*.63,-.06,cz+.60),(sx*.89,.0,cz+1.42),.22,.01,'b8607a',H,k=7)
+        for i in range(9):a=-.5+i*.17;B.cone((sx*.88,-.35+i*.10,cz+.10-.05*i),(sx*(1.42+.10*(i%3)),-.10+i*.16,cz-.30-.12*i),.17,.006,r.choice([C["md"],C["lt"],C["hi"]]),{"head":.7,"head.lag":.3},k=5)
+        for i in range(3):B.cone((sx*.30,-1.55+.12*i,cz-.06),(sx*(1.10+.05*i),-1.72+.2*i,cz-.10-.10*i),.014,.004,'c8d0e6',H,k=3)
+    for k,(R0,dz) in enumerate(((1.10,.32),(1.24,-.05))):
+        for i in range(24):a=2*pi*(i+.5*k)/24;L=r.uniform(.55,.95);B.cone((R0*cos(a),.05+.82*R0*sin(a),zt+dz),((R0+.50)*cos(a),.05+(.82*R0+.45)*sin(a),zt+dz-L),.22,.008,r.choice([C["md"],C["lt"],C["hi"],C["dk"]]),{"chest":.6,"head":.2,"chest.lag":.2},k=5)
+    T=[(0,.95,z+.1),(0,1.9,z+.15),(0,3.0,z-.15),(0,4.0,z-.75)]
+    for i in range(3):w={"hips":.8-.3*i,"hips.lag":.2+.3*i};B.cone(T[i],T[i+1],.34+.12*i,.46+.12*i if i<2 else .10,C["md"],w,k=9,sm=True)
+    for i in range(70):
+        u=r.uniform(.2,2.95);j=int(u);p=Vector(T[j]).lerp(Vector(T[j+1]),u-j);a=r.uniform(0,2*pi);R_=.34+.13*u*(1 if u<2 else max(.2,3-u));n=Vector((cos(a),0,sin(a)));B.cone(tuple(p+n*R_*.7),tuple(p+n*(R_+.35)+Vector((0,.62,-.12))),.15,.004,r.choice([C["md"],C["lt"],C["hi"],C["dk"]]),{"hips.lag":1},k=4)
+NASH=dict(col=dict(dk='a83a5e',md='dd6684',lt='f594a8',hi='ffc6d0',belly='ffe9dc',hand='ffd9d2',claw=None,head='e57590',jaw='cf5a78'),torso=[(0,.86),(.2,1.14),(.48,1.18),(.74,1.08),(.90,.84),(1.,.36)],skin="fur",asp=.86,head=(1.04,.92,.86),head_sq=.92,eyes=[(.46,.34,.43)],eyec='fffdf6',iris='6a4a2a',brow='6a1f3a',rim='8a2a4a',ey=-.86,arm=(.40,.34),hand_size=.44,fingers=3,leg=(.56,.44),foot=(1.10,1.95,.48),mouth="square",nt=6,tl=.5,mw=.78,my=-.06,mz=-.06,extra=ex_nash,seed=41,fur_len=.85)
+WOLF=dict(col=dict(dk='20263a',md='38425e',lt='5a688f',hi='8c9ac4',hand='1b2032',claw='f4f0e0',head='323b56',jaw='28304a'),torso=[(0,.80),(.2,1.08),(.5,1.22),(.75,1.44),(.92,1.02),(1.,.44)],skin="fur",asp=.80,head=(1.02,.92,.84),head_sq=.86,eyes=[(.42,.34,.27)],eyec='ffe14a',pupc='140a10',pupil="slit",brow='12162a',rim='12162a',ey=-.86,arm=(.48,.40),hand_size=.54,claw_len=1.35,leg=(.62,.48),foot=(1.2,1.8,.52),mouth="teeth",nt=9,tl=1.15,mw=.86,my=-.72,mz=-.04,extra=ex_wolf,seed=43)

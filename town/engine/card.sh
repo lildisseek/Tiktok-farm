@@ -1,6 +1,7 @@
 #!/bin/bash
 # card.sh номер(07) "Название" видео обложка "подпись" — карточка в «📝 Описание» фермы (видео, обложка, текст). Не публикует: публикация только по 👍 владельца.
 set -e
+[ -n "$5" ] || { echo "пустая подпись — не отправляю"; exit 1; }
 N=$1;T=$2;V=$(realpath "$3");C=$(realpath "$4");CAP=$5;W=/tmp/card_$N;cd /home/claude/tiktok-farm;git fetch -q origin main;git worktree remove --force $W 2>/dev/null||true;git branch -D card/town-e$N 2>/dev/null||true
 git worktree add -q -b card/town-e$N $W origin/main;cd $W;mkdir -p card;cp "$V" card/video.mp4;cp "$C" card/cover.jpg
 T="$T" N="$N" CAP="$CAP" python3 -c "

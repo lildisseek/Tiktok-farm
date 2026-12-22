@@ -134,6 +134,7 @@ def export(keys=(),verbose=False):
                 for i in range(n):
                     a_=rad(rb[i]);Rz=np.array([[cos(a_),-sin(a_),0],[sin(a_),cos(a_),0],[0,0,1]]);p=Rz@np.array(pb[i][hb][0])*sb+np.array(lb[i])+np.array(h.get("off",(0,-1.,-3.55)));z=max(h.get("floor",.22),p[2]-h.get("neck",4.95)*a["sc"]);r_=rad(rzv[i]);L2.append((float(p[0]+.52*a["sc"]*sin(r_)),float(p[1]-.52*a["sc"]*cos(r_)),float(z)))
                 if h.get("until") is not None:k=int(h["until"]*FPS);fl=h.get("floor",.22);L2=[L2[i] if i<=k else (L2[k][0],L2[k][1],fl+(L2[k][2]-fl)*max(0,1-(i-k)/3)) for i in range(n)]
+                if h.get("smooth"):k=int(h["smooth"]);Q_=np.array(L2);K1=np.hanning(2*k+3)[1:-1];K1/=K1.sum();L2=[tuple(x) for x in np.stack([np.convolve(np.pad(Q_[:,i],k,mode="edge"),K1,"valid") for i in range(3)],1)]
                 loc=L2
             ha=a.get("handat")         # кисть в момент t стоит в точке: handat=((x,y,z), t[, кость])
             if ha:
@@ -144,6 +145,7 @@ def export(keys=(),verbose=False):
                 for i in range(n):
                     b_=rad(rxv[i]);a_=rad(rzv[i]);dy,dz=hc*sin(b_),hc*(1-cos(b_));L2.append((loc[i][0]-dy*sin(a_),loc[i][1]+dy*cos(a_),loc[i][2]+dz))
                 loc=L2
+            if a.get("rxf"):rxv=[float(a["rxf"](x)) for x in t]      # наклон вокруг X от стоп (бег по шару)
             done[who]=(po,loc,rzv,a["sc"])
             jaw=a.get("jaw");jaw=[float(jaw(x)) for x in t] if callable(jaw) else [.25+.25*abs(sin(x*2*pi/.88)) for x in t] if who in st.dims and who not in("moon",) else None
             mo=who in st.dims and who not in("moon",);FA=face_anim(a.get("face"),po,t,s["f0"]*7+sum(map(ord,who)),mo,auto=not s.get("noblink"))

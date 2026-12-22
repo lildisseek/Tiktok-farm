@@ -113,33 +113,52 @@ if a.sheet:                                   # лист: середина ти�
     print("sheet", a.sheet, len(picks))
     raise SystemExit
 
-vf = (f"[0:v]format=gbrp,split=2[base][gl];[gl]scale={W // 4}:{H // 4},gblur=sigma=5,scale={W}:{H},format=gbrp[bloom];"
-      "[base][bloom]blend=all_mode=screen:all_opacity=0.089,format=yuv420p,eq=saturation=1.09:contrast=1.05:gamma=1.0,"
-      "vignette=angle=PI/9:eval=init:dither=0[vid]")
+# свечение, насыщенность/контраст и виньетка — целочисленно в OpenCV (раньше — фильтры ffmpeg, в разы медленнее)
+import cv2, numpy as np
+c_, s_ = 1.05, 1.09
+wr, wg, wb = .299, .587, .114
+MX = np.array([[s_ * (k == j) + (c_ - s_) * w for j, w in enumerate((wr, wg, wb))] + [-6.5] for k in range(3)], np.float32)
+yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+dn = np.hypot(xx - W / 2, yy - H / 2) / np.hypot(W / 2, H / 2)
+VG = np.repeat((np.cos(np.pi / 9 * np.minimum(dn, 1)) ** 4 * 255).round().astype(np.uint8)[..., None], 3, 2)
+LUTB = (np.arange(256) * .089).round().astype(np.uint8)
+def grade(f):
+    g = cv2.GaussianBlur(cv2.resize(f, (W // 4, H // 4), interpolation=cv2.INTER_AREA), (0, 0), 5)
+    g = cv2.LUT(cv2.resize(g, (W, H), interpolation=cv2.INTER_LINEAR), LUTB)
+    f = cv2.add(cv2.multiply(f, cv2.bitwise_not(g), scale=1 / 255.), g)
+    return cv2.multiply(cv2.transform(f, MX), VG, scale=1 / 255.)
+TL = {k: (np.asarray(v)[..., :3], np.repeat(np.asarray(v)[..., 3:], 3, 2)) for k, v in tiles.items()}
+def paste(f, key, y):
+    c, al = TL[key]; h, w = c.shape[:2]; r = f[y:y + h, X0:X0 + w]
+    r[:] = cv2.add(cv2.multiply(r, cv2.bitwise_not(al), scale=1 / 255.), cv2.multiply(c[:, :r.shape[1]], al[:, :r.shape[1]], scale=1 / 255.))
+def key_for(i):
+    t = i / FPS
+    for j, (s, e, _) in enumerate(spans):
+        if s <= t < e:
+            return (j, min(2, int((t - s) * FPS))), (Y_TOP if shot_at((s + e) / 2) in top else Y_BOTTOM)
+    return None, None
 part = Path(a.out).with_suffix(".part.mp4")
-dec = subprocess.Popen(["ffmpeg", "-v", "error", "-i", a.video, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE)
+dec = cv2.VideoCapture(a.video)
 enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pixel_format", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS),
-                        "-i", "pipe:0", "-i", a.audio, "-filter_complex", vf, "-map", "[vid]", "-map", "1:a",
-                        "-c:v", "libx264", "-preset", "medium", "-tune", "animation", "-crf", "19", "-maxrate", "6M", "-bufsize", "12M",
+                        "-i", "pipe:0", "-i", a.audio, "-map", "0:v", "-map", "1:a",
+                        "-c:v", "libx264", "-preset", "fast", "-tune", "animation", "-crf", "19", "-maxrate", "6M", "-bufsize", "12M",
                         "-profile:v", "high", "-level", "4.2", "-pix_fmt", "yuv420p", "-r", str(FPS),
                         "-c:a", "aac", "-b:a", "224k", "-aac_pns", "0", "-ar", "48000", "-shortest", "-movflags", "+faststart", str(part)],
                        stdin=subprocess.PIPE)
 n = 0
-size = W * H * 3
 while True:
-    buf = dec.stdout.read(size)
-    if len(buf) < size:
+    ok, f = dec.read()
+    if not ok:
         break
     if a.patch and Path(f"{a.patch}/f_{n + 1:04d}.png").exists():
-        buf = Image.open(f"{a.patch}/f_{n + 1:04d}.png").convert("RGB").tobytes()
-    tile, y = caption_for(n)
-    if tile:
-        im = Image.frombuffer("RGB", (W, H), buf).copy()
-        im.paste(tile, (X0, y), tile)
-        buf = im.tobytes()
-    enc.stdin.write(buf)
+        f = cv2.imread(f"{a.patch}/f_{n + 1:04d}.png")
+    f = cv2.cvtColor(f, cv2.COLOR_BGR2RGB)
+    k_, y = key_for(n)
+    if k_:
+        paste(f, k_, y)
+    enc.stdin.write(grade(f).tobytes())
     n += 1
 enc.stdin.close()
-assert enc.wait() == 0 and dec.wait() == 0
+assert enc.wait() == 0
 part.rename(a.out)
 print("frames", n, "->", a.out, Path(a.out).stat().st_size)

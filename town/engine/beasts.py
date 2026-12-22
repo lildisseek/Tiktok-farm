@@ -183,3 +183,24 @@ RYZ=dict(col=dict(dk='b8501a',md='ea8428',lt='ffa94a',hi='ffd08a',belly='ffe2b0'
 ZEL=dict(col=dict(dk='0d6a60',md='1fae93',lt='62e8c4',hi='b0ffe4',belly='a8f5dc',hand='17917b',head='1fae93',jaw='17917b',teeth='e8fff6'),torso=[(0,.52),(.18,.84),(.45,.76),(.72,.94),(.90,.66),(1.,.26)],asp=.80,sq=.96,skin="spots",nb=70,head=(1.30,1.06,1.10),head_sq=.96,face_up=1.22,eyes=[(.56,.30,.47)],eyec='06161c',pupc='7dffe0',rim='0a4a44',brow='0a3f3a',ey=-.92,arm=(.32,.26),hand_size=.40,claw=None,leg=(.44,.34),foot=(.95,1.6,.42),fingers=3,mouth="square",mw=.95,my=-.10,mz=-.10,nt=7,tl=.8,tw=1,extra=ex_zel,seed=8)
 ZEL["col"]["claw"]=None
 
+# ---------------------------------------------------------------- серия 10: великан с бобового стебля
+def leaf(B,p,d,L,w,c,W,up=(0,0,1),fold=.25):
+    """лист: от точки p вдоль d, длина L, полуширина w"""
+    p,d=Vector(p),Vector(d).normalized();s=d.cross(Vector(up)).normalized();n=s.cross(d).normalized();N=6;v=[];f=[]
+    for i in range(N+1):
+        u=i/N;k=w*math.sin(math.pi*min(1,u*1.02))**.7*(1-.25*u);q=p+d*L*u+n*L*.22*math.sin(math.pi*u)-n*L*.18*u*u;v+=[tuple(q-s*k+n*k*fold),tuple(q),tuple(q+s*k+n*k*fold)]
+    for i in range(N):
+        a=i*3
+        for j in(0,1):f+=[(a+j,a+j+1,a+j+4,a+j+3),(a+j+3,a+j+4,a+j+1,a+j)]
+    B.add(v,f,[c if (k//2)%2 else c for k in range(len(f))],W)
+def ex_bob(B,q):
+    """росток с листьями на макушке, листовой воротник, уши, светлое пузо, заплатка"""
+    cz,zt,z,r=q["cz"],q["zt"],q["z"],q["r"];H="head";S2={"head":.55,"head.lag":.45}
+    B.cone((0,.05,cz+.62),(.08,.02,cz+1.55),.13,.08,'4f9a34',S2,k=8,sm=True)
+    for a,L,w,c in((.35,1.35,.40,'7ccf4e'),(2.75,1.25,.38,'62b83e'),(1.45,.85,.26,'8fdc5e')):leaf(B,(.08,.02,cz+1.50),(cos(a),-.35,.62),L,w,c,S2)
+    for i in range(3):a=.8+i*2.1;P=[(.08+.10*cos(a+k*.8)*k*.35,.02+.10*sin(a+k*.8)*k*.35,cz+1.5+.16*k) for k in range(5)];[B.cone(P[k],P[k+1],.030,.026,'8fdc5e',S2,k=5) for k in range(4)]
+    for sx in(-1,1):B.ball((sx*1.12,.06,cz+.18),(.24,.17,.34),q["C"]["md"],H,3);B.ball((sx*1.17,-.06,cz+.16),(.13,.10,.20),'f0b8c8',H,2)
+    B.ball((0,-.60,z+.95),(.98,.72,1.15),'dfcba6',q["cw"],4);B.box((.42,-1.30,z+.55),(.52,.10,.50),'e8a04a',q["cw"],(0,.2,.12),b=.03);[B.box((.42+x*.26,-1.36,z+.55+y*.25),(.10,.05,.03) if y else (.03,.05,.10),'5a3a1a',q["cw"],(0,.2,.12)) for x,y in((0,1),(0,-1),(1,0),(-1,0))]
+    for i in range(13):a=2*pi*i/13;leaf(B,(1.12*cos(a),.06+.88*sin(a),zt+.12),(cos(a),sin(a),-.75),r.uniform(.85,1.15),.30,r.choice(['5fb040','78c850','4f9a34']),{"chest":.6,"head":.2,"chest.lag":.2})
+    B.ball((0,-1.06,cz-.05),(.30,.24,.22),'c86a86',H,3)
+BOB=dict(col=dict(dk='4b3288',md='7450bc',lt='9c79e2',hi='c7aaff',hand='d9c197',claw='fff6e0',head='8a64d0',jaw='6d49b4'),torso=[(0,1.05),(.2,1.40),(.45,1.50),(.7,1.34),(.9,.98),(1.,.42)],skin="fur",asp=.84,head=(1.12,.98,.92),head_sq=.92,eyes=[(.44,.34,.36)],eyec='fffdf0',iris='3f9a4a',brow='2c1c58',rim='3c2870',arm=(.50,.44),hand_size=.56,claw_len=.35,leg=(.66,.56),foot=(1.35,1.75,.56),mouth="square",nt=5,tl=.75,tw=1,mw=.95,my=-.10,extra=ex_bob,seed=31,fur_len=.9)

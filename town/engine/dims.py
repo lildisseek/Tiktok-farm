@@ -10,3 +10,5 @@ D_MOON=dim(hipz=1.95,hipw=.62,th=.86,sh=.80,ank=.30,waist=.5,shx=2.10,shz=1.75,u
 D_KOS=dim(src=D_MON0,shx=1.38,ua=1.70,fa=1.62,hipz=3.11,th=1.45,sh=1.36,hipw=.66,shz=2.2,neck=2.5,waist=.78)
 D_ZEL=dim(src=D_MON0,shx=1.08,ua=1.60,fa=1.55,hipz=3.25,th=1.52,sh=1.43,hipw=.48,shz=2.0,neck=2.45,waist=.7)
 D_RYZ=dim(src=D_MON0,shx=1.62,ua=1.45,fa=1.42,hipz=2.36,th=1.08,sh=.98,hipw=.80,shz=2.15,neck=2.3,waist=.8)
+# серия 10
+D_BOB=dim(src=D_MON0,shx=1.50,ua=1.62,fa=1.58,hipz=2.55,th=1.17,sh=1.08,hipw=.74,shz=2.15,neck=2.35,waist=.78)

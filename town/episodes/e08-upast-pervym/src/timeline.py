@@ -1,0 +1,132 @@
+"""«В этом городе» 08 «Упасть первым» — хронометраж. Порядок сцен — по образцу 7719337631456251150; текст, существа и концовка с прожекторами свои."""
+import sys
+sys.path.insert(0,"/home/claude/town");sys.path.insert(0,"/home/claude/ep08")
+from act import *
+from dims import *
+from world import *
+start("/home/claude/ep08","/home/claude/tiktok-farm/creatives/town-e08-tretij/voice",1.28,{k:(k if __import__("os").path.exists(f"/home/claude/ep08/hum/{k}_3d.npz") else "popd") for k in("hit","wass","popd","bugg","money")},dict(kos=D_KOS,ryz=D_RYZ,zel=D_ZEL),dict(kos=SG,zel=SG,ryz=S2,timka=1.06,sister=.92))
+exec(open("/home/claude/ep08/cuts.py").read())      # HI0,WA0,PO0,BU0,MO0
+L=dict(set="line")
+kos=lambda p=None,loc=KG,rz=0,sc=SG,jaw=None,face=None,**k:A("kos",p,loc,rz,sc,face,jaw=jaw or(lambda t:.16+.10*sin(t*4)),**k)
+zel=lambda p=None,loc=ZG,rz=0,sc=SG,jaw=None,face=None,**k:A("zel",p,loc,rz,sc,face,jaw=jaw or(lambda t:.10+.08*sin(t*5)),**k)
+ryz=lambda p=None,loc=R2,rz=0,sc=S2,jaw=None,face=None,**k:A("ryz",p,loc,rz,sc,face,jaw=jaw or(lambda t:.15+.10*sin(t*4)),**k)
+SLY=dict(squint=.45,angry=.3,brL=.8)
+idle=breath(dict(LO,pit=8,np=6),.05,1.0)
+# падения: назад столбом и вперёд ничком; H — высота бёдер
+def fallb(t0,H,w=.55,kick=1.):
+    """падает назад столбом: ноги взлетают, спина на земле, голова к +Y"""
+    F=(H-.3)*.95
+    def g(t):
+        u=min(1,max(0,(t-t0)/w))**2.1;b=sm((t-t0+.22)/.22);k=max(0,t-t0-w);j=.30*np.exp(-9*k)*abs(sin(17*k))*(t>t0+w)
+        return full(dict(DN,hz=-(H-.80)*u+j,hpit=-86*u,pit=-84*u-6*b*(1-u),np=8*b*(1-u)+16*u,Rx=(-1.4-1.1*b)*(1-u)-2.5*u,Lx=(1.4+1.1*b)*(1-u)+2.5*u,Rz=(2.6+3.0*b)*(1-u)+.55*u,Lz=(2.6+3.0*b)*(1-u)+.55*u,Ry=-.4*b*(1-u)+2.7*u,Ly=-.4*b*(1-u)+2.5*u,rx=-.55-.3*u,lx=.55+.35*u,ry=-1.5*kick*b*(1-u)-F*u,ly=-.5*kick*b*(1-u)-F*u,rz=1.2*kick*b*(1-u)+(.35+.9*np.exp(-3*k)*(1 if t>t0+w else u))*u,lz=.4*b*(1-u)+.35*u,ko=.4))
+    return g
+def prone(H,np_=-78,**k):F=(H-.3)*.97;return dict(DN,hz=-(H-.50),hpit=86,pit=84,np=np_,Rx=-2.2,Ry=-2.9,Rz=.35,Lx=2.2,Ly=-2.9,Lz=.35,rx=-.7,ry=F,rz=.10,lx=.7,ly=F,lz=.10,ko=.1,**k)
+def fallf(t0,H,w=.6,np_=-78,L=0):
+    P=prone(H,np_)
+    if L>0:P.update(Lx=1.7,Ly=.9,Lz=.3)
+    if L<0:P.update(Rx=-1.8,Ry=.9,Rz=.3)
+    S=full(dict(DN,Rx=-2.6,Lx=2.6,Rz=5.2,Lz=5.2,pit=10));Q=full(P);Z=full(DN)
+    return lambda t:(lambda u,b:{k:((S[k] or 0)*b+(Z[k] or 0)*(1-b))*(1-u)+(Q[k] or 0)*u for k in d.CH})(min(1,max(0,(t-t0)/w))**2.0,sm((t-t0+.25)/.25))
+# ================================================================ 1. Две половины
+add("Хук",[("01",0,2)],pre=.02,dur=1.13,cr="hook",actors=[kos(idle,KH,face=fx((0,dict(squint=.35)),(.6,dict(up=.8,wide=.4))),blend=("hit",HI0,.42))],cam=C((-17,-66,17),(20,70,34),(-16.5,-62,16),(20,70,33.5),34),**L)
+mdance("монстр","hit",HI0,4.30,"kos",C((-16.5,-62,16),(20,70,33.5),(-10,-44,10),(21,70,32),34),fx((0,dict(up=.8,wide=.4)),(1.0,dict(SLY)),(2.0,dict(up=1,wide=.6)),(3.2,dict(squint=.4,brR=1))),loc=KH,sc=SG,cr="hook",akw=dict(jaw=lambda t:.3+.25*abs(sin(t*6.5))),**L)
+add("Левую половину",[("02",0,3)],car=1,cr=0,town=1,actors=[A("local",seq((0,dict(DN,np=4)),(.55,dict(FEAR,np=-10)),(3,dict())),(-5.0,-24.6,0),rz=10,face=fx((0,dict(up=.3)),(.5,dict(wide=1.2,o=.8,up=1,lookx=-.7)))),A("zs",run(.44),lambda t,D:(-7.6-2.3*t,-17.6,0),rz=-90,face=dict(grin=1,squint=.3))],cam=C((-5.4,-35.5,3.6),(-7.4,-16,5.0),(-6.4,-34.4,3.5),(-8.6,-16,5.2),30),**L)
+add("Правую монстры",[("02",4,6)],roof=1,cr=0,town=1,actors=[A("gran",lambda t:joy(t*.8),(11.0,-24.5,0),rz=10,face=dict(wide=1.1,op=1,up=1)),A("sister",run(.38),lambda t,D:(15.2-1.6*t,-25.6-2.4*t,0),rz=-20,face=dict(wide=1.2,op=.9)),A("cop",run(.42),lambda t,D:(18.2-.6*t,-24.4-2.6*t,0),rz=-6,face=dict(wide=1.2,o=1))],cam=C((9,-43,4.4),(15,-14,8.6),(10,-41.5,4.2),(15,-14,8.9),28),**L)
+FX_,FY_=0,-24
+arms=lambda t:full(dict(DN,Rx=-2.65,Ry=-.25,Rz=4.35+.08*sin(t*7),Lx=2.65,Ly=-.25,Lz=4.35-.08*sin(t*7),nr=5*sin(t*4)))
+add("Не дерутся",[("03",0,2)],cr=1,actors=[A("zs",breath(dict(DN,pit=14,np=-8,Rx=-1.7,Lx=1.7),.05,2.),(-2.7,FY_,0),rz=84,face=dict(angry=1,squint=.4)),A("ms",breath(dict(DN,pit=14,np=-8,Rx=-1.7,Lx=1.7),.05,2.2),(2.7,FY_,0),rz=-84,face=dict(angry=1,grin=1)),A("mayor",arms,(0,FY_-1.5,0),rz=0,face=dict(squint=.3,op=.5,up=.4))],cam=C((0,-38.6,3.7),(0,FY_,4.2),(0,-37.0,3.6),(0,FY_,4.3),31),**L)
+add("Они танцуют",[("03",3,4)],post=.12,cr=1,actors=[A("zs",mc=mc("money",MO0+.3),loc=(-2.35,FY_,0),face=dict(smile=1,op=.5)),A("ms",mc=mc("money",MO0+.3),loc=(2.35,FY_,0),face=dict(grin=1,wide=.5))],cam=C((0,-40.6,3.2),(0,FY_,3.8),(0,-38.6,3.1),(0,FY_,3.8),31),song=("money",MO0+.3,-9),**L)
+add("Кто упал",[("04",0,3)],cr=1,thump=(.98,),stars=(1.9,-21.6,.98),actors=[A("ms",fallb(.42,2.72),(4.6,-21.2,0),rz=80,face=fx((0,dict(wide=.6)),(.35,dict(wide=1.3,o=1,up=1)),(1.0,dict(blink=1,tongue=1)))),A("zs",seq((0,dict(DN)),(1.02,dict(DN)),(1.25,dict(Rx=-2.0,Rz=5.6,Lx=2.0,Lz=5.6,np=-8)),(3,dict())),(-2.7,-22.0,0),rz=36,face=fx((0,dict(up=.4)),(1.0,dict(smile=1.1,op=.6))))],cam=C((1.4,-39,3.4),(.9,-21.5,3.4),(1.2,-37.4,3.3),(.8,-21.5,3.0),31),**L)
+add("Кусок города",[("04",4,7)],town=1,cr=0,piece=1,actors=[A("courier",lambda t:full(dict(FEAR,hz=-.5,ko=.7,np=20,nr=8*sin(t*9))),lambda t,D:(-13.6,-8.9,.5+9*sm(t/(D*.95))),rz=20,face=dict(wide=1.3,op=1,up=1,lookz=-1)),A("gran",lambda t:full(dict(DN,np=-22,Rx=-2.0,Rz=5.8+.4*sin(t*9),Lx=2.0,Lz=5.8-.4*sin(t*9))),(-4.6,-27,0),rz=196,face={})],cam=C((4,-47,3.4),(-13,-6,9.5),(3,-45,3.2),(-13,-6,13.5),24),**L)
+# ================================================================ 2. Дом на линии
+add("На линии",[("05",0,6)],town=1,cr=1,actors=[],cam=C((0,-54,52),(0,8,2),(0,-22,27),(0,24,5),28),**L)
+PAIR=lambda lh=.7,lm=-.7,**k:[A("hero",breath(dict(SHY,np=2,ny=24*np.sign(-lh)),.04,1.4),(-1.35,18.6,.42),rz=8,face=dict(dict(sad=.9,wide=.7,lookx=-lh),**k)),A("mama",breath(dict(SHY,np=2,ny=24*np.sign(-lm)),.04,1.3),(1.45,18.8,.42),rz=-8,face=dict(dict(sad=1,wide=.6,lookx=-lm),**k))]
+add("Последний дом",[("05",7,8)],post=.12,town=1,cr=0,actors=PAIR(),cam=C((0,5.6,4.4),(0,20,5.0),(0,7.6,4.5),(0,20,5.2),32),**L)
+# ================================================================ 3. Раунд первый
+add("С маленьких",[("06",0,2)],cr=1,guards=1,actors=[A("zs",walk(.56,.8,0,dict(DN,pit=-4,np=-4,Rx=-1.6,Lx=1.6)),lambda t,D:(R1[0],-12.5-6.2*t/D,0),rz=0,face=fx((0,dict(squint=.5)),(.5,dict(squint=.4,smile=1,brL=1))))],cam=C((R1[0]+.6,-34,2.6),(R1[0],-16,4.6),(R1[0]+.3,-32.4,2.6),(R1[0],-18,4.3),31),**L)
+point=seq((0,dict(DN)),(.20,dict(Rx=-1.6,Rz=2.7,Lx=1.6,Lz=2.7,hz=-.35,ko=.6,np=14)),(.42,dict(Rx=-2.0,Ry=-.4,Rz=6.3,Lx=2.0,Ly=-.3,Lz=6.3,hz=0,ko=.2,np=-10)),(3,dict()))
+add("Раунд 1",[("06",3,4)],post=.10,cr=1,rnd=(1,.12),actors=[A("zs",point,R1,rz=0,face=dict(grin=1,wide=.3),blend=("wass",WA0,.24))],cam=C((R1[0],-37.5,3.2),(R1[0],-20,6.4),(R1[0],-36.4,3.1),(R1[0],-20,6.2),30),**L)
+mdance("пришелец","wass",WA0,4.10,"zs",orb(R1,-5,14.6,2.6,4.1,12.8,2.6,3.8,32),fx((0,dict(grin=1,squint=.4)),(1.0,dict(smile=1.1,op=.5,up=.6)),(2.0,dict(winkL=1,smile=1)),(3.0,dict(squint=.5,grin=1,brR=1))),loc=R1,cr=1,rnd=(1,-1),**L)
+R1M=(6.4,-21,0)
+add("Монстрик упал",[("07",0,1)],pre=.06,post=.10,cr=1,thump=(.82,),stars=(R1M[0]+1.2,-20.6,.82),actors=[A("ms",fallb(.30,2.72,.50),(R1M[0]-1.6,-20.6,0),rz=-78,face=fx((0,dict(squint=.4,angry=.5)),(.25,dict(wide=1.3,o=1,up=1)),(.85,dict(blink=1,tongue=1))))],cam=C((R1M[0]-1.2,-36,3.2),(R1M[0],-21,3.0),(R1M[0]-.8,-34.8,3.0),(R1M[0],-21,2.7),32),**L)
+add("Луч забрал школу",[("07",2,4)],town=0,rub=1,school=lambda t,D:13*sm((t-.10)/(D*1.05))**1.0,ufo=1,cr=0,actors=[A("sister",lambda t:full(dict(DN,np=-24,Rx=-2.0,Rz=5.9+.4*sin(t*10),Lx=2.0,Lz=5.9-.4*sin(t*10),hz=.25*abs(sin(t*9)))),(-7.6,-27.5,0),rz=200,face={}),A("timka",lambda t:joy(t*1.1+.2),(-11.4,-26.5,0),rz=196,face={})],cam=C((-4,-45,2.6),(SCH[0]+1.5,0,12),(-4.8,-43,2.6),(SCH[0]+1,0,17),23),**L)
+add("И автобус",[("07",5,6)],post=.06,rub=1,busup=lambda t,D:7+9*(t/D),ufo=1,cr=0,actors=[],cam=C((-6,-36,5),(SCH[0]+2,-4,14),(-7,-34.6,5),(SCH[0]+2,-4,17.5),27),**L)
+drive=lambda t:full(dict(SIT,hz=-1.55,ry=-1.05,ly=-1.05,rx=-.8,lx=.8,pit=8,np=4,Rx=-.74,Ry=-1.42,Rz=2.12+.20*sin(t*5),Lx=.74,Ly=-1.42,Lz=2.12-.20*sin(t*5),nr=4*sin(t*5),ny=6*sin(t*2.3)))
+BG=lambda t,D:(BUSX,.8,2.25+.25*sin(t*3))
+TDB=.34;BGD=lambda t,D:(BUSX,.8,2.25+(16*(1-(t/TDB)**2) if t<TDB else .9*abs(sin((t-TDB)*13))*np.exp(-7*(t-TDB))))
+add("Водитель рулил",[("07",7,10)],post=.10,set="bus",beamin=1,actors=[A("gena",drive,BG,rz=0,face=fx((0,dict(squint=.4)),(.55,dict(squint=.2,lookx=.8)),(.95,dict(squint=.5,smile=.4,lookx=0))))],cam=C((BUSX+1.3,-9.9,5.9),(BUSX,-.6,5.0),(BUSX+.9,-9.0,5.8),(BUSX,-.6,5.1),32))
+# ================================================================ 4. Раунд второй
+add("Раунд 2",[("08",0,1)],cr=2,rub=1,rnd=(2,.10),thump=(.10,),actors=[A("ms",lambda t:joy(t*1.2),(5.4,-23,0),rz=0,face=dict(grin=1,wide=.5)),A("mayor",lambda t:full(dict(DN,Rx=-1.9,Ry=-.3,Rz=6.2,np=-10,pit=-4)),(12.6,-24,0),rz=-10,face=dict(op=.9,up=.6))],cam=C((9,-39,3),(9,-20,7.2),(9,-37.4,2.9),(9,-20,7.4),28),**L)
+step2=lambda t:full(dict(walk(1.3,1.0,.2,dict(DN,pit=6,Rx=-2.3,Lx=2.3,Rz=2.6,Lz=2.6),1.1)(t)))
+add("Размером с дом",[("08",2,4)],post=.10,cr=0,rub=1,onehouse=1,thump=(.42,1.05),thumpk=3,actors=[ryz(step2,lambda t,D:(R2[0],R2[1]+7-7*sm(t/1.05),0),face=fx((0,dict(squint=.3)),(.8,dict(wide=.6,up=.8))),jaw=lambda t:.1+.5*sm((t-.8)/.3))],cam=C((5,-41,2.6),(12.6,-6,7.6),(6,-39,2.5),(12.6,-6,7.4),25),**L)
+mdance("монстр 2","popd",PO0,5.00,"ryz",orb(R2,-10,34,3.4,7.6,29,3.4,7.1,30),fx((0,dict(up=.8,wide=.4)),(1.2,dict(squint=.4,angry=.3)),(2.4,dict(wide=.7,up=1)),(3.8,dict(squint=.5,brR=1))),loc=R2,sc=S2,cr=2,rub=1,onehouse=1,akw=dict(jaw=lambda t:.3+.3*abs(sin(t*6))),**L)
+add("Пришелец упал",[("09",0,1)],pre=.05,post=.14,cr=2,rub=1,thump=(.95,),thumpk=5,dust=(-14,-10,.95,2.2),actors=[zel(fallb(.32,3.25,.62,.7),(-7.5,-10,0),rz=76,sc=1.9,face=fx((0,dict(up=.5)),(.3,dict(wide=1.3,up=1.2)),(1.0,dict(blink=1))),jaw=lambda t:.6*(t>.3))],cam=C((-3,-45,3.4),(-11.5,-8,8.0),(-4,-43.5,3.2),(-11.5,-8,6.4),26),**L)
+munch=seq((0,dict(DN,pit=16,np=10,Rx=-1.8,Ry=-1.7,Rz=1.4,Lx=1.8,Ly=-1.7,Lz=1.4,hz=-.3,ko=.6)),(.42,dict(pit=0,np=-10,Rx=-.55,Ry=-1.5,Rz=4.7,Lx=1.9,Ly=-1.6,Lz=1.2)),(.80,dict(pit=14,np=8,Rx=-1.7,Ry=-1.8,Rz=1.3,Lx=.55,Ly=-1.5,Lz=4.7)),(1.20,dict(pit=0,np=-10,Rx=-.55,Ry=-1.5,Rz=4.7,Lx=1.7,Ly=-1.5,Lz=1.5)),(1.6,dict(Rx=-.6,Ry=-1.45,Rz=4.2,Lx=.6,Ly=-1.45,Lz=4.2)),(4,dict()))
+SR=3.3;RE=(13,4,0)
+add("Съел Садовую",[("09",2,5)],cr=0,rub=1,eat=(.40,.80,1.22),actors=[ryz(munch,RE,rz=-8,sc=SR,face=dict(wide=.5,up=.6),jaw=lambda t:.15+.95*max(sm(1-abs(t-.36)/.16),sm(1-abs(t-.78)/.16),sm(1-abs(t-1.18)/.16)))],cam=C((3,-47,3),(12.5,0,11.5),(4,-45,2.8),(12.5,0,12),25),**L)
+chew=lambda t:full(dict(DN,hz=-.05,pit=4,np=-2+5*sin(t*13),nr=5*sin(t*6.5),Rx=-1.9,Ry=-.9,Rz=2.4,Lx=1.9,Ly=-.9,Lz=2.4))
+add("Целиком",[("09",6,6)],post=.16,cr=0,rub=1,lampt=1,actors=[ryz(chew,RE,rz=0,sc=SR,face=dict(squint=.5,up=.6),jaw=lambda t:.10+.22*abs(sin(t*13)))],cam=C((RE[0]-3,-20,16.2),(RE[0],2,17.0),(RE[0]-2.4,-18.6,16.2),(RE[0],2,17.0),35),**L)
+bye=lambda t:full(dict(DN,Rx=-1.75,Ry=-.5,Rz=6.0+.0*t,nr=6*sin(t*6),Lx=1.5,Lz=2.6,rol=4*sin(t*6),**{}))
+byew=lambda t:(lambda o:dict(o,Rx=-1.75-.55*sin(t*11)))(bye(t))
+add("Бабушка помахала",[("09",7,10)],post=.14,cr=0,rub=1,porch=1,actors=[ryz(lambda t:full(dict(DN,hz=-.04,np=-3+2*sin(t*2),Rx=-1.9,Ry=-.9,Rz=2.4,Lx=1.9,Ly=-.9,Lz=2.4)),RE,rz=0,sc=SR,face=fx((0,dict(up=.5)),(.8,dict(lookz=-1,squint=.3))),jaw=lambda t:.62),A("gran",byew,(RE[0]+2.3,-4.55,13.62),rz=0,face=dict(smile=1,op=.4,up=.4))],cam=C((RE[0]-1.2,-20.4,16.2),(RE[0]+.75,0,17.8),(RE[0]-.6,-18.6,16.2),(RE[0]+.8,0,17.7),31),**L)
+# ================================================================ 5. Нас всё меньше
+add("Всё равно кто победит",[("10",0,5)],cr=1,rub=1,actors=[A("hero",walk(.62,.75,0,dict(SAD and DN,np=14,pit=6)),lambda t,D:(0,-20-3.4*t/1.0,0),rz=0,face=dict(sad=1,squint=.35,lookz=-.4))],cam=C((0,-40,4.3),(0,-20,4.6),(0,-43.5,4.3),(0,-24,4.7),31),**L)
+add("Оставалось меньше",[("10",6,11)],post=.12,cr=0,vanish=1,actors=[],cam=C((0,-92,33),(0,-24,4),(0,-86,30),(0,-22,4),30),**L)
+# ================================================================ 6. Последний раунд
+land=lambda t0:(lambda t:full(dict(DN,hz=-.75*max(0,1-abs(t-t0-.10)/.22) if t>t0-.05 else 0,ko=.8,pit=12*max(0,1-abs(t-t0-.12)/.25),Rx=-2.1,Lx=2.1,Rz=2.9,Lz=2.9)))
+drop=lambda x,y,t0:(lambda t,D:(x,y,95*(1-min(1,t/t0)) if t<t0 else 0))
+add("Последний раунд",[("11",0,1)],pre=.06,post=.10,cr=0,rub=2,thump=(.26,.72),thumpk=9,dust=(-19,12,.26,1.5),dust2=(19,12,.72,1.5),actors=[zel(land(.26),drop(-17,14,.26)),kos(land(.72),drop(17,14,.72))],cam=C((0,-16,2.6),(0,26,10.5),(0,-14,2.4),(0,26,10.5),24),**L)
+growl=lambda s:(lambda t:full(dict(LO,pit=16,np=-6,Rx=-2.5,Lx=2.5,nr=s*5*sin(t*4),hz=-.12+.03*sin(t*12))))
+add("Самые большие",[("11",2,3)],cr=0,rub=2,actors=[zel(growl(1),(-19,16,0),rz=62,face=dict(angry=.9,squint=.2),jaw=lambda t:.45+.2*sin(t*9)),kos(growl(-1),(19,16,0),rz=-62,face=dict(angry=1,squint=.2),jaw=lambda t:.5+.2*sin(t*8))],cam=C((0,-62,3),(0,16,42),(0,-58,3),(0,16,44),24),**L)
+add("И один дом",[("11",4,6)],cr=0,rub=2,actors=[zel(idle,(-17,14,0)),kos(idle,(17,14,0))],cam=C((0,-46,12),(0,24,8.5),(0,-30,9),(0,24,7.5),29),**L)
+add("Наш",[("11",7,7)],pre=.10,post=.34,cr=0,rub=2,actors=[A("hero",breath(dict(SHY,np=-16),.05,2.2),(-1.3,18.6,.42),rz=6,face=dict(wide=1.2,sad=1,up=.6,lookz=.8)),A("mama",breath(dict(SHY,np=-16),.05,2.),(1.35,18.8,.42),rz=-6,face=dict(wide=1.1,sad=1.1,up=.6,lookz=.8)),zel(idle,(-19,12,0)),kos(idle,(19,12,0))],cam=C((0,8.8,5.0),(0,20,5.35),(0,9.8,5.0),(0,20,5.45),36),**L)
+read=lambda t:full(dict(DN,np=-8,Rx=-.95,Ry=-1.5,Rz=5.6-.75*t,nr=5*sin(t*3)))
+add("В правилах",[("12",0,4)],cr=0,rub=2,rules=1,actors=[A("hero",read,(RB[0]-2.7,-33.6,0),rz=172,face={})],cam=C((RB[0]+.7,-46.4,5.0),(RB[0]-.3,-29,5.4),(RB[0]+.4,-45,5.0),(RB[0]-.3,-29,5.4),31),**L)
+add("Третья сторона",[("12",5,7)],cr=0,rub=2,actors=[A("hero",seq((0,dict(DN,np=-6)),(.55,dict(np=6,nr=-5)),(3,dict())),(RB[0]-2.7,-33.6,0),rz=180,face=fx((0,dict(up=.8,wide=.6,lookz=.3)),(.45,dict(squint=.55,brL=1,smile=.6)),(.95,dict(squint=.4,angry=.4,grin=1))))],cam=C((RB[0]-2.2,-23.8,4.9),(RB[0]-2.7,-33.6,5.1),(RB[0]-2.4,-25.0,4.9),(RB[0]-2.7,-33.6,5.15),38),**L)
+add("И я вышел",[("12",8,10)],cr=0,rub=2,actors=[A("hero",walk(.52,.85,0,dict(DN,np=-2,pit=2)),lambda t,D:(0,8-6.2*t/D,0),rz=0,face=dict(angry=.6,squint=.4)),zel(idle,(-19,14,0)),kos(idle,(19,14,0))],cam=C((0,-13.5,3.0),(0,6,6.2),(0,-15.5,3.0),(0,2,6.0),29),**L)
+lookd=lambda s=1:breath(dict(LO,pit=22,np=30,nr=s*8,Rx=-2.3,Lx=2.3,Rz=2.3,Lz=2.3),.04,.8)
+add("Между их ног",[("12",11,13)],post=.10,cr=0,rub=2,actors=[A("hero",breath(dict(DN,Rx=-1.7,Lx=1.7),.03,1.5),HS,rz=0,face=dict(angry=.6)),zel(lookd(1),ZG,rz=12,face=dict(wide=.5,lookz=-1)),kos(lookd(-1),KG,rz=-12,face=dict(wide=.5,lookz=-1))],cam=C((0,-86,9),(0,0,33),(0,-79,8),(0,0,32),25),**L)
+mdance("я","bugg",BU0,4.60,"hero",orb(HS,-5,15.2,2.6,4.2,13.2,2.6,3.9,32),fx((0,dict(squint=.35,grin=1)),(1.1,dict(op=.7,smile=1.1,up=.6)),(2.1,dict(winkR=1,smile=1)),(3.0,dict(op=.6,smile=1.2,up=.8)),(4.0,dict(squint=.4,brL=1,smile=1))),loc=HS,cr=0,rub=2,extra=[zel(idle,(-19,12,0)),kos(idle,(19,12,0))],**L)
+tip=lambda s:(lambda t:full(dict(walk(1.05,.55,.55,dict(LO,pit=24,np=26,Rx=-2.6,Lx=2.6,Rz=3.6,Lz=3.6),.5)(t+(0 if s>0 else .5)),nr=s*8)))
+add("Такого маленького",[("13",0,6)],cr=0,rub=2,thump=(.5,1.05,1.6),thumpk=2.5,actors=[A("hero",mc=mc("bugg",BU0+.4),loc=HS,face=dict(smile=1,op=.4)),zel(tip(1),lambda t,D:(-19+3*sin(t*2),-2-7*t/D,0),rz=30,face=dict(wide=.7,lookz=-1,sad=.5)),kos(tip(-1),lambda t,D:(19-3*sin(t*2),-2-7*t/D,0),rz=-30,face=dict(wide=.7,lookz=-1,sad=.5))],cam=C((0,-88,40),(0,-8,21),(0,-82,33),(0,-8,21),27),song=("bugg",BU0+.4,-10),**L)
+trip=lambda t:full(dict(LO,pit=8+16*sm((t-.55)/.35),rol=-14*sm((t-.55)/.35),lx=.9+1.75*sm((t-.10)/.36),lz=.55*sin(pi*sm((t-.10)/.46)),ly=-.45*sm((t-.10)/.36),Rx=-2.6,Lx=2.6,Rz=2.7+2.2*sm((t-.5)/.3),Lz=2.7+2.2*sm((t-.5)/.3)))
+add("Пришелец споткнулся",[("13",7,10)],cr=0,rub=2,thump=(.48,),thumpk=5,actors=[A("hero",seq((0,dict(DN,np=-10)),(.5,dict(FEAR,np=-20)),(3,dict())),(0,-30,0),rz=180,face={}),zel(trip,(-20,2,0),rz=0,face=dict(wide=1)),kos(breath(dict(LO),.05,1.),(19,2,0))],cam=C((3.6,-47,3.2),(1.5,0,11),(3.0,-45,3.0),(1.5,0,11.5),23),**L)
+flail=lambda t:full(dict(DN,rol=16*sin(t*9)*sm(t/.3),pit=-10+22*sm((t-.5)/.5),np=-8,Rx=-2.4,Ry=-1.2*sin(t*13),Rz=4.6+1.6*sin(t*13),Lx=2.4,Ly=1.2*sin(t*13),Lz=4.6-1.6*sin(t*13),ry=.9*sin(t*8),ly=-.9*sin(t*8),rz=.5*max(0,sin(t*8)),lz=.5*max(0,-sin(t*8)),hrol=6*sin(t*8)))
+add("Монстр о пришельца",[("13",11,14)],cr=0,rub=2,thump=(.35,.75),thumpk=4,actors=[zel(flail,ZG,rz=14,face=dict(wide=1.3,up=1.2),jaw=lambda t:.8),kos(lambda t:flail(t+.35),KG,rz=-14,face=dict(wide=1.2,up=1.2),jaw=lambda t:.8)],cam=C((0,-92,6),(0,0,35),(0,-88,6),(0,0,33),25),**L)
+add("Упали оба",[("13",15,16)],post=.12,cr=0,rub=2,quake=.8,thump=(.62,.74),thumpk=14,dust=(-17,-26,.62,3.2),dust2=(17,-26,.74,3.2),actors=[A("hero",breath(dict(DN,pit=4),.02,1),(0,-33,0),rz=0,face={}),zel(fallf(.04,3.25,.58,L=1),(-16,4,0),rz=-3,face=dict(wide=1.3,up=1.2),jaw=lambda t:.8),kos(fallf(.14,3.11,.60,L=-1),(16,4,0),rz=3,face=dict(wide=1.3,up=1.2),jaw=lambda t:.8)],cam=C((0,-112,9),(0,-10,30),(0,-106,8),(0,-26,14),25),**L)
+LZ=dict(p=breath(dict(prone(3.25),Lx=1.7,Ly=.9,Lz=.3),.015,.5),loc=(-15,4,0),rz=-2);LK=dict(p=breath(dict(prone(3.11),Rx=-1.8,Ry=.9,Rz=.3),.015,.5),loc=(15,4,0),rz=2)
+CALM=dict(up=.6,sad=.45);lie=lambda fz=None,fk=None,**k:[zel(LZ["p"],LZ["loc"],LZ["rz"],face=fz or dict(CALM,blink=1),jaw=lambda t:.10),kos(LK["p"],LK["loc"],LK["rz"],face=fk or dict(CALM,blink=1),jaw=lambda t:.10)]
+dustoff=seq((0,dict(DN,np=0)),(.30,dict(Rx=.55,Ry=-.75,Rz=4.35)),(.44,dict(Rx=1.05,Ry=-.7,Rz=4.15)),(.58,dict(Rx=.55,Ry=-.75,Rz=4.35)),(.72,dict(Rx=1.05,Ry=-.7,Rz=4.15)),(1.05,dict(DN,Rx=-1.7,Lx=1.7,np=-6)),(3,dict()))
+add("А я нет",[("13",17,20)],pre=.10,post=.22,cr=0,rub=2,actors=[A("hero",dustoff,HL,rz=0,face=fx((0,dict(squint=.4)),(1.0,dict(smile=1.1,squint=.3,brL=1))))]+lie(),cam=C((0,-60,4.6),(0,-34,7.0),(0,-57.6,4.6),(0,-34,7.0),24),**L)
+# ================================================================ 7. Всё вернулось
+add("Школа вернулась",[("14",0,1)],post=.06,rub=1,ufo=1,school=lambda t,D:15*(1-min(1,t/(D*.72)))**1.0+.7*abs(sin(max(0,t-D*.72)*16))*np.exp(-6*max(0,t-D*.72)),cr=0,thump=(.78,),thumpk=4,actors=[A("sister",lambda t:joy(t),(-8.0,-27,0),rz=196,face={}),A("timka",lambda t:joy(t+.4),(-11.6,-26,0),rz=190,face={})],cam=C((-4,-45,2.6),(SCH[0]+1.5,0,14),(-4.8,-43.6,2.6),(SCH[0]+1,0,8.5),24),**L)
+add("Автобус тоже",[("14",2,3)],post=.10,set="bus",busdrop=.34,thump=(.34,),thumpk=5,actors=[A("gena",drive,BGD,rz=0,face=fx((0,dict(squint=.4)),(.34,dict(wide=.9,up=.8)),(.75,dict(squint=.4,lookx=.6))))],cam=C((BUSX-2.4,-13.6,4.6),(BUSX,-.6,4.2),(BUSX-2.0,-12.6,4.5),(BUSX,-.6,4.2),29))
+add("Мама плакала",[("14",4,5)],post=.24,rub=1,cr=0,school=lambda t,D:0,actors=[A("hero",breath(dict(DN,np=12,nr=10,Rx=-.75,Ry=-1.35,Rz=3.6,Lx=.75,Ly=-1.35,Lz=3.4,pit=4),.03,1.1),(-.70,-21.0,0),rz=170,face={}),A("mama",lambda t:full(dict(DN,np=12,nr=-9,ny=-8,Rx=-1.35,Ry=-1.65,Rz=4.15,Lx=.10,Ly=-1.75,Lz=3.5,pit=9,hz=-.06+.035*sin(t*13))),(.62,-19.3,0),rz=-4,face=lambda t:dict(blink=.35+.55*(sin(t*3)>.2),sad=1.2,op=.55+.2*sin(t*13),smile=.5,up=.5))],tears=1,cam=C((1.4,-32.2,4.8),(.15,-20,4.9),(1.1,-30.8,4.8),(.15,-20,5.0),37),**L)
+toss=lambda t:full(dict(HU,hpit=-66,pit=-58,np=26,hz=.0,Rx=-2.6,Lx=2.6,Rz=4.6,Lz=4.6,ry=-1.2+.4*sin(t*9),ly=-1.4-.4*sin(t*9),rz=.6,lz=.6))
+add("Кричал ура",[("15",0,3)],rub=1,cr=0,folkup=1,conf=1,school=lambda t,D:0,actors=[A("hero",toss,lambda t,D:(0,-24.2,4.4+3.4*abs(sin(t*pi/.72))),rz=0,face=dict(op=1,smile=1.2,up=.8))]+[A(n,lambda t,p=p:full(dict(HU,Rx=-1.4,Lx=1.4,Ry=-.5,Ly=-.5,Rz=5.9+.5*abs(cos((t)*pi/.72)),Lz=5.9+.5*abs(cos((t)*pi/.72)),np=-22,hz=-.30*abs(cos(t*pi/.72)),ko=.5)),(x,y,0),rz=r_,face=dict(op=1,smile=1.2,up=.6)) for n,x,y,r_,p in(("mama",-2.5,-21.6,-30,0),("gran",2.5,-21.6,30,.1),("cop",-3.0,-25.8,-110,.2),("courier",3.0,-25.8,110,.3))],cam=C((0,-41,3.4),(0,-23,6.0),(0,-39.4,3.3),(0,-23,6.2),29),**L)
+add("Эти двое лежали",[("15",4,7)],post=.0,rub=2,cr=0,folklow=1,actors=lie(),cam=C((0,-112,17),(0,-30,13),(0,-102,15),(0,-30,13),27),**L)
+add("И улыбались",[("15",8,9)],pre=.05,post=.40,rub=2,cr=0,actors=lie(fx((0,dict(CALM,blink=1)),(.55,dict(CALM,winkR=1,blink=0,up=.9,lookx=1)),d_=.12),fx((0,dict(CALM,blink=1)),(.95,dict(CALM,winkL=1,blink=0,up=.9,lookx=-1)),d_=.12)),noblink=1,cam=C((0,-84,14),(0,-28,14.5),(0,-80,14),(0,-28,14.5),23),**L)
+# ================================================================ 8. Поддавались
+add("Сто раундов",[("16",0,1)],pre=.10,post=.12,rub=1,cr=1,rndc=((97,0.),(98,.22),(99,.44),(100,.70)),actors=[],cam=C((0,-31,8),(0,-14,9.5),(0,-29,8),(0,-14,9.6),34),**L)
+add("Падал 1",dur=wdur("16",2,3)+.10,vo=[("16",2,3)],cr=1,rub=1,thump=(.40,),actors=[A("ms",fallb(.0,2.72,.40),(4.6,-20.6,0),rz=76,face=dict(o=1,wide=1))],cam=C((-1.0,-33,2.4),(3.2,-20.5,2.6),(-.6,-32,2.3),(3.2,-20.5,2.0),30),**L)
+add("Падал 2",dur=wdur("16",4,5)+.06,vo=[("16",4,5)],pre=.0,cr=2,rub=1,thump=(.42,),thumpk=4,actors=[zel(fallb(.0,3.25,.42,.7),(-8,-10,0),rz=74,sc=1.9,face=dict(wide=1,up=1),jaw=lambda t:.6)],cam=C((-13,-44,3),(-13.5,-8,8),(-13,-43,3),(-14,-8,5),25),**L)
+add("Падал 3",[("16",6,6)],pre=.0,post=.22,cr=2,rub=1,thump=(.36,),thumpk=4,actors=[ryz(fallb(.0,2.36,.36,.8),(9,-10,0),rz=-76,face=dict(wide=1,up=1),jaw=lambda t:.7)],cam=C((15,-42,3),(13.5,-8,7),(15,-41,3),(14,-8,4.4),25),**L)
+add("Неуклюжие",[("16",7,10)],post=.16,rub=2,cr=0,actors=[A("hero",seq((0,dict(DN,Rx=-.5,Ry=-1.1,Rz=4.7,np=6,nr=6)),(1.0,dict(np=2,nr=-2)),(1.3,dict(np=-6,nr=0)),(3,dict())),HL,rz=8,face=fx((0,dict(up=.4,smile=.5,lookx=.5,lookz=.6)),(1.05,dict(wide=1.1,o=.3,up=.7))))]+lie(),cam=C((1.4,-51.5,4.9),(-.1,-35,6.0),(1.1,-49.8,4.9),(0,-35,6.0),29),**L)
+nodz=lambda s:(lambda t:full(dict(LO,pit=10,np=6+22*max(0,sin((t-.35)*2*pi/.6))*(.35<t<.95),ny=s*44,Rx=-2.3,Lx=2.3)))
+add("Поддавались",[("17",0,1)],pre=.10,post=.42,rub=2,cr=0,noblink=1,actors=[zel(nodz(1),(-15,10,0),rz=18,face=fx((0,dict(lookx=1)),(.55,dict(winkL=1.05,lookx=1,up=.6)),(.9,dict(lookx=1)),d_=.10)),kos(nodz(-1),(15,10,0),rz=-18,face=fx((0,dict(lookx=-1)),(.80,dict(winkR=1.05,lookx=-1,up=.6)),(1.15,dict(lookx=-1)),d_=.10))],cam=C((0,-58,50),(0,8,54.5),(0,-53,50.5),(0,8,54.5),30),**L)
+add("Выходит в финал",[("17",2,5)],post=.16,rub=2,cr=0,rnd=(3,.55),actors=[A("hero",seq((0,dict(DN,np=-4)),(.55,dict(np=-4)),(.8,dict(np=-24,ny=20)),(3,dict())),HS,rz=6,face=fx((0,dict(smile=.4)),(.6,dict(wide=1.2,o=.5,up=1,lookz=.9))))],cam=C((0,-36.5,3.0),(0,-18,7.4),(0,-34.6,2.9),(0,-18,7.6),29),**L)
+# ================================================================ 9. Прожекторы
+add("Синее и рыжее",[("18",0,3)],pre=.10,rub=2,cr=0,actors=[A("hero",seq((0,dict(DN,np=-10)),(.7,dict(np=-34)),(3,dict())),HS,rz=180,face={})],cam=C((0,-31,1.9),(0,14,13),(0,-31.5,1.7),(0,2,34),21),**L)
+V=dict(set="line",light="void",sky="void",void=1)
+add("Не небо",[("18",4,6)],pre=.06,post=.05,rub=2,cr=0,actors=[],cam=C((0,-560,250),(0,20,88),(0,-505,226),(0,20,92),25),**V)
+add("Прожекторы",[("18",7,8)],post=.18,rub=2,cr=0,actors=[],cam=C((0,-96,34),(0,70,214),(0,-90,34),(0,70,222),20),**V)
+add("А белый",[("19",0,1)],pre=.12,post=.62,rub=2,cr=0,white=.86,actors=[],cam=C((8,-52,128),(0,60,252),(6,-46,132),(0,60,253),33),**V)
+squintp=seq((0,dict(DN,np=-14)),(.12,dict(np=-10)),(.34,dict(Rx=-.45,Ry=-1.15,Rz=5.75,np=4)),(3,dict()))
+add("Нашёл меня",[("19",2,3)],post=.42,rub=2,cr=0,white=-1,spot=1,actors=[A("hero",squintp,HS,rz=0,face=fx((0,dict(wide=1,up=.8)),(.15,dict(squint=1,sad=.6)),(.8,dict(squint=.7,sad=1))))],cam=C((0,-44,15),(0,-18,3.4),(0,-34,8),(0,-18,4.0),32),**V)
+hug=lambda t:joy(t*.55)
+add("От радости",[("20",0,4)],post=.06,rub=2,cr=0,white=-1,spot=1,beams=1,actors=[A("hero",seq((0,dict(DN)),(.5,dict(ny=30,np=-14)),(3,dict())),HS,rz=0,face=dict(sad=1,wide=.8)),zel(None,(-27,46,0),mc=mc("money",MO0-.0),face=dict(up=1,wide=.3),jaw=lambda t:.4),kos(None,(27,46,0),mc=mc("money",MO0-.0),face=dict(up=1,wide=.3),jaw=lambda t:.4)],cam=C((0,-68,8),(0,30,27),(0,-64,8),(0,30,28),24),song=("money",MO0,-10),**V)
+mdance("оба","money",MO0+wdur("20",0,4)+.09,3.20,"zel",C((0,-110,13),(0,46,31),(0,-92,10),(0,46,32),29),dict(up=1,wide=.4),loc=(-25,46,0),sc=SG,rub=2,cr=0,white=-1,beams=1,akw=dict(jaw=lambda t:.3+.3*abs(sin(t*6))),extra=[kos(None,(25,46,0),mc=mc("money",MO0+wdur("20",0,4)+.09),face=dict(up=1,wide=.4),jaw=lambda t:.3+.3*abs(sin(t*6)))],**V)
+add("Главное",[("21",0,4)],pre=.16,post=.10,rub=2,cr=0,white=-1,spot=1,shoes=(.42,1.06),thump=(.42,1.06),thumpk=10,actors=[A("hero",seq((0,dict(DN,np=0)),(.44,dict(FEAR,np=2,hz=-.2,ko=.4)),(.85,dict(np=-16,ny=36)),(3,dict())),HS,rz=0,face=fx((0,dict(sad=1)),(.44,dict(wide=1.3,o=.8,up=1)),(.9,dict(wide=1.2,sad=1,lookx=.8,lookz=.8))))],cam=C((0,-41,2.6),(0,-8,13.5),(0,-39,2.4),(0,-8,14),24),**V)
+timber=lambda t:(lambda u:full(dict(DN,hz=-2.20*u,hpit=86*u,pit=85*u,np=-6*u,ny=66*sm((t-.62)/.18),Rx=-1.45,Lx=1.45,Ry=.0,Ly=.0,Rz=2.57-1.9*u,Lz=2.57-1.9*u,ry=2.5*u,ly=2.5*u,rz=.35*u,lz=.35*u,ko=.05)))(min(1,max(0,(t-.12)/.44))**2.2)
+add("Упасть первым",[("21",5,6)],pre=.05,post=1.30,rub=2,cr=0,white=-1,spot=1,shoes=(-1,-1),tap=1,thump=(.56,1.30,1.72,2.14),thumpk=3,actors=[A("hero",timber,(0,-15.2,0),rz=0,face=fx((0,dict(squint=.4)),(.12,dict(blink=1)),(1.15,dict(winkL=1,blink=0,wide=.4,sad=.8)),(1.75,dict(blink=1)),d_=.10))],cam=C((1.6,-31.5,2.4),(0,-15,6.8),(1.0,-29.0,2.0),(0,-15,6.2),27),noblink=1,**V)
+if __name__=="__main__":export(("cr","car","roof","rnd","rndc","school","ufo","busup","busdrop","eat","vanish","white","spot","shoes","tap","dust","dust2","stars","void","conf","tears"),"-v" in sys.argv)

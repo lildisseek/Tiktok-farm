@@ -11,12 +11,12 @@ def fx(*K,d_=.16):
             cur={k:cur.get(k,0)*(1-w)+e.get(k,0)*w for k in {*cur,*e}}
         return cur
     return g
-def face_anim(f,po,t,seed,mo=False,fps=30,live=1.):
+def face_anim(f,po,t,seed,mo=False,fps=30,live=1.,auto=True):
     f=f or {};E=[f(x) if callable(f) else f for x in t];n=len(t);F={k:np.array([float(e.get(k,0)) for e in E]) for k in KEYS};rg=np.random.default_rng(seed)
     hz=np.array([p["head"][0][2] for p in po]);v=np.gradient(hz)*fps if n>2 else hz*0;b=np.clip(d.spring(v[:,None],hz=5,z=.5)[:,0]*(.14 if not mo else .25),-.5,.5)*live
     F["up"]+=np.clip(b,-.25,.5);F["op"]+=np.clip(-b,0,.35)*(F["op"]+F["smile"]+F["grin"]*.4>.3);F["squint"]+=np.clip(-b,0,.25)
     i=int(rg.integers(10,40))
-    while i<n:
+    while i<n and auto:
         for j,k in enumerate((.55,1,1,.6,.2) if not mo else (.3,.7,1,1,1,.7,.3)):
             if i+j<n and F["winkL"][i+j]+F["winkR"][i+j]<.3:F["blink"][i+j]=max(F["blink"][i+j],k)
         i+=int(rg.integers(38,85))

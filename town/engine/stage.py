@@ -37,6 +37,24 @@ def glass(c,a=.3,e=0.):
         try:m.surface_render_method='BLENDED'
         except Exception:pass
     return m
+def ray(c,a=.08,e=1.):
+    """материал луча света: прозрачность × свечение, сила берётся из цвета вершин (ярче у источника)"""
+    n=f"ЛучМат{c}{a}{e}";m=bpy.data.materials.get(n)
+    if not m:
+        m=bpy.data.materials.new(n);m.use_nodes=True;nt=m.node_tree;nt.nodes.clear();N=nt.nodes.new;K=nt.links.new;o=N("ShaderNodeOutputMaterial");x=N("ShaderNodeMixShader");t=N("ShaderNodeBsdfTransparent");g=N("ShaderNodeEmission");g.inputs[0].default_value=lin(c);g.inputs[1].default_value=e;v=N("ShaderNodeVertexColor");v.layer_name="Col";k=N("ShaderNodeMath");k.operation='MULTIPLY';k.inputs[1].default_value=a;K(v.outputs[0],k.inputs[0]);K(k.outputs[0],x.inputs[0]);K(t.outputs[0],x.inputs[1]);K(g.outputs[0],x.inputs[2]);K(x.outputs[0],o.inputs[0])
+        try:m.surface_render_method='BLENDED'
+        except Exception:pass
+    return m
+def beamcone(n,top,bot,r0,r1,c,a,e=1.,k=40,fade=.75,cuts=10):
+    """луч света: конус без крышек, гаснет к земле"""
+    B=MB();t_,b_=Vector(top),Vector(bot);qv=(b_-t_).to_track_quat('Z','Y');v=[];f=[];cc=[]
+    for j in range(cuts+1):
+        u=j/cuts;P=t_.lerp(b_,u);rr=r0+(r1-r0)*u
+        for i in range(k):v.append(tuple(P+qv@Vector((rr*math.cos(2*pi*i/k),rr*math.sin(2*pi*i/k),0))))
+    for j in range(cuts):
+        g=f"{int(255*(1-fade*(j+.5)/cuts)**(1/2.2)):02x}"
+        for i in range(k):f.append((j*k+i,j*k+(i+1)%k,(j+1)*k+(i+1)%k,(j+1)*k+i));cc.append(g*3)
+    B.add(v,f,cc,sm=True);o=paint(B.obj("Луч "+n,coll("Город")),ray(c,a,e));o.visible_shadow=False;return o
 def paint(o,m):o.data.materials.clear();o.data.materials.append(m);return o
 # ================================================================ готовые вещи
 def house(wall,h=11,w=7.6,seed=0,lit=False):
@@ -58,6 +76,15 @@ def houses():
     """(дневные, ночные) меши домов"""
     if not hasattr(G,"hv"):G.hv=[mesh(house(w,h,seed=i),f"Дом{i}") for i,(w,h) in enumerate(HP)];G.hn=[mesh(house(w,h,seed=i,lit=True),f"ДомН{i}") for i,(w,h) in enumerate(HP)]
     return G.hv,G.hn
+def school(w='f0c878'):
+    """школа 27×8×11, лицом к −Y, вывеску ставить на (0,-4.62,12.65)"""
+    B=MB();B.box((0,0,5.5),(27,8,11),w,b=.05);B.box((0,0,.8),(27.3,8.3,1.6),'a8584a',b=.05);B.box((0,0,11.2),(27.8,8.8,.6),'fff4e0',b=.06);B.box((0,-3.3,12.6),(9.4,2.4,3.4),w,b=.05);B.box((0,-3.4,14.4),(10,2.8,.4),'fff4e0',b=.05)
+    for f in range(2):
+        for i in range(8):
+            x=-11.8+i*3.37
+            if abs(x)<2.6 and f==0:continue
+            z=3.9+f*4.2;B.box((x,-4.04,z),(2.3,.12,2.7),'fff4e0');B.box((x,-4.12,z),(1.95,.1,2.35),'8fd0ea');B.box((x,-4.18,z),(.10,.06,2.35),'fff4e0');B.box((x,-4.18,z+.3),(1.95,.06,.10),'fff4e0')
+    B.box((0,-4.1,2.4),(3.8,.3,4.6),'fff4e0',b=.05);B.box((0,-4.3,2.2),(3.1,.12,4.1),'8a4a34');B.box((0,-4.38,2.2),(.10,.06,4.1),'5a2f22');[B.box((0,-5.2-i*.7,.55-.2*i),(5.6,.75,.3),'cfc2ae') for i in range(3)];B.cone((0,-3.3,14.4),(0,-3.3,19),.10,.08,'8d95a3',k=6);B.box((1.3,-3.3,18.2),(2.6,.06,1.5),'e8463c');return B
 def towers():
     """меши высоток"""
     if hasattr(G,"tw"):return G.tw
@@ -151,18 +178,27 @@ def bed(B,bx,by,quilt=True,cols=('d8343a','f6e7c8','2f6fc0','f6e7c8','ffcf4a','f
     q=Q.obj("Одеяло",coll(col));q.location=(bx,by+2.6,1.76);return q
 # ================================================================ небо и свет
 RAMP=dict(day=[(0,(.62,.84,1)),(.55,(.10,.36,.92))],night=[(0,(.16,.17,.46)),(.5,(.02,.03,.16))],dawn=[(0,(1,.56,.26)),(.16,(1,.70,.46)),(.42,(.62,.66,.92)),(.8,(.26,.40,.80))],
- toxic=[(0,(.55,.95,.35)),(.5,(.10,.35,.12))],red=[(0,(.95,.30,.16)),(.5,(.25,.03,.10))],violet=[(0,(.62,.40,.95)),(.5,(.12,.05,.35))])
+ toxic=[(0,(.55,.95,.35)),(.5,(.10,.35,.12))],red=[(0,(.95,.30,.16)),(.5,(.25,.03,.10))],violet=[(0,(.62,.40,.95)),(.5,(.12,.05,.35))],
+ glass=[(0,(.13,.34,.62)),(.18,(.07,.17,.44)),(.55,(.02,.05,.20))],
+ teal=[(0,(.16,.62,.62)),(.45,(.02,.17,.25))],rust=[(0,(1,.52,.16)),(.45,(.62,.20,.04))],void=[(0,(.012,.014,.03)),(.5,(.002,.002,.008))])
 # режим: солнце (сила, цвет, поворот), контровой (сила, цвет), яркость неба
 MODE=dict(day=(3.3,(1,.93,.8),(.78,-.42,.25),1.1,(.75,.85,1),.95),night=(1.0,(.50,.60,1),(.70,-.50,.35),.9,(.55,.62,1),1.15),dawn=(3.5,(1,.74,.46),(1.02,-.30,.55),1.3,(.70,.76,1),.95),room=(.0,(1,.9,.8),(.78,-.42,.25),.12,(1,.85,.7),.55),
- toxic=(1.6,(.70,1,.55),(.78,-.42,.25),1.2,(.5,1,.6),.8),red=(1.5,(1,.55,.40),(.78,-.42,.25),1.3,(1,.4,.35),.8),violet=(1.3,(.80,.65,1),(.78,-.42,.25),1.2,(.7,.5,1),.9))
+ toxic=(1.6,(.70,1,.55),(.78,-.42,.25),1.2,(.5,1,.6),.8),red=(1.5,(1,.55,.40),(.78,-.42,.25),1.3,(1,.4,.35),.8),violet=(1.3,(.80,.65,1),(.78,-.42,.25),1.2,(.7,.5,1),.9),
+ glass=(2.35,(.93,.97,1),(.70,-.34,.12),1.15,(.45,.62,1),1.05),
+ split=(2.7,(1,.95,.88),(.82,-.10,.06),.7,(.9,.9,1),.80),void=(.10,(.6,.7,1),(.78,-.42,.25),.16,(.6,.7,1),.6))
 def sky(modes=("day","night","dawn")):
     """небо с переключением режимов; sky_set(mode, кадр)"""
     wd=bpy.data.worlds.new("Небо");G.s.world=wd;wd.use_nodes=True;nt=wd.node_tree;Nn=nt.nodes.new;K=nt.links.new;tc=Nn("ShaderNodeTexCoord");sp=Nn("ShaderNodeSeparateXYZ");K(tc.outputs["Generated"],sp.inputs[0]);G.nt=nt;last=None;G.mixers={}
     for m in modes:
-        cs=RAMP[m];q=Nn("ShaderNodeValToRGB");K(sp.outputs[2],q.inputs[0]);e=q.color_ramp.elements;e[0].position=cs[0][0];e[0].color=cs[0][1]+(1,);e[1].position=cs[-1][0];e[1].color=cs[-1][1]+(1,)
-        for p,c in cs[1:-1]:n=e.new(p);n.color=c+(1,)
-        if last is None:last=q.outputs[0]
-        else:x=Nn("ShaderNodeMix");x.data_type='RGBA';K(last,x.inputs[6]);K(q.outputs[0],x.inputs[7]);x.inputs[0].default_value=0;G.mixers[m]=x;last=x.outputs[2]
+        def ramp(cs):
+            q=Nn("ShaderNodeValToRGB");K(sp.outputs[2],q.inputs[0]);e=q.color_ramp.elements;e[0].position=cs[0][0];e[0].color=cs[0][1]+(1,);e[1].position=cs[-1][0];e[1].color=cs[-1][1]+(1,)
+            for p,c in cs[1:-1]:n=e.new(p);n.color=c+(1,)
+            return q
+        if m=="split":            # небо двух цветов: x<0 и x>0
+            g_=Nn("ShaderNodeMath");g_.operation='GREATER_THAN';K(sp.outputs[0],g_.inputs[0]);g_.inputs[1].default_value=0.;qa,qb=ramp(RAMP["teal"]),ramp(RAMP["rust"]);q=Nn("ShaderNodeMix");q.data_type='RGBA';K(g_.outputs[0],q.inputs[0]);K(qa.outputs[0],q.inputs[6]);K(qb.outputs[0],q.inputs[7]);out=q.outputs[2]
+        else:q=ramp(RAMP[m]);out=q.outputs[0]
+        if last is None:last=out
+        else:x=Nn("ShaderNodeMix");x.data_type='RGBA';K(last,x.inputs[6]);K(out,x.inputs[7]);x.inputs[0].default_value=0;G.mixers[m]=x;last=x.outputs[2]
     G.bg=nt.nodes["Background"];K(last,G.bg.inputs[0]);G.modes=modes
     G.sun=light("SUN","Солнце",(0,0,0),3.3,(1,.93,.8),(.78,-.42,.25),True,.06);G.rim=light("SUN","Контровой",(0,0,0),1.1,(.75,.85,1),(-1.0,.5,0))
 def light(kind,n,loc,e,c,rot=(0,0,0),sh=False,size=.3,spot=1.2,blend=.6,at=None):
@@ -182,6 +218,9 @@ def sky_set(q,f0):
     on=True
     for n in reversed(G.modes[1:]):x=G.mixers[n];v=1 if(n==sk) else 0;x.inputs[0].default_value=v;x.inputs[0].keyframe_insert("default_value",frame=f0)
     G.bg.inputs[1].default_value=P[5]*q.get("amb",1);G.bg.inputs[1].keyframe_insert("default_value",frame=f0)
+def sunto(n,d,e,c,sh=False,ang=.06):
+    """солнце, светящее вдоль вектора d"""
+    o=light("SUN",n,(0,0,0),e,c,(0,0,0),sh,ang);o.rotation_euler=Vector(d).to_track_quat('-Z','Y').to_euler();return o
 # ================================================================ анимация
 def action(o):
     if not o.animation_data:o.animation_data_create()
@@ -218,6 +257,7 @@ def play(hook,pre=None):
             loc=np.array(a["loc"],float);rz=np.radians(np.array(a["rz"],float));sc=a["sc"];A.bake(arm,fr,a["poses"],jaw=a["jaw"] or [0.]*n)
             for i in range(3):crv(arm,"location",i,fr,loc[:,i]);crv(arm,"scale",i,[f0] if np.isscalar(sc) else fr,[sc] if np.isscalar(sc) else sc)
             crv(arm,"rotation_euler",2,fr,rz);kb=obs[1].data.shape_keys
+            if any(q2.get("rx") for s2 in G.SH for q2 in s2["actors"] if q2["who"]==w_):crv(arm,"rotation_euler",0,fr,np.radians(np.array(a["rx"],float)) if a.get("rx") else np.zeros(n))
             if not kb.animation_data:kb.animation_data_create();kb.animation_data.action=bpy.data.actions.new(w_+" мимика")
             act=kb.animation_data.action
             for k_,v_ in a["face"].items():

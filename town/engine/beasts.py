@@ -77,6 +77,7 @@ def beast(name,col,D,S):
         for i in range(g("nb",120)):
             q=r.uniform(z-.35,top-.35);a=r.uniform(0,2*pi);p=(rx(q)*math.copysign(abs(cos(a))**.86,cos(a)),ry(q)*math.copysign(abs(sin(a))**.86,sin(a)),q)
             if q>zt+.1 and sin(a)<-.25 and one:continue
+            if skin=="spots" and bel and sin(a)<-.30:continue
             k=r.uniform(.05,.12) if skin=="bumps" else r.uniform(.10,.30);n_=Vector((cos(a),sin(a),0));f_=.55 if skin=="bumps" else .10;e=math.atan2(sin(a),cos(a));B.ball(p,(k*f_ if skin!="bumps" else k*.8,k,k*(1. if skin=="bumps" else r.uniform(.7,1.2))),r.choice([lt,hi,lt]) if skin=="bumps" else r.choice([dk,dk,hi]),cw,1 if skin=="bumps" else 2,r=(0,0,e))
         for n,x in(("R",-1),("L",1)):
             for i in range(g("nb",120)//10):
@@ -143,3 +144,42 @@ def ex_pickle(B,q):
         for j in range(4):b=r.uniform(0,2*pi);f=e+Vector((cos(b)*.14,sin(b)*.12,r.uniform(.0,.18)));B.cone(tuple(p+(e-p)*(.55+.12*j)),tuple(f),.022,.004,r.choice(['63b848','7ed05c','4fa03c']),{"head":.2,"head.lag":.8},k=3)
 PICKLE=dict(col=dict(dk='2f6a22',md='4f9c33',lt='74c24a',hi='9be065',belly='8fd05c',hand='3f8429',claw='fff3c4',head='4f9c33',jaw='458c2d'),torso=[(0,.55),(.10,.98),(.30,1.16),(.52,1.08),(.72,1.12),(.88,.98),(.96,.66),(1.,.16)],onebody=True,asp=.86,sq=.94,skin="bumps",nb=150,eyes=[(.44,.36,.38)],ey=-.90,brow='24521a',rim='2c5f20',arm=(.36,.30),hand_size=.40,leg=(.50,.40),foot=(1.02,1.5,.46),my=-.12,mw=1.06,extra=ex_pickle,mouth="teeth",nt=10,tl=1.05)
 MOON=dict(col=dict(md='ffe9a6',dk='e6c873',limb='3a3560',glove='ffffff',shoe='5a4bd0',sole='ffffff'),glow=1,face_k=2.55,face_z=.25,spots=22,brow='b8954a',face=dict(lip='7a3a20',blush='ffb48a'))
+# ---------------------------------------------------------------- серия 08: монстры и пришельцы
+def spiral(B,c,sx,R0,R1,turns,w0,w1,cols,W,n=26,out=.9,ph=-1.9):
+    """бараний рог: спираль в плоскости YZ, уходящая вбок"""
+    P=[]
+    for i in range(n+1):
+        t=i/n;a=ph-2*pi*turns*t;r=R0+(R1-R0)*t;P.append((c[0]+sx*out*t**1.1,c[1]+r*cos(a)-R0*cos(ph),c[2]+r*sin(a)-R0*sin(ph)))
+    for i in range(n):w=w0+(w1-w0)*(i/n);v=w0+(w1-w0)*((i+1)/n);B.cone(P[i],P[i+1],w*(1.08 if i%2 else 1),v,cols[i%2],W,k=9,sm=False);B.ball(P[i+1],(v,v,v),cols[i%2],W,1)
+def ex_ram(B,q):
+    cz=q["cz"];H="head"
+    for sx in(-1,1):spiral(B,(sx*.72,.12,cz+.62),sx,.78,.26,1.18,.33,.07,('f6e6c0','dcc490'),H)
+    zt=q["zt"];r=q["r"]
+    for i in range(22):a=2*pi*i/22;B.cone((1.18*cos(a),.05+.92*sin(a),zt+.18),(1.62*cos(a)+r.uniform(-.1,.1),.05+1.30*sin(a),zt-.35-r.uniform(0,.35)),.20,.01,r.choice([q["C"]["lt"],q["C"]["hi"],q["C"]["md"]]),{"chest":.55,"head":.25,"chest.lag":.2},k=5)
+def ex_bull(B,q):
+    """прямые рога, хвост, полоски на пузе, пятна"""
+    cz=q["cz"];r=q["r"];z=q["z"]
+    for sx in(-1,1):
+        P=[(sx*.74,.0,cz+.55),(sx*1.25,.0,cz+.78),(sx*1.62,-.02,cz+1.25),(sx*1.66,-.05,cz+1.90)];w=(.30,.25,.17,.03)
+        for i in range(3):B.cone(P[i],P[i+1],w[i],w[i+1],('fff6dc','efdcb0')[i%2],"head",k=10,sm=True);B.ball(P[i+1],(w[i+1],)*3,('fff6dc','efdcb0')[i%2],"head",1)
+    for i in range(5):zz=z+.15+i*.42;yy=-q["ry"](zz)*.985;B.box((0,yy-.02,zz),(1.35-.12*abs(i-2),.14,.10),'e8b878',q["cw"],b=.04)
+    T=[(0,1.0,z-.1),(0,1.6,z-.45),(0,2.15,z-.35),(0,2.5,z+.15)]
+    for i in range(3):B.cone(T[i],T[i+1],.30-.07*i,.23-.07*i,q["C"]["md"],{"hips":.7-.2*i,"hips.lag":.3+.2*i},k=9,sm=True)
+    for i in range(7):a=i*.9;B.cone((0,2.5,z+.1),(.35*cos(a),2.75+.2*sin(a),z+.6),.12,.01,q["C"]["dk"],{"hips.lag":1},k=5)
+def ex_zel(B,q):
+    """антенны с огоньками, гребень, воротник и знак на груди"""
+    cz=q["cz"];zt=q["zt"];z=q["z"];H="head"
+    for sx in(-1,1):
+        P=[(sx*.45,.0,cz+.95),(sx*.62,.05,cz+1.40),(sx*.95,.05,cz+1.80),(sx*1.30,.0,cz+1.98)]
+        for i in range(3):B.cone(P[i],P[i+1],.10-.02*i,.08-.02*i,q["C"]["md"],{"head":.7-.25*i,"head.lag":.3+.25*i},k=7,sm=True)
+        B.ball(P[3],(.24,.24,.24),'c8fff0',{"head.lag":1},3,m=1)
+    for i in range(5):B.cone((0,.25+.25*i,cz+1.00-.10*i*i*.6),(0,.45+.32*i,cz+1.55-.16*i*i*.5),.18,.01,q["C"]["lt"],H,k=6)
+    for i in range(20):a=2*pi*i/20;B.box((.98*cos(a),.05+.80*sin(a),zt-.04),(.34,.18,.30),'d6e4ea',"chest",(0,0,a+pi/2),b=.05)
+    for i in range(10):a=2*pi*i/10;B.ball((1.06*cos(a),.05+.88*sin(a),zt-.04),(.09,.09,.09),'4ff5d0',"chest",1,m=1)
+    y=-q["ry"](z+1.35)-.04;B.ball((0,y,z+1.35),(.40,.10,.40),'0b2f3a',"chest",3);B.ball((0,y-.06,z+1.35),(.26,.08,.26),'5effd8',"chest",3,m=1)
+    for i in range(6):zz=z-.15+i*.22;B.box((0,-q["ry"](zz)-.01,zz),(.95-.05*i,.10,.07),q["C"]["dk"],q["cw"],b=.03)
+KOS=dict(col=dict(dk='5a2414',md='8a3a1c',lt='b85a28',hi='e08a44',hand='3c1a10',claw='fff1cf',head='5f2716',jaw='4a1c10'),torso=[(0,.78),(.2,1.08),(.5,1.22),(.75,1.38),(.92,.98),(1.,.42)],skin="fur",asp=.78,head=(1.12,.96,.84),head_sq=.85,eyes=[(.40,.28,.31),(.80,.58,.15)],eyec='fff2b0',iris='ff7a1a',pupil="slit",brow='2a0e08',rim='2a0e08',arm=(.50,.42),hand_size=.52,leg=(.62,.50),foot=(1.25,1.7,.55),claw_len=1.2,mouth="teeth",nt=11,tl=1.25,mw=1.15,extra=ex_ram,seed=21)
+RYZ=dict(col=dict(dk='b8501a',md='ea8428',lt='ffa94a',hi='ffd08a',belly='ffe2b0',hand='c8641e',claw='fff8e0',head='ea8428',jaw='d8741f'),torso=[(0,.86),(.18,1.36),(.42,1.56),(.66,1.46),(.86,1.18),(.95,.86),(1.,.2)],onebody=True,asp=.84,sq=.95,skin="spots",nb=60,eyes=[],eye1=(.42,.56),eyec='fffdf0',iris='4fae3a',brow='5a2410',rim='9a4416',arm=(.52,.44),hand_size=.54,leg=(.70,.58),foot=(1.35,1.6,.52),ey=-1.12,my=-.30,mw=1.30,mouth="square",nt=8,tl=1.1,extra=ex_bull,seed=5)
+ZEL=dict(col=dict(dk='0d6a60',md='1fae93',lt='62e8c4',hi='b0ffe4',belly='a8f5dc',hand='17917b',head='1fae93',jaw='17917b',teeth='e8fff6'),torso=[(0,.52),(.18,.84),(.45,.76),(.72,.94),(.90,.66),(1.,.26)],asp=.80,sq=.96,skin="spots",nb=70,head=(1.30,1.06,1.10),head_sq=.96,face_up=1.22,eyes=[(.56,.30,.47)],eyec='06161c',pupc='7dffe0',rim='0a4a44',brow='0a3f3a',ey=-.92,arm=(.32,.26),hand_size=.40,claw=None,leg=(.44,.34),foot=(.95,1.6,.42),fingers=3,mouth="square",mw=.95,my=-.10,mz=-.10,nt=7,tl=.8,tw=1,extra=ex_zel,seed=8)
+ZEL["col"]["claw"]=None
+

@@ -9,7 +9,7 @@ import numpy as np
 for q in a[1:]:
     nm=q
     if nm=="moon":arm,obs=X.ball_man(nm,col,X.D_MOON,2.35,1.95+1.65,X.MOON);D=X.D_MOON;w=6.5
-    elif hasattr(X,nm.upper()):D=getattr(X,"D_"+(getattr(X,nm.upper()).get("D") or nm[:4]).upper());arm,obs=X.beast(nm,col,D,getattr(X,nm.upper()));w=5.2
+    elif hasattr(X,nm.upper()):D=getattr(X,"D_"+(getattr(X,nm.upper()).get("D") or (nm if hasattr(X,"D_"+nm.upper()) else nm[:4])).upper());arm,obs=X.beast(nm,col,D,getattr(X,nm.upper()));w=5.2
     po=[v for k,v in PO.items() if getattr(X,k) is D][0];A.bake(arm,[1,2,3,4,5,6],po,jaw=[.35]*6)
     kb=obs[1].data.shape_keys.key_blocks
     if "smile" in kb and nm=="moon":kb["smile"].value=1;kb["op"].value=.5

@@ -128,15 +128,20 @@ def export(keys=(),verbose=False):
             ha=a.get("handat")         # кисть в момент t стоит в точке: handat=((x,y,z), t[, кость])
             if ha:
                 i=min(n-1,int(ha[1]*FPS));hb=ha[2] if len(ha)>2 else "hdR";a_=rad(rzv[i]);Rz=np.array([[cos(a_),-sin(a_),0],[sin(a_),cos(a_),0],[0,0,1]]);sh=np.array(ha[0])-(Rz@np.array(po[i][hb][0])*a["sc"]+np.array(loc[i]));loc=[tuple(np.array(l)+sh) for l in loc]
+            rxv=None
+            if a.get("flip"):          # поворот всего тела вокруг таза: flip(t) → градусы (плюс — кувырок вперёд, минус — назад)
+                rxv=[float(a["flip"](x)) for x in t];hc=a.get("fliph",D["hipz"]+.3)*(a["sc"] if np.isscalar(a["sc"]) else 1);L2=[]
+                for i in range(n):
+                    b_=rad(rxv[i]);a_=rad(rzv[i]);dy,dz=hc*sin(b_),hc*(1-cos(b_));L2.append((loc[i][0]-dy*sin(a_),loc[i][1]+dy*cos(a_),loc[i][2]+dz))
+                loc=L2
             done[who]=(po,loc,rzv,a["sc"])
             jaw=a.get("jaw");jaw=[float(jaw(x)) for x in t] if callable(jaw) else [.25+.25*abs(sin(x*2*pi/.88)) for x in t] if who in st.dims and who not in("moon",) else None
-            mo=who in st.dims and who not in("moon",);FA=face_anim(a.get("face"),po,t,s["f0"]*7+sum(map(ord,who)),mo)
-            if s.get("noblink"):FA["blink"]=FA["blink"]*0
-            o["actors"].append(dict(who=a.get("as",who),poses=po,loc=loc,rz=rzv,sc=[float(a["scf"](x)) for x in t] if "scf" in a else a["sc"],jaw=jaw,face=FA,**{k:a[k] for k in("eyepos","tag") if k in a}))
+            mo=who in st.dims and who not in("moon",);FA=face_anim(a.get("face"),po,t,s["f0"]*7+sum(map(ord,who)),mo,auto=not s.get("noblink"))
+            o["actors"].append(dict(who=a.get("as",who),poses=po,loc=loc,rz=rzv,sc=[float(a["scf"](x)) for x in t] if "scf" in a else a["sc"],jaw=jaw,face=FA,rx=rxv,**{k:a[k] for k in("eyepos","tag") if k in a}))
         out.append(o)
     E=round(st.T*FPS);pickle.dump(dict(shots=out,DIM=dict(st.dims,human=d.D_H),end=E),open(st.ep+"/ep.pkl","wb"))
     K=["name","f0","n","t","dur","voend","sfx","drop","dance","song","set","night","dawn","thump","door","quake","rocks",*keys]
-    json.dump(dict(fps=FPS,end=st.T,frames=E,sp=st.sp,voice=st.voice,shots=[{k:s.get(k) for k in K} for s in st.shots]),open(st.ep+"/ep.json","w"),ensure_ascii=False,indent=1,default=float)
+    json.dump(dict(fps=FPS,end=st.T,frames=E,sp=st.sp,voice=st.voice,shots=[{k:o.get(k) for k in K} for o in out]),open(st.ep+"/ep.json","w"),ensure_ascii=False,indent=1,default=float)
     print("END",round(st.T,2),E,"планов",len(st.shots))
     for f,u in st.used.items():
         if any(x!=1 for x in u):print("  ! слова не на месте:",f,[(st.W[f][i]["text"],x) for i,x in enumerate(u) if x!=1])

@@ -170,3 +170,58 @@ def laces(B,x,y,z,kind,c='fff6e6',s=1.):
                 for a_,b_ in zip(P,P[1:]):B.cone(a_,b_,.040*s,.040*s,c,k=6);B.ball(b_,(.045*s,)*3,c,sub=1)
         B.box((x,yy-.03,cz+.01),(.15*s,.13*s,.14*s),c,b=.05)
     return B
+# ================================================================ серия 08: маленькие пришелец и монстрик (на человеческом скелете)
+def ex_zs(B,q):
+    t=q["top"];hw,hd=q["hw"],q["hd"];c='6fe0a0';y=-hd/2;cz=q["c"].z
+    for x in(-1,1):
+        P=[(x*.34,.0,t-.04),(x*.44,.02,t+.34),(x*.66,.0,t+.60)]
+        for i in range(2):B.cone(P[i],P[i+1],.07-.015*i,.055-.015*i,c,{"head":.6-.2*i,"head.lag":.4+.2*i},k=7,sm=True)
+        B.ball(P[2],(.15,.15,.15),'c8fff0',{"head.lag":1},2,m=1);B.cone((x*hw*.48,.08,cz+.05),(x*(hw*.5+.52),.12,cz+.30),.20,.02,c,"head",k=7,sm=True)
+    B.box((0,.0,t-.20),(hw+.14,hd+.12,.22),'14323e',"head",b=.06)
+    for x in(-1,1):B.box((x*.30,y-.10,t-.18),(.52,.16,.34),'0a1a22',"head",b=.07);B.box((x*.30,y-.18,t-.18),(.40,.04,.22),'2fe0c0',"head",b=.03,m=1)
+    z=q["hz"];yb=-q["td"]/2
+    for k in range(3):
+        for x in(-1,1):B.box((x*.42,yb-.03,z-.62-k*.42),(.92,.05,.13),'c8ff3c',{"chest":.8-.2*k,"hips":.2+.2*k},(0,x*.42,0),b=.02)
+    B.ball((0,yb-.12,z-.95),(.26,.07,.26),'ffd24a',"chest",3);B.box((0,yb-.05,z-.45),(.09,.04,.75),'2fe0c0',"chest")
+    B.box((0,0,q["z"]+.06),(2.06,1.10,.20),'ff8a1f',"hips",b=.04);B.box((0,0,z-.04),(1.5,1.12,.22),'2fe0c0',"chest",b=.07)
+def ex_ms(B,q):
+    t=q["top"];hw,hd=q["hw"],q["hd"];y=-hd/2;cz=q["c"].z;r=random.Random(4);sk='e8702a'
+    for x in(-1,1):
+        P=[(x*.46,.0,t-.12),(x*.74,.0,t+.18),(x*.80,-.02,t+.62)]
+        B.cone(P[0],P[1],.20,.15,'fff6dc',"head",k=9,sm=True);B.cone(P[1],P[2],.15,.015,'efdcb0',"head",k=9,sm=True);B.ball(P[1],(.15,.15,.15),'fff6dc',"head",1)
+        B.cone((x*.26,y-.07,cz-.36),(x*.26,y-.10,cz-.12),.075,.008,'fffdf0',"head",k=6);B.cone((x*hw*.48,.08,cz+.0),(x*(hw*.5+.38),.16,cz+.22),.18,.02,sk,"head",k=6)
+    for i in range(14):a=r.uniform(-.6,.6);B.cone((a,r.uniform(-.5,.5),t-.04),(a*1.15,r.uniform(-.5,.5),t+.32),.18,.01,r.choice(['8a3418','a8481a']),{"head":.5,"head.lag":.5},k=5)
+    z=q["hz"]
+    for k in range(2):
+        for i in range(18):a=2*pi_*(i+.5*k)/18;B.cone((1.02*math.cos(a),.62*math.sin(a),z-.02-.30*k),(1.40*math.cos(a),.92*math.sin(a),z-.62-.36*k),.24,.01,['f59a3c','c8641e','8a3418'][(i+k)%3],{"chest":1},k=5)
+    yb=-q["td"]/2;B.box((0,yb-.05,z-1.45),(1.0,.10,.62),'ffe2b0',{"chest":.6,"hips":.4},b=.05)
+    T=[(0,.45,q["z"]+.1),(0,.95,q["z"]-.25),(0,1.4,q["z"]-.05),(0,1.62,q["z"]+.42)]
+    for i in range(3):B.cone(T[i],T[i+1],.18-.04*i,.14-.04*i,sk,{"hips":.6-.2*i,"hips.lag":.4+.2*i} if 0 else "hips",k=8,sm=True)
+    B.cone(T[3],(0,1.60,q["z"]+.85),.24,.01,'8a3418',"hips",k=5)
+SPEC.update(
+ zs=dict(skin='6fe0a0',top='12405a',pants='0f3048',shoe='f2fff8',sole='2fe0c0',glove='f2fff8',cuff=.42,stripe='3cf0c8',brow='14604a',extra=ex_zs),
+ ms=dict(skin='e8702a',top='a8481a',pants='7a2e16',shoe='4a1c10',sole='f4e2b8',brow='4a1a0c',extra=ex_ms),
+ baba=dict(skin='e6b08c',top='ff9a3c',pants='8a5a3a',shoe='f7f3ea',brow='b9bcc6',extra=SPEC["gran"]["extra"]))
+def critter(kind,seed,mode=0):
+    """житель толпы одним мешем: kind 'a' пришелец, 'm' монстр; mode 0 руки вниз, 1 обе вверх, 3 одна вверх"""
+    q=random.Random(seed*7+(1 if kind=="a" else 2));B=MB();al=kind=="a"
+    sk=q.choice(['5fd690','3fc48c','7fe8b8','8fe05a'] if al else ['e8702a','c8501e','f08a34','a83a1a']);t=q.choice(['12405a','dfe8ee','2a5a6a','8fa3b0'] if al else ['8a3418','a8481a','5a2414','c8641e']);p=q.choice(['0f3048','5a6a78','c8d4dc'] if al else ['6a2814','4a1c10','8a3a1c'])
+    big=1.0
+    for x in(-1,1):B.box((x*.49,0,1.3),(.94,.96,2.4),p,b=.06);B.box((x*.49,-.1,.16),(1.02,1.3,.32),'eafff8' if al else '3c1a10',b=.05)
+    B.box((0,0,3.5),(2.0,1.05,2.1),t,b=.10)
+    if al:B.ball((0,-.54,3.75),(.34,.08,.34),'0b2f3a',sub=2);B.ball((0,-.60,3.75),(.22,.06,.22),'5effd8',sub=2,m=1);B.ball((0,0,5.22),(.80,.72,.74),sk,sub=2)
+    else:
+        B.box((0,0,5.15),(1.34,1.24,1.18),sk,b=.16)
+        for i in range(12):a=2*pi_*i/12;B.cone((1.0*math.cos(a),.6*math.sin(a),4.62),(1.36*math.cos(a),.9*math.sin(a),3.95),.24,.01,q.choice(['f59a3c','c8641e','8a3418']),k=5)
+    for x in(-1,1):
+        if al:B.cone((x*.30,0,5.80),(x*.55,0,6.35),.06,.04,sk,k=6);B.ball((x*.57,0,6.42),(.14,.14,.14),'c8fff0',sub=1,m=1);B.ball((x*.30,-.62,5.28),(.25,.14,.29),'06161c',sub=2);B.ball((x*.27,-.745,5.32),(.07,.04,.08),'7dffe0',sub=1)
+        else:B.cone((x*.50,0,5.6),(x*.86,0,5.95),.19,.13,'fff6dc',k=7);B.cone((x*.86,0,5.95),(x*.88,0,6.45),.13,.01,'efdcb0',k=7);B.box((x*.30,-.63,5.24),(.30,.06,.32),'fff2b0');B.box((x*.29,-.67,5.22),(.12,.05,.20),'15131c')
+    if al:B.box((0,-.70,4.86),(.34,.06,.12 if mode else .06),'0a3f3a')
+    else:
+        B.box((0,-.62,4.82),(.74,.06,.24),'2a0a0e')
+        for i in range(5):B.cone((-.28+i*.14,-.66,4.95),(-.28+i*.14,-.66,4.76),.06,.004,'fffbe8',k=4)
+    for x in(-1,1):
+        if mode==1 or(mode==3 and x<0): e=(x*1.6,-.1,5.9);a=(x*1.3,0,4.3)
+        else: e=(x*1.5,-.1,2.35);a=(x*1.34,0,4.4)
+        a,e=Vector(a),Vector(e);u=(e-a);rot=u.to_track_quat('Z','Y').to_euler();B.box(tuple(a+u*.36),(.70,.74,u.length*.78),t if al else sk,r=rot,b=.06);B.box(tuple(a+u*.88),(.66,.70,u.length*.30),'eafff8' if al else '5a2414',r=rot,b=.08)
+    return B

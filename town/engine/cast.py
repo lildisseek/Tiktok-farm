@@ -225,3 +225,27 @@ def critter(kind,seed,mode=0):
         else: e=(x*1.5,-.1,2.35);a=(x*1.34,0,4.4)
         a,e=Vector(a),Vector(e);u=(e-a);rot=u.to_track_quat('Z','Y').to_euler();B.box(tuple(a+u*.36),(.70,.74,u.length*.78),t if al else sk,r=rot,b=.06);B.box(tuple(a+u*.88),(.66,.70,u.length*.30),'eafff8' if al else '5a2414',r=rot,b=.08)
     return B
+# ================================================================ серия 17: женщина «мне только спросить» и бабушка с фотографии
+def ex_dama(B,q):
+    """огромная меховая шапка, воротник, шуба, серьги"""
+    t=q["top"];hw,hd=q["hw"],q["hd"];cz=q["c"].z;z=q["z"];hz=q["hz"];r=random.Random(17);C=['5a321c','6e4024','84502e','9a6238']
+    B.ball((0,.06,t+.86),(1.42,1.34,1.12),C[1],"head",3)
+    for i in range(300):
+        a=r.uniform(0,2*math.pi);e=r.uniform(-.75,1.45);d=Vector((math.cos(a)*math.cos(e),math.sin(a)*math.cos(e),math.sin(e)));p=Vector((0,.06,t+.86))+Vector((d.x*1.36,d.y*1.28,d.z*1.06));L=r.uniform(.24,.46);B.cone(tuple(p),tuple(p+d*L+Vector((0,0,-.10))),.13,.01,r.choice(C),{"head":.7,"head.lag":.3},k=4)
+    for x in(-1,1):
+        B.box((x*(hw/2+.03),.05,cz-.05),(.20,hd*.75,.95),'b8622c',"head",b=.08);[B.ball((x*(hw/2+.05),-.42,cz+.18-.24*i),(.17,.19,.16),'c87034',"head",2) for i in range(4)];B.ball((x*(hw/2+.12),-.30,cz-.56),(.11,.11,.15),'ffcf45',"head",2)
+    for i in range(150):
+        a=2*math.pi*i/150;p=Vector((1.02*math.cos(a),.02+.80*math.sin(a),hz-.02+.10*math.sin(i*2.4)));d=Vector((math.cos(a),math.sin(a),r.uniform(-.5,.7)));B.cone(tuple(p),tuple(p+d*r.uniform(.28,.48)),.15,.01,r.choice(C),"chest",k=4)
+    w=lambda p:(lambda t_:{"hips":1-.5*t_,"thR":.25*t_,"thL":.25*t_})(M.smooth(z,.8,p[2]));B.cone((0,0,z+.50),(0,0,.95),1.32,1.62,q.get("coat",'7a4a2c'),w,k=20);[B.cone((1.62*math.cos(2*math.pi*i/26),1.62*math.sin(2*math.pi*i/26),1.0),(1.80*math.cos(2*math.pi*i/26),1.80*math.sin(2*math.pi*i/26),.62),.26,.04,r.choice(C),w,k=5) for i in range(26)]
+    y=-q["td"]/2;[B.ball((0,y-.12-.10*(2-i)*(i<2),hz-.70-.62*i),(.15,.09,.15),'ffcf45',{"chest":1-.3*i,"hips":.3*i},2) for i in range(3)]
+def ex_yng(B,q):
+    """кокошник, коса, вышивка — всё в тонах старой фотографии"""
+    t=q["top"];hw,hd=q["hw"],q["hd"];cz=q["c"].z;z=q["z"];hz=q["hz"];y=-q["td"]/2;B.box((0,.08,t-.04),(hw+.12,hd+.06,.30),'5a4028',"head",b=.10);B.box((0,hd/2+.02,cz),(hw+.10,.22,1.0),'5a4028',"head",b=.08)
+    n=22;P=[(0,-.30,t-.20)]+[(1.12*math.cos(math.pi*i/n),-.30,t-.20+1.30*math.sin(math.pi*i/n)**.9) for i in range(n+1)];B.add(P+[(x,-.14,zz) for x,_,zz in P],[(0,i+1,i+2) for i in range(n)]+[(n+2,n+4+i,n+3+i) for i in range(n)]+[(i+1,n+3+i,n+4+i,i+2) for i in range(n)],'b08a58',"head")
+    for i in range(n+1):B.ball((1.10*math.cos(math.pi*i/n),-.34,t-.20+1.28*math.sin(math.pi*i/n)**.9),(.10,.08,.10),'f4e6c8',"head",2)
+    [B.ball((.62*math.cos(math.pi*i/8),-.36,t-.12+.72*math.sin(math.pi*i/8)),(.11,.06,.11),'f4e6c8',"head",2) for i in range(9)]
+    for i in range(7):B.ball((.55,.30,hz-.1-.30*i),(.20,.18,.20),'6a4a2c',{"chest":1-i*.1,"hips":i*.1},2)
+    [B.box((0,y-.03,hz-.30-.34*i),(1.3-.2*i,.05,.12),'f4e6c8',{"chest":1-.25*i,"hips":.25*i}) for i in range(4)];B.box((0,0,z+.55),(2.12,1.12,.20),'6a4a2c',{"chest":.3,"hips":.7},b=.03)
+SPEC.update(
+ dama=dict(skin='f0b898',top='7a4a2c',pants='4a2a3a',shoe='7a2a34',sole='2a1a1a',tw=2.5,td=1.46,aw=.80,brow='6a2f1a',face=dict(lip='d8203a',blush='ff8a9a'),extra=ex_dama),
+ yng=dict(skin='dcbf96',top='e2caa0',pants='8a6a44',shoe='5a4028',sole='4a3420',brow='4a3420',face=dict(lip='7a4c34',blush='c89c70'),extra=ex_yng))

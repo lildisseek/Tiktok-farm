@@ -24,3 +24,5 @@ D_GOD=dim(src=D_MON0,shx=1.72,ua=1.56,fa=1.50,hipz=2.55,th=1.17,sh=1.08,hipw=.84
 D_NOV=dim(src=D_MON0,shx=1.08,ua=.86,fa=.82,hipz=1.52,th=.64,sh=.58,hipw=.50,shz=1.30,neck=1.45,waist=.55)
 # серия 15
 D_KROT=dim(src=D_MON0,shx=1.50,ua=1.44,fa=1.40,hipz=2.50,th=1.14,sh=1.06,hipw=.74,shz=2.15,neck=2.35,waist=.78)
+
+D_HUD=dim(src=D_MON0,shx=.66,ua=1.34,fa=1.30,hipz=2.90,th=1.34,sh=1.28,hipw=.34,shz=1.80,neck=2.20,waist=.70)      # 17: худой регистратор

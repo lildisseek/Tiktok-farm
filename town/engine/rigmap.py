@@ -35,7 +35,7 @@ def swivel(S,T,pole,w,sig):
 HB_HEAD=V([.085,.105,.125]);HB_CH=V([.175,.115,.24])            # полуразмеры человека, м
 def load(f):
     z=np.load(f);return {k:z[k] for k in("X","T","con","L","RH") if k in z.files}
-def clip(H,D,t0,t1,fps=30,amp=1.22,hx=1.2,face=0.,lock=True,head=None,squash=.8,arm=1.,sm=.55,t_pad=.25,yaw_fix=True,mirror=False,hi=0.,kick=1.):
+def clip(H,D,t0,t1,fps=30,amp=1.22,hx=1.2,face=0.,lock=True,head=None,squash=.8,arm=1.,sm=.55,t_pad=.25,yaw_fix=True,mirror=False,hi=0.,kick=1.,low=0.):
     """H — load(); t0,t1 — секунды клипа; D — размеры рига. → список поз (как dances.solve)"""
     n=int(round((t1-t0)*fps));t=t0+np.arange(n)/fps;t=np.clip(t,H["T"][0],H["T"][-1]);X=CubicSpline(H["T"],gf(H["X"],sm,axis=0),axis=0)(t);con=np.clip(interp1d(H["T"],H["con"],axis=0)(t),0,1)
     if mirror:
@@ -50,6 +50,7 @@ def clip(H,D,t0,t1,fps=30,amp=1.22,hx=1.2,face=0.,lock=True,head=None,squash=.8,
         q=H["RH"].reshape(-1,9);RH=interp1d(H["T"],q,axis=0)(t).reshape(-1,3,3)
         if mirror:RH=RH*V([[1,-1,-1],[-1,1,1],[-1,1,1]])
         RH=smoothR(RH,.6)
+    if head is not None:RH=Rc.copy()                # лица не видно (снято со спины): голова идёт за корпусом
     # усиление наклонов, поворот — только быстрая часть
     def boost(R,a,base=None):
         y,tl=split(R);ys=gf(y,14*fps/30,mode="nearest") if len(y)>8 else y;return y,ys,tl
@@ -63,7 +64,7 @@ def clip(H,D,t0,t1,fps=30,amp=1.22,hx=1.2,face=0.,lock=True,head=None,squash=.8,
     Q0=rz(-f0);fh=(full[:,I["lhip"]]+full[:,I["rhip"]])/2;x0=np.median(fh[:,0]);y0=np.median(fh[:,1]);h0=np.percentile(fh[:,2],96);org=V([x0,y0,0.])
     X=(X-org)@Q0.T;g=lambda k:X[:,I[k]];Mh=(g("lhip")+g("rhip"))/2;Ms=(g("lsh")+g("rsh"))/2
     vz=np.gradient(Mh[:,2]*sL)*fps;sq=1+np.clip(spring(np.clip(vz*.022*squash,-.10,.10),fps=fps,hz=5,z=.5),-.10,.11);hsq=1+np.clip(spring(np.clip(vz*.018*squash,-.09,.09),fps=fps,hz=3.8,z=.42),-.09,.10)
-    hz=(Mh[:,2]-h0)*sL*1.28-.04;hp=Mh[:,:2]*sL*V([hx,.9])
+    hz=(Mh[:,2]-h0)*sL*1.28-.04-low;hp=Mh[:,:2]*sL*V([hx,.9])
     # стопы
     foot={}
     for s,q in(("l",0),("r",1)):

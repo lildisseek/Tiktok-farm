@@ -102,6 +102,54 @@ async function removeByReaction(mr, env) {
   return new Response("ok");
 }
 
+// Личка владельца: кнопки пересылки готовых постов канала WinDrop.
+// Состояние — channel/state.json ({on}), сами посты — channel/queue/, отправляет воркфлоу tg-channel.
+const FWD_ON = "🟢 Включить пересылку";
+const FWD_OFF = "🔴 Отключить пересылку";
+const FWD_KEYBOARD = { keyboard: [[{ text: FWD_ON }], [{ text: FWD_OFF }]], resize_keyboard: true, is_persistent: true };
+const FWD_STATE = "channel/state.json";
+async function readForward(env) {
+  const r = await fetch(`https://api.github.com/repos/${env.GH_REPO}/contents/${FWD_STATE}`, { headers: ghHeaders(env) });
+  if (r.status === 404) return { on: false, sha: null };
+  if (!r.ok) return null;
+  const j = await r.json();
+  try { return { on: JSON.parse(atob(String(j.content || "").replace(/\n/g, ""))).on === true, sha: j.sha }; } catch { return { on: false, sha: j.sha }; }
+}
+async function writeForward(env, on) {
+  for (let i = 0; i < 3; i++) { // 409 — файл успели поменять, перечитываем
+    const cur = await readForward(env);
+    if (!cur) return false;
+    if (cur.on === on && cur.sha) return true;
+    const r = await fetch(`https://api.github.com/repos/${env.GH_REPO}/contents/${FWD_STATE}`, {
+      method: "PUT", headers: ghHeaders(env),
+      body: JSON.stringify({ message: `bot: пересылка постов ${on ? "включена" : "отключена"}`, content: btoa(JSON.stringify({ on }) + "\n"), ...(cur.sha ? { sha: cur.sha } : {}) }),
+    });
+    if (r.ok) return true;
+    if (r.status !== 409) return false;
+  }
+  return false;
+}
+// true — сообщение обработано
+async function ownerChat(m, text, cmd, env, tg) {
+  if (m.chat.type !== "private" || !env.OWNER_ID || String(m.from?.id) !== String(env.OWNER_ID)) return false;
+  const say = (t) => tg("sendMessage", { chat_id: m.chat.id, text: t, reply_markup: FWD_KEYBOARD });
+  if (cmd === "/start") {
+    const st = await readForward(env);
+    await say("Сюда приходят готовые посты для канала WinDrop: картинка, текст и кнопка «Скопировать текст».\n\n" +
+      (!st ? "⚠️ Не смог узнать состояние пересылки, GitHub не ответил." : st.on ? "Сейчас пересылка включена 🟢" : "Сейчас пересылка отключена 🔴"));
+    return true;
+  }
+  if (text !== FWD_ON && text !== FWD_OFF) return false;
+  const on = text === FWD_ON;
+  if (!(await writeForward(env, on))) { await say("❌ Не смог сохранить настройку (GitHub). Нажми ещё раз."); return true; }
+  if (!on) { await say("🔴 Пересылка отключена. Новые посты копятся и придут, когда включишь."); return true; }
+  const gh = await fetch(`https://api.github.com/repos/${env.GH_REPO}/dispatches`, {
+    method: "POST", headers: ghHeaders(env), body: JSON.stringify({ event_type: "tg_channel" }),
+  });
+  await say(gh.ok ? "🟢 Пересылка включена. Если есть готовые посты, пришлю их в течение пары минут." : `🟢 Пересылка включена, но GitHub не запустил отправку (${gh.status}). Нажми ещё раз.`);
+  return true;
+}
+
 const PAGES_ORIGIN = "https://lildisseek.github.io";
 const cors = { "access-control-allow-origin": PAGES_ORIGIN, "access-control-allow-methods": "POST, OPTIONS", "access-control-allow-headers": "content-type" };
 
@@ -330,6 +378,8 @@ export default {
     const base = { chat_id: m.chat.id, thread_id: m.message_thread_id ?? null, message_id: m.message_id };
     let event = null;
     let payload = base;
+
+    if (await ownerChat(m, text, cmd, env, tg)) return new Response("ok");
 
     if (cmd === "/start" || cmd === "/help") {
       await reply(

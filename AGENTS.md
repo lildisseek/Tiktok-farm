@@ -44,3 +44,8 @@
 - Ключ — секрет `ELEVENLABS_API_KEY`. С дек 2026 у него доступ к Text to Speech, Music и Sound Effects. Речь — `scripts/tts_eleven.py` (воркфлоу `tts-911`, `tts-lines`), музыка и звуки — `scripts/eleven_audio.py` (воркфлоу `eleven-audio`). Картинки и видео в ElevenLabs не заказываем, визуал рисуем кодом (Remotion).
 - Файл реплик: JSON `[{"file":"<сцена>-<роль>","voice":"<voice_id>","text":"..."}]`, выход `<outdir>/<file>.mp3`; готовые файлы не перегенерируются. `--dry` считает символы ≈ кредиты.
 - Проверка ключа без трат: workflow `eleven-check` (`npx @elevenlabs/cli onboard check`). Ключ не печатать и не класть в код.
+
+## Посты канала WinDrop в личку
+- Готовый пост — папка `channel/queue/<ГГГГ-ММ-ДД-NN-имя>/` с `text.txt` и картинкой `image.png` или `image.jpg`. Push в main запускает `tg-channel` (`scripts/channel_post.py`): бот шлёт пост владельцу (`OWNER_ID` в `bot/wrangler.toml`), убирает папку и пишет id в `channel/sent.json`.
+- Кнопки «🟢 Включить пересылку / 🔴 Отключить пересылку» в личке меняют `channel/state.json`. Пока выключено, посты копятся в очереди.
+- В канал бот ничего не публикует: выкладывает владелец. Данные о выигрышах и выплатах — только реальные, не придумывать.

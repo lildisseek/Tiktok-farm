@@ -1,0 +1,42 @@
+name: tg-channel
+
+# Готовые посты канала WinDrop → владельцу в личку бота (scripts/channel_post.py).
+# Запуск: новый пост в channel/queue, кнопка «🟢 Включить пересылку» или руками.
+on:
+  push:
+    branches: [main]
+    paths: ["channel/queue/**"]
+  repository_dispatch:
+    types: [tg_channel]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tg-channel
+  cancel-in-progress: false
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main # свежая очередь, а не коммит события: иначе пост ушёл бы дважды
+      - run: pip install -q requests==2.32.5
+      - name: Отправить посты
+        run: python3 scripts/channel_post.py
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+      - name: Отметить отправленные
+        if: always()
+        run: |
+          git config user.name "farm-bot"
+          git config user.email "farm-bot@users.noreply.github.com"
+          git add -A channel
+          git diff --cached --quiet && exit 0
+          git commit -m "channel: посты отправлены в личку"
+          for i in 1 2 3; do git pull --rebase && git push && exit 0; sleep 4; done
+          exit 1

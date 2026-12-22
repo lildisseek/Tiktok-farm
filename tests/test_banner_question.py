@@ -35,9 +35,9 @@ class Question(unittest.TestCase):
             self.checks += 1
             return {"banner": self.has_banner}
 
-        def publish(video, cover, caption, cover_ms=0, item_id="", ad=True):
+        def publish(video, cover, caption, cover_ms=0, item_id="", ad=True, ai=True):
             self.published.append(item_id)
-            self.post = {"caption": caption, "ad": ad}
+            self.post = {"caption": caption, "ad": ad, "ai": ai}
             return {}
         for p in (mock.patch.dict(os.environ, {"TG_CHAT_ID": str(CHAT), "TG_TOPIC_DESC": "4", "GDRIVE_WEBAPP_URL": "",
                                                "HASHTAGS": "#SHM_PROJECT #WinDrop #Сериал"}),
@@ -129,6 +129,12 @@ class Question(unittest.TestCase):
         self.assertEqual(cap, "Кто звонит?\n\n#страшилки #shm_project #WinDrop #Сериал")
         self.item = "town_e06"
         self.assertEqual(self.answer("skip", note="пост Привет от @shm_project и SHM_PROJECT")["caption"], "Привет от @mogglox и mogglox\n\n#mogglox")
+
+    def test_ai_mark_follows_the_panel(self):
+        for item, choice, want in (("town_e06", True, True), ("town_e06", False, False), ("gd_1", False, False), ("gd_1", True, True), ("town_e06", None, False), ("gd_1", None, True)):
+            self.item = item
+            vp.run_telegram_voice(json.dumps({**PAYLOAD, "panel": True, "banner": "skip", **({} if choice is None else {"ai_label": choice})}))
+            self.assertIs(self.post["ai"], want, (item, choice))
 
     def test_brand_in_own_text_keeps_the_mark(self):
         """Владелец сам написал про WinDrop — текст не режем, пометка остаётся."""
@@ -265,12 +271,18 @@ class Zernio(unittest.TestCase):
                 mock.patch.object(vp.describe.requests, "post", post), \
                 mock.patch.object(vp.describe.requests, "put", lambda *a, **kw: R({})):
             vp.describe.zernio_publish(__file__, __file__, text, item_id="town_e06", **k)
-        self.content = sent[-1]["content"]
+        self.content, self.settings = sent[-1]["content"], sent[-1]["tiktokSettings"]
         return sent[-1]["tiktokSettings"]["commercialContentType"]
 
     def test_foreign_tag_never_leaves(self):
         self.kind("Раз #SHM_PROJECT два #shm_project #тест")
         self.assertEqual(self.content, "Раз #mogglox два #тест")
+
+    def test_ai_mark(self):
+        self.kind()
+        self.assertIs(self.settings["video_made_with_ai"], True)
+        self.kind(ai=False)
+        self.assertIs(self.settings["video_made_with_ai"], False)
 
     def test_mark(self):
         self.assertEqual(self.kind(ad=False), "none")

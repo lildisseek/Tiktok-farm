@@ -307,11 +307,14 @@ def run_telegram_voice(payload_json: str):
         ad = not no_brand or "windrop" in caption.lower()
 
         # Кадр на 100 мс у склеенного ролика — это сама обложка (двойная гарантия вместе с cover.jpg)
-        zr = describe.zernio_publish(final_video, cover, caption, cover_ms=100 if audio_id else 1500, item_id=item_id or "", ad=ad)
+        # Пометка «создано ИИ» — как выбрано на панели; без панели: у «В этом городе» снята, у остальных стоит
+        ai = p["ai_label"] is not False if p.get("ai_label") is not None else not is_town(item_id)
+        zr = describe.zernio_publish(final_video, cover, caption, cover_ms=100 if audio_id else 1500, item_id=item_id or "", ad=ad, ai=ai)
         link = f' (<a href="{tg.esc(zr["postUrl"])}">открыть пост</a>)' if zr.get("postUrl") else ""
         badge = f"🎙 Озвученная обложка: {intro_sec} с" if audio_id else "📥 Без озвучки обложки"
         how = [x for x in ("🟩 баннер WinDrop вставлен" if insert else "баннер уже был в ролике" if inside and p.get("panel") else "",
-                           "" if subs else "без субтитров", "" if ad else "без #WinDrop и пометки «рекламный контент»") if x]
+                           "" if subs else "без субтитров", "" if ad else "без #WinDrop и пометки «рекламный контент»",
+                           "🤖 с пометкой «создано ИИ»" if ai else "без пометки «создано ИИ»") if x]
         badge = " · ".join([badge, *how])
         head = [
             f"✅ <b>ЗАГРУЖЕНО В TIKTOK</b>{link}",

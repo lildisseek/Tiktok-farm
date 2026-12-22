@@ -109,7 +109,7 @@ test("в панели — свой аккаунт и свой хештег: Mogg
 test("кнопки переключают баннер и субтитры туда и обратно, не публикуя", async () => {
   let kb = (await panel()).kb, r = await press(btn(kb, /Баннер/).callback_data);
   assert.ok(btn(r.kb, /Баннер: ВКЛ/) && btn(r.kb, /Субтитры: ВКЛ/));
-  assert.match(r.text, /с баннером WinDrop, с субтитрами\. Хештеги #mogglox #WinDrop, с пометкой «рекламный контент»/);
+  assert.match(r.text, /с баннером WinDrop, с субтитрами, без пометки «создано ИИ»\. Хештеги #mogglox #WinDrop, с пометкой «рекламный контент»/);
   assert.match(r.text, /Ворота — серия 6/);
   r = await press(btn(r.kb, /Субтитры/).callback_data);
   assert.ok(btn(r.kb, /Баннер: ВКЛ/) && btn(r.kb, /Субтитры: ВЫКЛ/));
@@ -122,11 +122,26 @@ test("«Опубликовать» отправляет выбранное и у
   let kb = (await panel()).kb;
   kb = (await press(btn(kb, /Субтитры/).callback_data)).kb;
   const r = await press(btn(kb, /Опубликовать/).callback_data);
-  assert.deepEqual(r.sent, [{ event_type: "tg_voice_post", client_payload: { panel: true, chat_id: -100, thread_id: 4, reply_to_id: 121, ack_id: 500, banner: "skip", subs: false, from_reaction: true } }]);
+  assert.deepEqual(r.sent, [{ event_type: "tg_voice_post", client_payload: { panel: true, chat_id: -100, thread_id: 4, reply_to_id: 121, ack_id: 500, banner: "skip", subs: false, ai_label: false, from_reaction: true } }]);
   assert.equal(r.kb.length, 0);
   assert.match(r.text, /Публикую/);
   const on = await press(btn((await press(btn((await panel()).kb, /Баннер/).callback_data)).kb, /Опубликовать/).callback_data);
   assert.deepEqual([on.sent[0].client_payload.banner, on.sent[0].client_payload.subs], ["add", true]);
+});
+test("пометка «создано ИИ»: у «В этом городе» снята, у остальных стоит, переключается и уходит в публикацию", async () => {
+  let p = await panel(), r;
+  assert.match(p.text, /без пометки «создано ИИ»/);
+  r = await press(btn(p.kb, /Пометка ИИ: ВЫКЛ/).callback_data);
+  assert.ok(btn(r.kb, /Пометка ИИ: ВКЛ/) && btn(r.kb, /Баннер: ВЫКЛ/) && btn(r.kb, /Субтитры: ВКЛ/));
+  assert.match(r.text, /с пометкой «создано ИИ»/);
+  assert.equal((await press(btn(r.kb, /Опубликовать/).callback_data)).sent[0].client_payload.ai_label, true);
+  p = await panel({ card: { id: "gd_1", title: "Свидетель", has_banner: false } });
+  assert.match(p.text, /с пометкой «создано ИИ»/);
+  assert.equal((await press(btn((await press(btn(p.kb, /Пометка ИИ: ВКЛ/).callback_data)).kb, /Опубликовать/).callback_data)).sent[0].client_payload.ai_label, false);
+  // панель, присланная до появления кнопки: состояние из трёх цифр
+  r = await press("pn:go:121:011");
+  assert.deepEqual([r.sent[0].client_payload.ai_label, r.sent[0].client_payload.subs], [false, true]);
+  assert.ok(Object.keys(r.sent[0].client_payload).length <= 10);
 });
 test("отмена ничего не публикует", async () => {
   const r = await press(btn((await panel()).kb, /Отмена/).callback_data);

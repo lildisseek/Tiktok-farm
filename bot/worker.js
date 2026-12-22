@@ -81,26 +81,27 @@ async function stagedAssets(env) {
 }
 
 // Панель перед публикацией: 👍 на карточке → «Баннер», «Субтитры», «Опубликовать». Пока не нажато «Опубликовать», ничего не выходит.
-// Выбор хранится в самих кнопках: pn:<действие>:<id сообщения карточки>:<баннер><субтитры><серия>
+// Выбор хранится в самих кнопках: pn:<действие>:<id сообщения карточки>:<баннер><субтитры><серия><пометка ИИ>
 //   баннер:   0 — нет, 1 — вставить, 2 — уже вшит в ролик, 3 — не добавлять (есть ли вшитый, неизвестно)
 //   субтитры: 1 — есть, 0 — убрать, 2 — вшиты, версии без них нет
 //   серия:    1 — «В этом городе»: без баннера выходит без #WinDrop и без пометки «рекламный контент»
 const PANEL_ACC = { 1: ["Mogg City", "#mogglox"], 0: ["SHM_PROJECT", "#shm_project"] };      // имена и хештеги — как в config/tiktok-accounts.json
 function panelText(title, st) {
-  const [b, s, t] = st;
+  const [b, s, t, ai] = st;
   const banner = { 0: "без баннера", 1: "с баннером WinDrop", 2: "баннер уже в ролике", 3: "баннер не добавляю (если он уже вшит, останется)" }[b];
   const subs = { 0: "без субтитров", 1: "с субтитрами", 2: "субтитры вшиты в ролик" }[s];
   const clean = t === "1" && b === "0";
   const [acc, tag] = PANEL_ACC[t];
-  return `🎬 <b>${title}</b>\nЕщё не опубликована. Настрой кнопками и нажми «Опубликовать».\n\nВыйдет в <b>${acc}</b>: ${banner}, ${subs}. ` +
+  return `🎬 <b>${title}</b>\nЕщё не опубликована. Настрой кнопками и нажми «Опубликовать».\n\nВыйдет в <b>${acc}</b>: ${banner}, ${subs}, ${ai === "1" ? "с пометкой" : "без пометки"} «создано ИИ». ` +
     (clean ? `Хештег ${tag}, без #WinDrop и без пометки «рекламный контент».` : `Хештеги ${tag} #WinDrop, с пометкой «рекламный контент».`);
 }
 function panelKeyboard(mid, st) {
-  const [b, s] = st;
+  const [b, s, , ai] = st;
   const d = (a) => `pn:${a}:${mid}:${st}`;
   return { inline_keyboard: [
     [{ text: b === "2" ? "🟩 Баннер уже в ролике" : b === "1" ? "🟩 Баннер: ВКЛ" : "⬜️ Баннер: ВЫКЛ", callback_data: d("b") },
      { text: s === "2" ? "💬 Субтитры вшиты" : s === "1" ? "💬 Субтитры: ВКЛ" : "🔇 Субтитры: ВЫКЛ", callback_data: d("s") }],
+    [{ text: ai === "1" ? "🤖 Пометка ИИ: ВКЛ" : "⬜️ Пометка ИИ: ВЫКЛ", callback_data: d("a") }],
     [{ text: "🚀 Опубликовать", callback_data: d("go") }],
     [{ text: "✖️ Отмена", callback_data: d("no") }],
   ] };
@@ -120,23 +121,25 @@ async function openPanel(chatId, mid, assets, env) {
     const link = card.post_url ? ` (<a href="${escHtml(card.post_url)}">открыть</a>)` : "";
     return say(`ℹ️ «${escHtml(card.title || card.id)}» уже опубликована в TikTok${link}.`);
   }
-  const st = (card.has_banner === true ? "2" : card.has_banner === false ? "0" : "3") + (card.nosub_asset ? "1" : "2") + (/^town_/.test(card.id || "") ? "1" : "0");
+  // Пометка ИИ: у «В этом городе» (кубики, не похоже на съёмку) по умолчанию снята, у остальных стоит, как раньше
+  const st = (card.has_banner === true ? "2" : card.has_banner === false ? "0" : "3") + (card.nosub_asset ? "1" : "2") + (/^town_/.test(card.id || "") ? "10" : "01");
   return say(panelText(escHtml(card.title || card.id || "Серия"), st), panelKeyboard(mid, st));
 }
 
 async function panelButton(cq, env, tgc) {
   const pm = cq.message;
-  const [, act, mid, st] = String(cq.data).split(":");
+  let [, act, mid, st] = String(cq.data).split(":");
+  if (/^\d{3}$/.test(st || "")) st += st[2] === "1" ? "0" : "1";      // панель, присланная до появления кнопки «Пометка ИИ»
   const toast = (text, show_alert = false) => tgc("answerCallbackQuery", { callback_query_id: cq.id, ...(text ? { text, show_alert } : {}) });
   const bound = env.TG_CHAT_ID && env.TG_CHAT_ID !== "none" ? String(env.TG_CHAT_ID) : "";
-  if ((bound && bound !== String(pm.chat.id)) || !/^\d+$/.test(mid || "") || !/^[0-3][0-2][01]$/.test(st || "")) return toast();
-  const [b, s, t] = st;
+  if ((bound && bound !== String(pm.chat.id)) || !/^\d+$/.test(mid || "") || !/^[0-3][0-2][01][01]$/.test(st || "")) return toast();
+  const [b, s, t, ai] = st;
   const title = escHtml((String(pm.text || "").split("\n")[0] || "").replace(/^🎬\s*/u, "") || "Серия");
   const edit = (text, reply_markup) => tgc("editMessageText", { chat_id: pm.chat.id, message_id: pm.message_id, parse_mode: "HTML", text, ...(reply_markup ? { reply_markup } : {}) });
-  if (act === "b" || act === "s") {
+  if (act === "b" || act === "s" || act === "a") {
     if (act === "b" && b === "2") return toast("Баннер уже вшит в этот ролик, убрать его кнопкой нельзя.", true);
     if (act === "s" && s === "2") return toast("У этой серии субтитры вшиты: версии без них нет.", true);
-    const next = act === "b" ? (b === "1" ? (t === "1" ? "0" : "3") : "1") + s + t : b + (s === "1" ? "0" : "1") + t;
+    const next = (act === "b" ? (b === "1" ? (t === "1" ? "0" : "3") : "1") : b) + (act === "s" ? (s === "1" ? "0" : "1") : s) + t + (act === "a" ? (ai === "1" ? "0" : "1") : ai);
     await toast();
     return edit(panelText(title, next), panelKeyboard(mid, next));
   }
@@ -147,12 +150,12 @@ async function panelButton(cq, env, tgc) {
   if (act !== "go") return toast();
   const who = escHtml([cq.from?.first_name, cq.from?.last_name].filter(Boolean).join(" ") || cq.from?.username || "");
   await toast("Публикую");
-  await edit(`⏳ Публикую «${title}» в TikTok: ${{ 0: "без баннера", 1: "с баннером WinDrop", 2: "баннер уже в ролике", 3: "без вставки баннера" }[b]}, ${s === "0" ? "без субтитров" : "с субтитрами"}. Обычно 1–3 минуты.${who ? ` (нажал ${who})` : ""}`);
+  await edit(`⏳ Публикую «${title}» в TikTok: ${{ 0: "без баннера", 1: "с баннером WinDrop", 2: "баннер уже в ролике", 3: "без вставки баннера" }[b]}, ${s === "0" ? "без субтитров" : "с субтитрами"}, ${ai === "1" ? "с пометкой" : "без пометки"} «создано ИИ». Обычно 1–3 минуты.${who ? ` (нажал ${who})` : ""}`);
   const gh = await fetch(`https://api.github.com/repos/${env.GH_REPO}/dispatches`, {
     method: "POST", headers: ghHeaders(env),
     body: JSON.stringify({ event_type: "tg_voice_post", client_payload: {
       panel: true, chat_id: pm.chat.id, thread_id: pm.message_thread_id ?? null, reply_to_id: Number(mid), ack_id: pm.message_id,
-      banner: b === "1" ? "add" : "skip", subs: s !== "0", from_reaction: true,
+      banner: b === "1" ? "add" : "skip", subs: s !== "0", ai_label: ai === "1", from_reaction: true,
     } }),
   });
   if (!gh.ok) await edit(`❌ GitHub не принял запуск (${gh.status}). «${title}» не опубликована: сними 👍 и поставь заново.`);
@@ -432,7 +435,7 @@ export default {
         "• /drive — проверить папку Google Диска и разобрать новые серии\n" +
         "• /farmhere — в теме другой группы: под видео оттуда спрошу «отправить в ферму?»; /farmoff — отключить\n" +
         "• пришли видео до 20 МБ (или ссылку с Яндекс/Google Диска, Dropbox) — пришлю описание, хештеги и обложку в «Описание»\n" +
-        "• поставь 👍 на карточку серии в «Описании» — пришлю кнопки: баннер вкл/выкл, субтитры вкл/выкл, «Опубликовать»\n" +
+        "• поставь 👍 на карточку серии в «Описании» — пришлю кнопки: баннер, субтитры и пометка «создано ИИ» вкл/выкл, «Опубликовать»\n" +
         "• 👎 на карточку — удалю серию из фермы и с Google Диска (файлы 30 дней лежат в корзине Диска)\n" +
         "• или ответь (Reply) голосовым/аудиофайлом — вклею говорящую обложку в начало и опубликую в TikTok"
       );

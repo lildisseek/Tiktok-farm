@@ -34,6 +34,13 @@ def api(method, data, files=None):
     raise RuntimeError(f"{method}: {j.get('description')}")
 
 
+def emoji(text):
+    """:rocket: → фирменный эмодзи из набора t.me/addemoji/WinDrop (имена — config/windrop-emoji.json)."""
+    ids = load(ROOT / "config/windrop-emoji.json", {})
+    # неизвестное имя — ошибка KeyError: лучше не отправить, чем показать «:имя:» в посте
+    return re.sub(r":([a-z][a-z0-9_]*):", lambda m: f'<tg-emoji emoji-id="{ids[m[1]]}">💎</tg-emoji>', text)
+
+
 def button(text, url, style=None):
     s = f' style="{style}"' if style else ""
     return f'<tg-button type="url" url="{html.escape(url)}"{s}>{html.escape(text)}</tg-button>'
@@ -44,6 +51,7 @@ def build(p):
         raise ValueError(f"path: {p['path']}")
     # раздел в мини-приложении: /case/cs-major → go-case__cs-major (так устроены ссылки самого канала)
     app = "go-" + p["path"][1:].replace("/", "__")
+    p = {**p, **{k: emoji(p[k]) for k in ("title", "lead", "quote", "note") if p.get(k)}}
     lead = f"<p>{p['lead']}</p>" if p.get("lead") else ""
     note = f"<p>{p['note']}</p>" if p.get("note") else ""
     play = button("🚀 Играть", BOT + "?start=post", "success")
@@ -67,6 +75,10 @@ def send(folder, chat):
             "media": [{"id": "card", "media": {"type": "photo", "media": "attach://card"}}]}
     m = api("sendRichMessage", {"chat_id": chat, "rich_message": json.dumps(rich, ensure_ascii=False)},
             {"card": (image.name, image.read_bytes())})
+    want, got = content.count("<tg-emoji"), json.dumps(m).count('"custom_emoji_id"')
+    print(f"  фирменные эмодзи: {got} из {want}")
+    if got < want:
+        print("::warning::Телеграм не принял фирменные эмодзи: нужен Premium у владельца бота")
     # что Телеграм реально сохранил: видно в журнале, дошли ли картинка и кнопки
     kinds = re.findall(r'"type": "(photo|button_row|buttons|button|url|blockquote|heading|footer)"', json.dumps(m))
     print("  message_id:", m.get("message_id"), "блоки:", ", ".join(kinds) or list(m))

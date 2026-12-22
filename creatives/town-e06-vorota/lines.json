@@ -1,0 +1,130 @@
+[
+ {
+  "file": "01",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] В этом городе..."
+ },
+ {
+  "file": "02",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] ...выйти можно, только если перетанцуешь монстра у ворот. За сто лет не вышел никто. [deadpan] Проиграл — стал кирпичом в стене."
+ },
+ {
+  "file": "03",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[amused] Пробовал даже Дед Мороз."
+ },
+ {
+  "file": "04",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[deadpan] Кирпич. [storytelling] Мэр решил схитрить: привёл двойника."
+ },
+ {
+  "file": "05",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[deadpan] Два кирпича. [serious] Три ночи назад к воротам сбежал мой брат Тимка. Один."
+ },
+ {
+  "file": "06",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Кровать пустая. Но и в стене его нет. Я проверил каждый кирпич."
+ },
+ {
+  "file": "07",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Тимка знает один танец. Сам придумал. [amused] Кошмарный. Он танцевал его, когда я плакал. Пока я не начинал ржать."
+ },
+ {
+  "file": "08",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[whispers] А вчера за стеной кто-то топал. [excited] Я узнал эти ноги. Значит, он выиграл! [sad] И третий день празднует. Без меня."
+ },
+ {
+  "file": "09",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[serious] Ночью я сам пошёл к воротам. Монстр просто сидел. Он не танцевал с той самой ночи. И никто не спросил, почему."
+ },
+ {
+  "file": "10",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Я попросил пропустить. Он молча взял меня за шкирку... и развернул к дому. Два раза."
+ },
+ {
+  "file": "11",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[sad] Танцевать я не умею. [storytelling] Знаю только Тимкин."
+ },
+ {
+  "file": "12",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[whispers] Он замер. Этот танец он уже видел. Один раз. [storytelling] И просто открыл ворота."
+ },
+ {
+  "file": "13",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[excited] Тимка был прямо там! Всё ещё танцевал. [serious] Только он не праздновал."
+ },
+ {
+  "file": "14",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[whispers] Гора за городом — не гора. [serious] Она спит, только пока для неё танцуют. Сто лет это делал монстр. Тимка его победил. [deadpan] Теперь это его работа."
+ },
+ {
+  "file": "15",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[shouting] Тимка! [serious] Он обернулся. [whispers] И остановился."
+ },
+ {
+  "file": "16",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[whispers] Кто-нибудь... Танцуйте."
+ }
+]

@@ -25,10 +25,16 @@ def finish(im, f, seed=True):
 def crisp(a):
     """same outline, about one pixel of antialiasing: every soft edge becomes keyable"""
     b = cv2.GaussianBlur(a, (0, 0), .9); gx, gy = cv2.Sobel(b, cv2.CV_32F, 1, 0, ksize=3, scale=.125), cv2.Sobel(b, cv2.CV_32F, 0, 1, ksize=3, scale=.125); g = np.sqrt(gx * gx + gy * gy); d = (b - .46) / np.maximum(g, .012); return np.clip(.5 + d / 1.15, 0, 1)
+def keysafe(c):
+    """keep colours far enough from #00FF00 for ordinary keyer settings (0.24-0.26 in ffmpeg terms): dark teal glow leans to blue; logo yellow, white and the bright cyan of the diamond stay as they are"""
+    y0 = .2126 * c[..., 2] + .7152 * c[..., 1] + .0722 * c[..., 0]; t = np.clip((y0 - .28) / .27, 0, 1); need = 139.5 - 17.0 * t * t * (3 - 2 * t); need = np.where(c[..., 2] > c[..., 0] + .02, 124.0, need).astype(np.float32)
+    for _ in range(3):
+        b, g, r = c[..., 0], c[..., 1], c[..., 2]; y = .2126 * r + .7152 * g + .0722 * b; u = 224 * (b - y) / 1.8556 + 128 - 43.5; v = 224 * (r - y) / 1.5748 + 128 - 21.2; d = np.sqrt(u * u + v * v); k = np.maximum(1, need / np.maximum(d, 1)); cb = (u * k + 43.5 - 128) / 224; cr = (v * k + 21.2 - 128) / 224; r2 = y + 1.5748 * cr; b2 = y + 1.8556 * cb; g2 = (y - .2126 * r2 - .0722 * b2) / .7152; c = np.clip(np.dstack([b2, g2, r2]), 0, 1).astype(np.float32)
+    return c
 def one(job):
     src, out, f = job; im = cv2.imread(src, cv2.IMREAD_UNCHANGED); c, a = finish(im, f); r = np.random.default_rng(f).uniform(-.5, .5, a.shape).astype(np.float32)[..., None]
-    A = np.dstack([np.clip(c * 255 + r + .5, 0, 255).astype(np.uint8), np.clip(a * 255 + .5, 0, 255).astype(np.uint8)]); cv2.imwrite(f'{out}/alpha_{f:04d}.png', A, [cv2.IMWRITE_PNG_COMPRESSION, 1])
-    k = crisp(a)[..., None]; g = np.array([0, 1, 0], np.float32); K = c * k + g * (1 - k); cv2.imwrite(f'{out}/key_{f:04d}.png', np.clip(K * 255 + r * (k > 0) + .5, 0, 255).astype(np.uint8), [cv2.IMWRITE_PNG_COMPRESSION, 1]); return f
+    A = np.dstack([np.clip(c * 255 + r + .5, 0, 255).astype(np.uint8), np.clip(a * 255 + .5, 0, 255).astype(np.uint8)]); os.environ.get('KEYONLY') or cv2.imwrite(f'{out}/alpha_{f:04d}.png', A, [cv2.IMWRITE_PNG_COMPRESSION, 1])
+    k = crisp(a)[..., None]; g = np.array([0, 1, 0], np.float32); K = keysafe(c) * k + g * (1 - k); cv2.imwrite(f'{out}/key_{f:04d}.png', np.clip(K * 255 + r * (k > 0) + .5, 0, 255).astype(np.uint8), [cv2.IMWRITE_PNG_COMPRESSION, 1]); return f
 if __name__ == '__main__':
     d, out = sys.argv[1], sys.argv[2]; os.makedirs(out, exist_ok=True); fs = sorted(glob.glob(d + '/f_????.png')); jobs = [(p, out, int(os.path.basename(p)[2:6])) for p in fs]
     if len(sys.argv) > 4: jobs = [j for j in jobs if int(sys.argv[3]) <= j[2] <= int(sys.argv[4])]

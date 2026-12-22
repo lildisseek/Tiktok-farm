@@ -1,0 +1,91 @@
+name: render-wd3d
+
+# 3D-баннер WinDrop: рендер кадров (Blender Cycles, процессор) параллельно на раннерах.
+# Запуск — пуш в ветку render/wd3d-*; параметры в wd3d/job.json. Выход — артефакты с PNG (RGBA).
+# Ничего не публикует и не коммитит, секретов не использует.
+on:
+  push:
+    branches: ["render/wd3d-**"]
+
+permissions:
+  contents: read
+
+env:
+  BLENDER_VERSION: "4.5.18"
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+      name: ${{ steps.m.outputs.name }}
+      scale: ${{ steps.m.outputs.scale }}
+      spp: ${{ steps.m.outputs.spp }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: m
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, re
+          j = json.load(open("wd3d/job.json")); fs = []
+          for p in str(j["frames"]).split(","):
+              m = re.fullmatch(r"(\d+)(?:-(\d+)(?::(\d+))?)?", p.strip()); a = int(m[1]); b = int(m[2] or a); fs += list(range(a, b + 1, int(m[3] or 1)))
+          k = max(1, min(20, int(j["chunks"]), len(fs)))
+          parts = [{"id": i, "frames": ",".join(map(str, fs[i::k]))} for i in range(k)]          # через один: нагрузка ровная
+          print("matrix=" + json.dumps({"include": parts}))
+          print("name=" + re.sub(r"[^A-Za-z0-9_-]", "", j["name"])); print("scale=" + str(float(j["scale"]))); print("spp=" + str(int(j["spp"])))
+          PY
+
+  render:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Библиотеки
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libegl1 libgl1 libepoxy0 libxi6 libxkbcommon0 libxkbcommon-x11-0 libsm6 libxrender1 libxxf86vm1 libxfixes3 >/dev/null
+      - id: bl
+        uses: actions/cache@v4
+        with:
+          path: ~/blender-4.5.18-linux-x64
+          key: blender-4.5.18-linux-x64
+      - name: Blender
+        if: steps.bl.outputs.cache-hit != 'true'
+        run: |
+          f="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
+          sleep $(( RANDOM % 25 ))
+          ok=""
+          for base in https://download.blender.org/release https://mirrors.ocf.berkeley.edu/blender/release \
+                      https://mirror.clarkson.edu/blender/release https://ftp.halifax.rwth-aachen.de/blender/release; do
+            for i in 1 2 3; do
+              if curl -fsSL --retry 3 --retry-all-errors -o /tmp/b.tar.xz "$base/Blender4.5/$f"; then ok=1; break 2; fi
+              sleep $(( i * 7 ))
+            done
+          done
+          test -n "$ok"
+          tar -xJf /tmp/b.tar.xz -C "$HOME"
+      - name: Кадры
+        env:
+          FRAMES: ${{ matrix.frames }}
+          SCALE: ${{ needs.plan.outputs.scale }}
+          SPP: ${{ needs.plan.outputs.spp }}
+        run: |
+          start=$(date +%s)
+          "$HOME/blender-${BLENDER_VERSION}-linux-x64/blender" -b --factory-startup --python-exit-code 1 -P wd3d/render.py -- \
+            "$PWD/out" "$SCALE" "$SPP" "$FRAMES" 2>&1 | grep -E "BUILD|FRAME|Error|error|Traceback|File " | tail -n 60
+          n=$(ls out/f_*.png | wc -l); want=$(echo "$FRAMES" | tr ',' '\n' | wc -l)
+          echo "кадров: $n из $want, секунд: $(( $(date +%s) - start ))"
+          test "$n" -eq "$want"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ needs.plan.outputs.name }}-${{ matrix.id }}
+          path: out/f_*.png
+          retention-days: 3
+          compression-level: 0

@@ -2,6 +2,7 @@ name: tg-card
 
 # Готовая серия, сделанная вне фермы → карточка в теме «Описание» (видео + обложка + текст для TikTok) и черновик для публикации.
 # Ветка card/<имя> с файлами card/video.mp4, card/cover.jpg, card/meta.json {"id","title","caption","lines":[...]}.
+# "drive_ids": [...] — если видео уже лежит на Диске не под нашим именем: по ним его уберёт реакция 👎.
 # После отправки ветка удаляется. Сам ничего не публикует: публикация — реакцией 👍 на карточку.
 on:
   push:
@@ -44,7 +45,8 @@ jobs:
               "🎙 В TikTok: поставь реакцию 👍 — перед публикацией бот проверит баннер WinDrop", f"🆔 {tg.esc(m['id'])}"]
           sent = describe.send_album(chat, thread, "card/video.mp4", "card/cover.jpg", head, m["caption"])
           voice_stage.save_staged(sent.get("_all_ids") or [sent["message_id"]], m["id"], "card/video.mp4", "card/cover.jpg",
-                                  m["caption"], m["title"], caption_msg_id=sent["message_id"], sent_caption=sent.get("_sent_caption") or "")
+                                  m["caption"], m["title"], caption_msg_id=sent["message_id"], sent_caption=sent.get("_sent_caption") or "",
+                                  drive_ids=m.get("drive_ids"))
           print("CARD_MESSAGE_ID", sent["message_id"], sent.get("_all_ids"))
           PY
       - name: Удалить временную ветку

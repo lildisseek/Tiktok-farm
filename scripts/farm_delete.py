@@ -4,6 +4,8 @@
 Что делает:
   1. Google Диск — файлы серии уходят в корзину (30 дней их можно вернуть). Готовые файлы узнаём по началу имени
      «ГГГГ-ММ-ДД <id> », исходник, который положили на Диск руками (серии gd_…), — по id файла из gdrive_seen.json.
+     Серию, которую положил на Диск кто-то другой (ChatGPT, town_ep…), — по drive_ids из карточки, а если их нет,
+     по названию и номеру в имени файла.
   2. Ферма — черновик (видео, обложка, подпись) в релизе voice-staging, вопрос про баннер, если он ещё ждёт ответа,
      статус deleted в index.json и пометка deleted_at в gdrive_seen.json.
   3. Телеграм — карточка серии (видео, обложка, текст) удаляется из чата.
@@ -12,6 +14,7 @@
 Использование:
   python3 farm_delete.py --payload '{"chat_id": …, "message_id": …, "ack_id": …}'
   python3 farm_delete.py --msg 121 --dry      # только показать, что будет удалено
+  python3 farm_delete.py --item town_ep02 --title "Слабо повторить — серия 2" [--dry]   # карточки уже нет — только Диск
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -79,8 +82,25 @@ def find_item(msg_id: int, assets: dict) -> dict | None:
         "id": meta.get("id") or "", "title": meta.get("title") or meta.get("id") or f"сообщение {msg_id}",
         "msg_ids": msg_ids, "caption_ids": sorted({int(data[n].get("caption_msg_id") or 0) for n in same} - {0}),
         "assets": sorted(n for n in names if n in assets), "asks": [int(n[4:-5]) for n in asks],
+        "drive_ids": sorted({x for n in same for x in data[n].get("drive_ids") or []}),
         "posted": bool(posted), "post_url": (posted or {}).get("post_url") or "",
     }
+
+
+def is_video(f: dict) -> bool:
+    return str(f.get("name") or "").lower().endswith((".mp4", ".mov", ".m4v", ".webm", ".mkv"))
+
+
+def drop_unnamed(item: dict, files: list, dry: bool) -> str:
+    """Видео, которое лежит на Диске не под нашим именем. Дописывает его в files, возвращает предупреждение или ''."""
+    ids = list(item.get("drive_ids") or [])
+    if not ids and (re.search(r"_ep\d", item["id"]) or not any(is_video(f) for f in files)):
+        ids = [f["id"] for f in gdrive.by_title(item["id"], item["title"], gdrive.list_videos())]
+    for fid in ids:
+        have = {f.get("id") for f in files}
+        if fid not in have:
+            files += [f for f in gdrive.trash(item["id"], fid, dry) if f.get("id") not in have]
+    return "" if any(is_video(f) for f in files) else "⚠️ Google Диск: видео этой серии на Диске не нашёл"
 
 
 def drop_drive(item: dict, dry: bool) -> str:
@@ -95,17 +115,24 @@ def drop_drive(item: dict, dry: bool) -> str:
     except Exception as e:  # noqa: BLE001 — Диск не должен мешать убрать серию из фермы
         log(f"Диск: {e}")
         return f"⚠️ Google Диск: не удалил ({tg.esc(str(e)[:160])})"
+    try:
+        warn = drop_unnamed(item, files, dry)
+    except Exception as e:  # noqa: BLE001 — то, что уже нашли, всё равно показываем
+        log(f"Диск: {e}")
+        warn = f"⚠️ Google Диск: видео под другим именем не удалил ({tg.esc(str(e)[:160])})"
     for f in files:
         log("диск:", f.get("folder"), "/", f.get("name"), f.get("trashed"), f.get("error") or "")
     if not files:
         return "• Google Диск: файлов этой серии там нет"
-    bad = [f for f in files if not dry and not f.get("trashed")]
-    ok = len(files) - len(bad)
-    line = f"• Google Диск: {'нашёл' if dry else 'в корзину ушло'} файлов: {ok} (30 дней их можно вернуть)" if ok else ""
+    ok = [f for f in files if dry or f.get("trashed")]
+    bad = [f for f in files if f not in ok]
+    vids = sum(map(is_video, ok))
+    kinds = ", ".join(f"{k}: {n}" for k, n in (("видео", vids), ("обложек", len(ok) - vids)) if n)
+    lines = [f"• Google Диск: {'нашёл' if dry else 'в корзину ушло'} — {kinds} (30 дней их можно вернуть)"] if ok else []
     if bad:
-        line += ("\n" if line else "") + "⚠️ Google Диск не дал удалить: " + ", ".join(
-            f'<a href="{tg.esc(f["url"])}">{tg.esc(f["name"])}</a>' for f in bad)
-    return line
+        lines.append("⚠️ Google Диск не дал удалить: " + ", ".join(
+            f'<a href="{tg.esc(f["url"])}">{tg.esc(f["name"])}</a>' for f in bad))
+    return "\n".join(lines + [warn] * bool(warn))
 
 
 def drop_card(chat, item: dict) -> str:
@@ -162,12 +189,21 @@ def run(chat, msg_id: int, ack=None, dry: bool = False):
         tg.edit_text(chat, ack, text)
 
 
+def run_item(item_id: str, title: str, dry: bool = False):
+    """Карточки уже нет, а файлы на Диске остались: убирает только их."""
+    log(("ПРОВЕРКА, ничего не удалено\n" if dry else "") + drop_drive({"id": item_id, "title": title}, dry))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--payload")
     ap.add_argument("--msg", type=int)
+    ap.add_argument("--item", help="id серии — убрать только файлы с Диска")
+    ap.add_argument("--title", default="")
     ap.add_argument("--dry", action="store_true")
     a = ap.parse_args()
+    if a.item:
+        return run_item(a.item, a.title, a.dry)
     p = json.loads(a.payload) if a.payload else {"chat_id": os.environ.get("TG_CHAT_ID", "").strip(), "message_id": a.msg}
     ack = p.get("ack_id")
     try:

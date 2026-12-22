@@ -133,6 +133,41 @@ def upload(path: str, folder: str, name: str | None = None, description: str = "
     return {"url": link, "folder": j.get("folder"), "id": res.get("id")}
 
 
+def list_videos() -> list[dict]:
+    """Все видео папки «TikTok» с подпапками: id, name, folder."""
+    r = requests.get(os.environ["GDRIVE_WEBAPP_URL"].strip(), params={"action": "list"}, timeout=120)
+    try:
+        j = r.json()
+    except ValueError:
+        raise RuntimeError(f"веб-приложение ответило не JSON ({r.status_code})") from None
+    if not j.get("ok") or not isinstance(j.get("files"), list):
+        raise RuntimeError(f"Диск не отдал список файлов: {j.get('error') or 'старая версия скрипта'}")
+    return j["files"]
+
+
+def words(s: str) -> str:
+    """Имя для сравнения: строчные слова и числа через один пробел."""
+    return " " + " ".join(re.findall(r"[a-zа-я0-9]+", (s or "").lower().replace("ё", "е"))) + " "
+
+
+def by_title(item_id: str, title: str, files: list[dict]) -> list[dict]:
+    """Видео серии, которое положили на Диск не мы и без нашего id в имени («В этом городе — 02. Слабо повторить.mp4»).
+    Должны совпасть подпапка, название целиком и номер серии. Файлы с чужим id в имени не берём."""
+    m = re.fullmatch(r"(.+?)\s*[—–-]\s*серия\s+(\d+)", (title or "").strip(), re.I)
+    key, num = words(m[1] if m else title), int(m[2]) if m else None
+    if len(key) < 6:
+        return []
+    folder, hit = route("", item_id), []
+    for f in files:
+        name = words(f.get("name"))
+        if f.get("folder") != folder or is_output(f.get("name")) or key not in name:
+            continue
+        if num is not None and num not in {int(x) for x in name.split() if x.isdigit()}:
+            continue
+        hit.append(f)
+    return hit
+
+
 class OldScript(RuntimeError):
     """На Диске развёрнута старая версия Apps Script — удаления в ней ещё нет."""
 

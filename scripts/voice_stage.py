@@ -70,7 +70,7 @@ def _upload_asset(repo: str, token: str, release: dict, name: str, data: bytes, 
 
 
 def save_staged(msg_ids: list[int], item_id: str, video_path: str, cover_path: str, caption: str,
-                title: str = "", caption_msg_id: int | None = None, sent_caption: str = ""):
+                title: str = "", caption_msg_id: int | None = None, sent_caption: str = "", drive_ids: list | None = None):
     repo = (os.environ.get("GITHUB_REPOSITORY") or "").strip()
     token = (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_PAT") or "").strip()
     if not repo or not token or not msg_ids:
@@ -98,6 +98,7 @@ def save_staged(msg_ids: list[int], item_id: str, video_path: str, cover_path: s
             "msg_ids": [int(x) for x in msg_ids if x],
             "caption_msg_id": int(caption_msg_id or msg_ids[0]),
             "sent_caption": sent_caption,
+            **({"drive_ids": drive_ids} if drive_ids else {}),  # видео лежит на Диске не под нашим именем — для 👎
             "saved_at": datetime.now(timezone.utc).isoformat(),
         },
         ensure_ascii=False,

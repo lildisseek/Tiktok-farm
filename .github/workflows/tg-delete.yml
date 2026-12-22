@@ -10,7 +10,16 @@ on:
     inputs:
       msg_id:
         description: "id сообщения карточки"
-        required: true
+        required: false
+        default: ""
+      item:
+        description: "Карточки уже нет: id серии (town_ep02) — убрать только файлы с Диска"
+        required: false
+        default: ""
+      title:
+        description: "Название серии, как было в карточке («Слабо повторить — серия 2»)"
+        required: false
+        default: ""
       dry:
         description: "Только показать, что будет удалено"
         type: boolean
@@ -21,7 +30,7 @@ permissions:
 
 # Отдельно на каждую карточку: в общей группе GitHub держит в очереди только один запуск, и несколько 👎 подряд терялись бы.
 concurrency:
-  group: tg-delete-${{ github.event.client_payload.message_id || inputs.msg_id }}
+  group: tg-delete-${{ github.event.client_payload.message_id || inputs.msg_id || inputs.item }}
   cancel-in-progress: false
 
 jobs:
@@ -34,11 +43,14 @@ jobs:
       - name: Удалить серию
         run: |
           if [ "$EVENT" = "repository_dispatch" ]; then python3 scripts/farm_delete.py --payload "$PAYLOAD"
+          elif [ -n "$ITEM" ]; then python3 scripts/farm_delete.py --item "$ITEM" --title "$TITLE" $([ "$DRY" = "false" ] || echo --dry)
           else python3 scripts/farm_delete.py --msg "$MSG_ID" $([ "$DRY" = "false" ] || echo --dry); fi
         env:
           EVENT: ${{ github.event_name }}
           PAYLOAD: ${{ toJson(github.event.client_payload) }}
           MSG_ID: ${{ inputs.msg_id }}
+          ITEM: ${{ inputs.item }}
+          TITLE: ${{ inputs.title }}
           DRY: ${{ inputs.dry }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}

@@ -1,0 +1,53 @@
+name: dance-capture
+
+# Снимает движение танца с публичного ролика TikTok: RTMW3D, 133 точки, поза 2D + глубина на каждый кадр.
+# Вход — список заданий; каждое задание считает свои отрезки на отдельной машине. Наружу уходят только точки скелета (npz),
+# сами ролики и песни в репозиторий и артефакты не попадают.
+on:
+  workflow_dispatch:
+    inputs:
+      jobs:
+        description: 'JSON: [[{"id":"b002","url":"https://www.tiktok.com/@…/video/…","t0":0,"t1":11.4,"box":""}], …]'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 17
+      matrix:
+        clips: ${{ fromJson(inputs.jobs) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: town/engine
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q numpy opencv-python-headless onnxruntime yt-dlp
+      - uses: actions/cache@v4
+        id: model
+        with:
+          path: model
+          key: rtmw3d-x-20240626
+      - if: steps.model.outputs.cache-hit != 'true'
+        run: mkdir -p model && curl -sfL --retry 4 -o model/rtmw3d.onnx "$URL" && ls -la model
+        env:
+          URL: https://huggingface.co/Soykaf/RTMW3D-x/resolve/main/onnx/rtmw3d-x_8xb64_cocktail14-384x288-b0a0eab7_20240626.onnx
+      - run: python3 town/engine/capture_ci.py
+        env:
+          CLIPS: ${{ toJson(matrix.clips) }}
+          POSE_MODEL: model/rtmw3d.onnx
+          POSE_THREADS: "4"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pose-${{ strategy.job-index }}
+          path: out
+          retention-days: 3
+          if-no-files-found: ignore

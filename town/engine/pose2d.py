@@ -1,7 +1,7 @@
 """Снятие 2D+глубина с видео: RTMW3D-x (Apache-2.0), 133 точки. python3 pose2d.py видео t0 t1 выход.npz [x0,y0,x1,y1] [--flip]"""
-import sys,cv2,numpy as np,onnxruntime as ort,time
+import os,sys,cv2,numpy as np,onnxruntime as ort,time
 IW,IH=288,384;ZR=2.1744869;MEAN=np.array([123.675,116.28,103.53],np.float32);STD=np.array([58.395,57.12,57.375],np.float32)
-so=ort.SessionOptions();so.intra_op_num_threads=2;S=ort.InferenceSession("/home/claude/mocap/rtmw3d.onnx",so,providers=["CPUExecutionProvider"]);INN=S.get_inputs()[0].name
+so=ort.SessionOptions();so.intra_op_num_threads=int(os.environ.get("POSE_THREADS","2"));S=ort.InferenceSession(os.environ.get("POSE_MODEL","/home/claude/mocap/rtmw3d.onnx"),so,providers=["CPUExecutionProvider"]);INN=S.get_inputs()[0].name
 # зеркальные пары COCO-WholeBody
 FL=np.arange(133)
 for a,b in((1,2),(3,4),(5,6),(7,8),(9,10),(11,12),(13,14),(15,16),(17,20),(18,21),(19,22)):FL[a],FL[b]=b,a

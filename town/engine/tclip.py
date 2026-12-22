@@ -4,7 +4,8 @@ sys.path.insert(0,"/home/claude/town")
 import models as M,anim_io as A,cast
 a=sys.argv[sys.argv.index("--")+1:];P=pickle.load(open(a[0],"rb"));mode,W,H,out=a[1],int(a[2]),int(a[3]),a[4];os.makedirs(out,exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True);s=bpy.context.scene;col=s.collection;n=len(P["poses"]);fr=list(range(1,n+1));name=P["who"]
-arm,obs=(M.dog("dog",col,P["D"]) if name=="dog" else M.monster(name,col,P["D"],"vrat",__import__("cast").ex_vrat) if name=="monster" else M.human(name,col,P["D"],M.SPEC[name]))
+import beasts as X
+arm,obs=(X.beast(name,col,P["D"],getattr(X,name.upper())) if name in("pickle",) else X.ball_man(name,col,P["D"],2.35,3.6,X.MOON) if name=="moon" else M.dog("dog",col,P["D"]) if name=="dog" else M.monster(name,col,P["D"],"vrat",__import__("cast").ex_vrat) if name=="monster" else M.human(name,col,P["D"],M.SPEC[name]))
 A.bake(arm,fr,P["poses"],jaw=P.get("jaw",[.3]*n))
 if P.get("face"):
     kb=obs[1].data.shape_keys;kb.animation_data_create();act=bpy.data.actions.new("лицо");kb.animation_data.action=act

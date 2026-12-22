@@ -3,10 +3,7 @@ import json, numpy as np
 from scipy.interpolate import PchipInterpolator,CubicSpline
 from scipy.ndimage import gaussian_filter1d
 V=np.array
-DIM=dict(hipz=2.72,hipw=.5,th=1.24,sh=1.18,ank=.30,waist=.55,shx=1.10,shz=1.78,ua=1.0,fa=1.02,neck=2.1)
-def dim(**k): d=dict(DIM); d.update(k); return d
-D_H=dim(); D_DOG=dim(hipz=1.55,th=.68,sh=.60,ank=.27,hipw=.45,shz=1.7,neck=2.0); D_BIG=dim(shx=1.3,hipw=.62,ua=1.05,fa=1.1)
-D_KID=dim(); D_MON0=dim(shx=1.15,ua=1.45,fa=1.4,hipz=2.85,th=1.32,sh=1.23,hipw=.55); D_MON=dim(src=D_MON0,shx=1.15,ua=1.72,fa=1.68,hipz=3.55,th=1.67,sh=1.58,hipw=.55,shz=2.12,neck=2.46,waist=.7)
+from dims import *
 CH=["hx","hy","hz","yaw","pit","rol","hyaw","hpit","hrol","ny","np","nr"]+[a+b for a in("R","L") for b in("x","y","z")]+[a+b for a in("r","l") for b in("x","y","z")]+["ko","Rex","Rey","Rez","Lex","Ley","Lez","ew"]
 FEET={"rx","ry","rz","lx","ly","lz","ko","ew"}
 BASE=dict(hx=0,hy=0,hz=0,yaw=0,pit=0,rol=0,hyaw=None,hpit=None,hrol=None,ny=0,np=0,nr=0,Rx=-1.45,Ry=-.1,Rz=2.57,Lx=1.45,Ly=-.1,Lz=2.57,rx=-.5,ry=0,rz=0,lx=.5,ly=0,lz=0,ko=.15,Rex=0,Rey=0,Rez=0,Lex=0,Ley=0,Lez=0,ew=0)

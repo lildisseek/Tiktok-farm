@@ -1,6 +1,6 @@
 """2D+глубина → согласованный 3D-скелет: постоянные длины костей, стопы на полу, плавность. python3 fit3d.py вход.npz выход.npz [--speed 0.75]"""
 import sys,numpy as np,torch
-sys.path.insert(0,"/home/claude/mocap")
+sys.path.insert(0,"/home/claude/town")
 torch.set_num_threads(2)
 NM=["nose","leye","reye","lear","rear","lsh","rsh","lel","rel","lwr","rwr","lhip","rhip","lkn","rkn","lan","ran","ltoe","rtoe","lheel","rheel","lpalm","rpalm"]
 IX={n:i for i,n in enumerate(NM)}

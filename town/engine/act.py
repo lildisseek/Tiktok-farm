@@ -8,7 +8,7 @@ class _S:pass
 st=_S()
 def start(ep,vo,sp=1.2,mocap=None,dims=None,scale=None,n=None):
     """ep — папка серии; vo — папка озвучки (01.json…); mocap={имя:файл_3d.npz}; dims={персонаж:размеры}; scale={персонаж:масштаб}"""
-    st.ep,st.vo,st.sp=ep,vo,sp;st.T=0.;st.voice=[];st.shots=[];st.dims=dims or {};st.scale=scale or {}
+    st.ep,st.vo,st.sp=ep,vo,sp;st.T=0.;st.win={};st.voice=[];st.shots=[];st.dims=dims or {};st.scale=scale or {}
     st.W={f[:-5]:json.load(open(vo+"/"+f))["words"] for f in sorted(os.listdir(vo)) if f.endswith(".json")}
     st.mc={k:R.load(f"{ep}/hum/{f}_3d.npz") for k,f in (mocap or {}).items()};st.used={k:[0]*len(v) for k,v in st.W.items()}
 now=lambda:st.T
@@ -71,13 +71,15 @@ def orb(c,phi,d0,z0,tz0,d1,z1,tz1,f,f1=None,dphi=.88):
     """камера вокруг точки c: phi — угол от −Y"""
     a,b=rad(phi),rad(phi*dphi);q=lambda a,r,z:(c[0]+r*sin(a),c[1]-r*cos(a),z);return C(q(a,d0,z0),(c[0],c[1],tz0),q(b,d1,z1),(c[0],c[1],tz1),f,f1)
 mc=lambda clip,t0,**o:dict(clip=clip,t0=t0,opt=o)
-def mdance(name,clip,t0,dur,who,cam,face,loc=(0,0,0),rz=0,song=None,extra=(),opt=None,**k):
-    return add("Танец: "+name,dur=dur,actors=[A(who,mc=mc(clip,t0,**(opt or {})),loc=loc,rz=rz,face=face)]+list(extra),cam=cam,drop=(song or clip,t0,0.),dance=(clip,t0),**k)
+def mdance(name,clip,t0,dur,who,cam,face,loc=(0,0,0),rz=0,song=None,extra=(),opt=None,sc=None,akw=None,**k):
+    st.win.setdefault(clip,(t0,t0+dur))
+    return add("Танец: "+name,dur=dur,actors=[A(who,mc=mc(clip,t0,**(opt or {})),loc=loc,rz=rz,face=face,sc=sc,**(akw or {}))]+list(extra),cam=cam,drop=(song or clip,t0,0.),dance=(clip,t0),**k)
 # ================================================================ сборка
 _MC={}
 def mc_seq(clip,D,key,t0,n,opt):
     k=(clip,key,tuple(sorted(opt.items())))
-    if k not in _MC:H=st.mc[clip];_MC[k]=R.clip(H,D,0,float(H["T"][-1]),**opt)
+    if k not in _MC:                 # танцор держится середины кадра: вычитаем средний сдвиг за главный кусок
+        H=st.mc[clip];P=R.clip(H,D,0,float(H["T"][-1]),**opt);a,b=st.win.get(clip,(0,99));W=np.array([p["hips"][0][:2] for p in P[int(a*FPS):max(int(a*FPS)+2,int(b*FPS))]]);c=np.array([*(.5*(W.min(0)+W.max(0))),0.]);_MC[k]=[{b_:(np.asarray(v[0])-c,*v[1:]) for b_,v in p.items()} for p in P]
     P=_MC[k];i0=int(round(t0*FPS))
     if i0<0 or i0+n>len(P)+1:print("  ! съёмка короче плана:",clip,round(t0,2),"+",round(n/FPS,2),"из",round(len(P)/FPS,2))
     return [P[min(len(P)-1,max(0,i0+i))] for i in range(n)]
@@ -101,7 +103,7 @@ def export(keys=(),verbose=False):
     """ключи keys попадают в ep.json (для звука и титров); всё — в ep.pkl (для сцены)"""
     out=[]
     for s in st.shots:
-        o={k:v for k,v in s.items() if k!="actors"};o["actors"]=[];n=s["n"];t=np.arange(n)/FPS;done={}
+        n=s["n"];t=np.arange(n)/FPS;done={};o={k:([float(v(x,s["dur"])) for x in t] if callable(v) else v) for k,v in s.items() if k!="actors"};o["actors"]=[]      # функции (t, длина) → ряд значений
         for a in s.get("actors",[]):
             who=a["who"];D=st.dims.get(who,d.D_H);key=str(id(D))
             if a.get("mc"):po=[dict(p) for p in mc_seq(a["mc"]["clip"],D,key,a["mc"]["t0"],n,a["mc"]["opt"])]
@@ -123,11 +125,14 @@ def export(keys=(),verbose=False):
                     a_=rad(rb[i]);Rz=np.array([[cos(a_),-sin(a_),0],[sin(a_),cos(a_),0],[0,0,1]]);p=Rz@np.array(pb[i][hb][0])*sb+np.array(lb[i])+np.array(h.get("off",(0,-1.,-3.55)));z=max(h.get("floor",.22),p[2]-h.get("neck",4.95)*a["sc"]);r_=rad(rzv[i]);L2.append((float(p[0]+.52*a["sc"]*sin(r_)),float(p[1]-.52*a["sc"]*cos(r_)),float(z)))
                 if h.get("until") is not None:k=int(h["until"]*FPS);fl=h.get("floor",.22);L2=[L2[i] if i<=k else (L2[k][0],L2[k][1],fl+(L2[k][2]-fl)*max(0,1-(i-k)/3)) for i in range(n)]
                 loc=L2
+            ha=a.get("handat")         # кисть в момент t стоит в точке: handat=((x,y,z), t[, кость])
+            if ha:
+                i=min(n-1,int(ha[1]*FPS));hb=ha[2] if len(ha)>2 else "hdR";a_=rad(rzv[i]);Rz=np.array([[cos(a_),-sin(a_),0],[sin(a_),cos(a_),0],[0,0,1]]);sh=np.array(ha[0])-(Rz@np.array(po[i][hb][0])*a["sc"]+np.array(loc[i]));loc=[tuple(np.array(l)+sh) for l in loc]
             done[who]=(po,loc,rzv,a["sc"])
-            jaw=a.get("jaw");jaw=[float(jaw(x)) for x in t] if callable(jaw) else [.25+.25*abs(sin(x*2*pi/.88)) for x in t] if who in st.dims and "monster" in who else None
-            mo=who in st.dims and "monster" in who;FA=face_anim(a.get("face"),po,t,s["f0"]*7+sum(map(ord,who)),mo)
+            jaw=a.get("jaw");jaw=[float(jaw(x)) for x in t] if callable(jaw) else [.25+.25*abs(sin(x*2*pi/.88)) for x in t] if who in st.dims and who not in("moon",) else None
+            mo=who in st.dims and who not in("moon",);FA=face_anim(a.get("face"),po,t,s["f0"]*7+sum(map(ord,who)),mo)
             if s.get("noblink"):FA["blink"]=FA["blink"]*0
-            o["actors"].append(dict(who=a.get("as",who),poses=po,loc=loc,rz=rzv,sc=a["sc"],jaw=jaw,face=FA,**{k:a[k] for k in("eyepos","tag") if k in a}))
+            o["actors"].append(dict(who=a.get("as",who),poses=po,loc=loc,rz=rzv,sc=[float(a["scf"](x)) for x in t] if "scf" in a else a["sc"],jaw=jaw,face=FA,**{k:a[k] for k in("eyepos","tag") if k in a}))
         out.append(o)
     E=round(st.T*FPS);pickle.dump(dict(shots=out,DIM=dict(st.dims,human=d.D_H),end=E),open(st.ep+"/ep.pkl","wb"))
     K=["name","f0","n","t","dur","voend","sfx","drop","dance","song","set","night","dawn","thump","door","quake","rocks",*keys]

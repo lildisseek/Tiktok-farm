@@ -1,0 +1,8 @@
+"""Размеры скелетов (без scipy — подключается и в Blender)."""
+DIM=dict(hipz=2.72,hipw=.5,th=1.24,sh=1.18,ank=.30,waist=.55,shx=1.10,shz=1.78,ua=1.0,fa=1.02,neck=2.1)
+def dim(**k): d=dict(DIM); d.update(k); return d
+D_H=dim(); D_DOG=dim(hipz=1.55,th=.68,sh=.60,ank=.27,hipw=.45,shz=1.7,neck=2.0); D_BIG=dim(shx=1.3,hipw=.62,ua=1.05,fa=1.1)
+D_KID=dim(); D_MON0=dim(shx=1.15,ua=1.45,fa=1.4,hipz=2.85,th=1.32,sh=1.23,hipw=.55); D_MON=dim(src=D_MON0,shx=1.15,ua=1.72,fa=1.68,hipz=3.55,th=1.67,sh=1.58,hipw=.55,shz=2.12,neck=2.46,waist=.7)
+
+D_PICK=dim(src=D_MON0,shx=1.12,ua=1.42,fa=1.40,hipz=2.75,th=1.27,sh=1.20,hipw=.58,shz=1.95,neck=2.35,waist=.75)
+D_MOON=dim(hipz=1.95,hipw=.62,th=.86,sh=.80,ank=.30,waist=.5,shx=2.10,shz=1.75,ua=1.15,fa=1.10,neck=1.4)

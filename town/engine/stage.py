@@ -91,9 +91,9 @@ def clouds(n=40,c=(0,40),R0=(230,340),z=(60,170),sc=(6,12),col="Небо",tint=(
     for i in range(6):B.ball((r.uniform(-2.4,2.4),r.uniform(-1,1),r.uniform(-.5,1.2)),(r.uniform(1.6,2.6),1.5,r.uniform(1.2,1.9)),'ffffff',sub=3)
     for x in range(-3,4):B.ball((x*1.25,0,-.6),(1.4,1.3,.9),'ffffff',sub=3)
     cl=mesh(B,"Облако");m=bpy.data.materials.new("Облако");m.use_nodes=True;b=m.node_tree.nodes["Principled BSDF"];b.inputs["Base Color"].default_value=(1,1,1,1);b.inputs["Roughness"].default_value=1;b.inputs["Emission Color"].default_value=tint;b.inputs["Emission Strength"].default_value=.35;cl.materials.clear();cl.materials.append(m);G.cloudmesh=cl;o=[]
-    for i in range(n):an=r.uniform(-pi,pi);R_=r.uniform(*R0);o.append(inst(cl,(c[0]+math.sin(an)*R_,c[1]+math.cos(an)*R_,r.uniform(*z)),-an+r.uniform(-.4,.4),r.uniform(*sc),col,"Облако"))
+    for i in range(n):an=r.uniform(-pi,pi);R_=r.uniform(*R0);o.append(inst(cl,(c[0]+math.sin(an)*R_,c[1]+math.cos(an)*R_,r.uniform(*z)),-an+r.uniform(-.4,.4),r.uniform(*sc),col,"Облако"));o[-1].visible_shadow=False
     return o
-def person(seed,mode):
+def person(seed,mode,visor=None):
     """житель толпы (один меш): mode 0 руки вниз, 1 обе вверх, 3 одна вверх"""
     q=random.Random(seed);B=MB();sk=q.choice(['e8b08a','d99a70','b9764a','8a5636']);t=q.choice(['e0483e','3d6fc0','f2c14b','4f9f5a','8f5ac0','f08a4a','f6f0e6','30b0a8']);p=q.choice(['27375e','3a3a44','5a4636','6a2f3a']);hr=q.choice(['2c1c14','17110f','7a4a2c','d8a850','d6d8de','b3472f'])
     for x in(-1,1):B.box((x*.49,0,1.3),(.94,.96,2.4),p,b=.06);B.box((x*.49,-.1,.14),(.98,1.2,.28),'26242c')
@@ -105,6 +105,7 @@ def person(seed,mode):
         if mode==1 or(mode==3 and x<0): e=(x*1.55,-.1,5.9);a=(x*1.3,0,4.3)
         else: e=(x*1.45,-.1,2.45);a=(x*1.32,0,4.4)
         a,e=Vector(a),Vector(e);u=(e-a);rot=u.to_track_quat('Z','Y').to_euler();B.box(tuple(a+u*.36),(.66,.7,u.length*.78),t,r=rot,b=.05);B.box(tuple(a+u*.86),(.62,.66,u.length*.30),sk,r=rot,b=.05)
+    if visor:cast.visor(B,dict(top=5.70,hw=1.30,hd=1.24),visor)
     return B
 def people():
     """([руки вверх]*16, [руки вниз]*8)"""
@@ -215,7 +216,7 @@ def play(hook,pre=None):
             a=pres.get(w_);vis(obs,f0,bool(a))
             if not a:continue
             loc=np.array(a["loc"],float);rz=np.radians(np.array(a["rz"],float));sc=a["sc"];A.bake(arm,fr,a["poses"],jaw=a["jaw"] or [0.]*n)
-            for i in range(3):crv(arm,"location",i,fr,loc[:,i]);crv(arm,"scale",i,[f0],[sc])
+            for i in range(3):crv(arm,"location",i,fr,loc[:,i]);crv(arm,"scale",i,[f0] if np.isscalar(sc) else fr,[sc] if np.isscalar(sc) else sc)
             crv(arm,"rotation_euler",2,fr,rz);kb=obs[1].data.shape_keys
             if not kb.animation_data:kb.animation_data_create();kb.animation_data.action=bpy.data.actions.new(w_+" мимика")
             act=kb.animation_data.action

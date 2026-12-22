@@ -9,7 +9,8 @@ def oval(cx,cz,rx,rz,n=12,sq=.75,rot=0):
     for i in range(n):
         a=2*math.pi*(i+.5)/n;s,c=math.sin(a),math.cos(a);x=math.copysign(abs(c)**sq,c)*rx;z=math.copysign(abs(s)**sq,s)*rz;o.append((cx+x*math.cos(rot)-z*math.sin(rot),cz+x*math.sin(rot)+z*math.cos(rot)))
     return o
-def human_face(M,name,col,arm,c,yf,brow,opt):
+def human_face(M,name,col,arm,c,yf,brow,opt):return finish(M,name,col,arm,human_build(M,c,yf,brow,opt),HK)
+def human_build(M,c,yf,brow,opt):
     lip=opt.get("lip",'5a1c24');pk=opt.get("blush",'f08a86')
     def build(**k):
         g=lambda n:k.get(n,0);B=M.MB();y=c.y-yf-.010;mz=c.z-.33
@@ -38,7 +39,7 @@ def human_face(M,name,col,arm,c,yf,brow,opt):
         T=g("tongue");v=[(-.085,y-.026,mz-.02),(.085,y-.026,mz-.02),(.085,y-.05,mz-.02-.17*T),(.045,y-.05,mz-.02-.225*T),(-.045,y-.05,mz-.02-.225*T),(-.085,y-.05,mz-.02-.17*T)];s=T if T else .001
         B.add([(p[0]*s,p[1],p[2]) for p in v],[(0,1,2,3,4,5)],'f0707e',"head")
         return B
-    return finish(M,name,col,arm,build,HK)
+    return build
 def dog_face(M,name,col,arm,zt,z):
     w,d,h=2.0,1.7,1.75;cz=zt+h/2-.02;c_,br='e0ae6c','7a4a2c';y=-d/2
     def build(**k):

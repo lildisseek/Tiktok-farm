@@ -105,3 +105,68 @@ def ex_vrat(B,q):
     key(.80,-1.05,z-.40,1.15,1.15,-.22);key(1.05,-1.12,z-.44,1.35,1.3,.02);key(1.32,-1.02,z-.38,1.05,1.05,.28)
     for x in(-1,1):
         for u in(.35,.7):B.cone((x*(1.25+.37*u),.02-.04*u,cz+.52+.40*u-.05),(x*(1.25+.37*u+.07),.02,cz+.52+.40*u+.07),.30-.06*u,.29-.06*u,g,"head",k=12)
+
+# ================================================================ серии 07+: семья и горожане
+def ex_mama(B,q):
+    t=q["top"];hw,hd=q["hw"],q["hd"];c='8a3f22';cz=q["c"].z;r=random.Random(5)
+    B.box((0,.06,t-.06),(hw+.16,hd+.10,.36),c,"head",b=.12);B.box((0,hd/2+.02,cz+.02),(hw+.16,.26,q["hh"]*.95),c,"head",b=.10)
+    for x in(-1,1):B.box((x*(hw/2+.05),.10,cz+.02),(.16,hd*.72,.86),c,"head",b=.07);B.box((x*(hw/2+.10),.16,cz-.50),(.20,.40,.40),c,{"head":.6,"head.lag":.4},b=.08)
+    for i in range(6):x=-hw/2+.12+i*(hw-.24)/5;B.cone((x,-hd/2+.06,t+.02),(x+.16,-hd/2-.09,t-.24),.15,.03,c,"head",k=6)
+    B.ball((0,hd/2+.12,t+.10),(.40,.36,.36),'9c4a2a',{"head":.5,"head.lag":.5},2);B.box((0,hd/2+.10,t-.14),(.44,.20,.10),'ffd24a',"head",b=.03)
+    y=-q["td"]/2;z=q["hz"];w='fbf6ea'
+    B.box((0,y-.04,z-1.02),(1.24,.08,1.10),w,{"chest":.55,"hips":.45},b=.03);B.box((0,y-.07,q["z"]-.32),(1.60,.10,1.06),w,"hips",b=.04);B.box((0,0,q["z"]+.16),(2.12,1.12,.16),w,"hips",b=.03)
+    for x in(-1,1):B.box((x*.46,y-.03,z-.24),(.14,.06,.58),w,"chest");B.ball((x*.10,y-.11,z-1.0),(.13,.05,.13),'e8433c',"chest",2)
+    B.cone((0,y-.10,z-1.02),(0,y-.10,z-1.28),.20,.01,'e8433c',"chest",k=4)
+def ex_gena(B,q):
+    """дядя Гена: лысина, усы, красный нос, галстук на голове"""
+    t=q["top"];hw,hd=q["hw"],q["hd"];y=-hd/2;cz=q["c"].z;c='6b4a2a'
+    for x in(-1,1):B.box((x*(hw/2+.03),.12,cz+.06),(.15,hd*.70,.50),c,"head",b=.06)
+    B.box((0,hd/2+.02,cz-.02),(hw+.08,.18,.62),c,"head",b=.07)
+    for x in(-1,1):B.cone((x*.02,y-.12,cz-.18),(x*.46,y-.10,cz-.26),.13,.03,c,"head",k=7)
+    B.ball((0,y-.12,cz-.03),(.17,.15,.15),'e8604a',"head",2)
+    B.box((0,-.01,t-.16),(hw+.12,hd+.12,.17),'c8242e',"head",b=.05);B.box((.62,y-.02,t-.30),(.17,.12,.62),'c8242e',{"head":.4,"head.lag":.6},(0,.35,0),b=.04);B.box((.76,y-.04,t-.72),(.30,.12,.46),'c8242e',{"head":.2,"head.lag":.8},(0,.35,0),b=.05)
+    for i in range(4):B.box((-.45+i*.30,y-.065,t-.16),(.07,.02,.17),'ffd24a',"head",(0,.5,0))
+    z=q["hz"];yb=-q["td"]/2;v='6a4326'
+    B.ball((0,yb+.10,q["z"]+.72),(.86,.52,.72),'fbfaf4',{"chest":.35,"hips":.65},3)
+    for x in(-1,1):B.box((x*.66,yb-.02,z-1.0),(.56,.18,1.72),v,lambda p:(lambda t_:{"chest":t_,"hips":1-t_})(M.smooth(q["z"]+.2,q["z"]+1.2,p[2])),(0,x*.10,0),b=.07)
+    B.cone((0,yb-.02,z-.02),(0,yb-.02,z-.52),.40,.01,'f2f0e8',"chest",k=3)
+    for i in range(3):B.ball((0,yb-.42+.05*i*i,z-.72-i*.34),(.05,.04,.05),'d8c890',{"chest":.6,"hips":.4},1)
+def ex_groom(B,q):
+    hair_tufts(B,q,'17110f',9);t=q["top"];z=q["hz"];y=-q["td"]/2;B.cone((0,y-.02,z-.02),(0,y-.02,z-1.0),.50,.01,'fbfaf6',"chest",k=3)
+    for x in(-1,1):B.box((x*.16,y-.07,z-.12),(.28,.08,.20),'c9202a',"chest",(0,x*.35,0),b=.04)
+    B.ball((-.62,y-.05,z-.55),(.16,.10,.16),'ff6f9a',"chest",1,sm=False)
+def ex_bride(B,q):
+    t=q["top"];hw,hd=q["hw"],q["hd"];c='d8a850';cz=q["c"].z;w='fdfbf6'
+    hair_tufts(B,q,c,4);[B.box((x*(hw/2+.05),.10,cz-.10),(.17,hd*.7,1.05),c,{"head":.8,"head.lag":.2},b=.07) for x in(-1,1)]
+    B.box((0,hd/2+.10,cz-.35),(hw+.35,.08,2.2),w,{"head":.35,"head.lag":.65},(.10,0,0),b=.04)
+    for i in range(7):a=pi_*(i/6);B.ball((.62*math.cos(a),-.30,t+.10+.10*math.sin(a)),(.13,.13,.12),['ffffff','ffb8d0'][i%2],"head",1,sm=False)
+    B.cone((0,0,q["z"]+.35),(0,0,.55),.98,1.72,w,lambda p:(lambda t_:{"hips":1-.55*t_,"thR":.275*t_,"thL":.275*t_})(M.smooth(q["z"],.6,p[2])),k=18)
+    B.box((0,0,q["z"]+.36),(2.08,1.10,.18),'ffd8e4',"hips",b=.04)
+pi_=math.pi
+SPEC.update(
+ mama=dict(skin='e8a87c',top='e8604a',pants='3f5f9a',shoe='c8743a',sole='fff2dc',brow='6a2f1a',extra=ex_mama),
+ gena=dict(skin='e6a07c',top='f4f1e6',pants='4a4a58',shoe='2a201a',sole='7a5a3a',tw=2.2,td=1.16,brow='5a3a20',extra=ex_gena),
+ groom=dict(skin='d99a70',top='1c1c26',pants='1c1c26',shoe='0e0e14',brow='17110f',extra=ex_groom),
+ bride=dict(skin='eab690',top='fdfbf6',pants='fdfbf6',shoe='fdfbf6',brow='8a6a30',extra=ex_bride))
+def visor(B,q,c='2f8f5a',c2='ffffff'):
+    """козырёк «до носа»: обруч и длинный козырёк, наклонённый вниз. q: dict(top,hw,hd) головы"""
+    t,hw,hd=q["top"],q["hw"],q["hd"];B.box((0,.0,t-.10),(hw+.30,hd+.28,.26),c,b=.08);B.box((0,-hd/2-.62,t-.30),(hw+.44,1.40,.10),c,r=(.34,0,0),b=.05);B.box((0,-hd/2-1.24,t-.53),(hw+.46,.14,.14),c2,r=(.34,0,0),b=.04);return B
+def laces(B,x,y,z,kind,c='fff6e6',s=1.):
+    """шнурки на ботинке (середина языка x,y,z): kind tied|double|loose"""
+    for i in range(2):B.box((x,y+.10+i*.13*s,z+.012),(.50*s,.06,.05),c,r=(0,0,.28*(-1)**i),b=.02)
+    if kind=="loose":
+        for sx in(-1,1):
+            P=[(x,y,z+.05),(x+sx*.40*s,y-.22,z-.02),(x+sx*.62*s,y-.10,z-.24),(x+sx*.98*s,y-.34,z-.32),(x+sx*1.25*s,y-.10,z-.33),(x+sx*1.55*s,y-.26,z-.33)]
+            for a,b in zip(P,P[1:]):B.cone(a,b,.048*s,.048*s,c,k=6);B.ball(b,(.050*s,)*3,c,sub=1)
+        return B
+    for k in range(2 if kind=="double" else 1):
+        q=1-.18*k;cz=z+.10+.10*k;yy=y-.10-.09*k
+        for sx in(-1,1):
+            # петля-капля: от узла вбок и вниз
+            f=lambda a:(x+sx*(.05+.40*(.5-.5*math.cos(a)))*s*q,yy-.05*math.sin(a),cz+(.10*math.sin(a)*(1.25 if a<pi_ else 1.0)+.07*(.5-.5*math.cos(a))-.10*k*(.5-.5*math.cos(a)))*s*q)
+            for i in range(14):B.cone(f(2*pi_*i/14),f(2*pi_*(i+1)/14),.042*s,.042*s,c,k=6);B.ball(f(2*pi_*i/14),(.042*s,)*3,c,sub=1)
+            if k==0:
+                P=[(x,yy,cz),(x+sx*.12*s,yy-.12,cz-.06),(x+sx*.22*s,yy-.24,cz-.20)]
+                for a_,b_ in zip(P,P[1:]):B.cone(a_,b_,.040*s,.040*s,c,k=6);B.ball(b_,(.045*s,)*3,c,sub=1)
+        B.box((x,yy-.03,cz+.01),(.15*s,.13*s,.14*s),c,b=.05)
+    return B

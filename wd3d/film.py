@@ -45,6 +45,9 @@ def shake(f):
         if q >= 0: e = a * math.exp(-q / 5.0); x += e * math.sin(q * 2.1 + 1); z += e * math.sin(q * 2.7); r += e * .35 * math.sin(q * 1.9)
     return x, z, r
 D0 = 23.5; PIV = Vector((-.10, -.8, .20))
+def azd(f):
+    """camera azimuth in shot D, degrees: slow drift, the frozen orbit, slow drift"""
+    return -37 * io_sine(pr(f, 251, 42)) * (1 - io_cub(pr(f, 300, 24))) + 8.0 * (1 - io_sine(pr(f, 176, 68))) + 5.0 * io_sine(pr(f, 332, 90))
 def cam(f, s):
     """-> location, target, roll(deg), focus distance, fstop"""
     dx, dz, rl = shake(f)
@@ -55,7 +58,7 @@ def cam(f, s):
     elif s == 'C':
         k = io_sine(pr(f, 105, 40)); loc = Vector((lerp(.9, 0, k), -D0, lerp(3.4, 2.3, k))); tgt = Vector((-.05, 0, .20)); fo, fs = D0 + .2, .17
     else:
-        a = io_sine(pr(f, 251, 42)); b = 1 - io_cub(pr(f, 300, 24)); az = math.radians(-37 * a * b + 8.0 * (1 - io_sine(pr(f, 176, 68))) + 5.0 * io_sine(pr(f, 332, 90))); d = lerp(D0, D0 - .5, a * b); push = lerp(0, .55, io_sine(pr(f, 330, 77))); PV = PIV + Vector((0, .62 * a * b, 0))
+        a = io_sine(pr(f, 251, 42)); b = 1 - io_cub(pr(f, 300, 24)); az = math.radians(azd(f)); d = lerp(D0, D0 - .5, a * b); push = lerp(0, .55, io_sine(pr(f, 330, 77))); PV = PIV + Vector((0, .62 * a * b, 0))
         loc = PV + Vector(((d - .8 - push) * math.sin(az), -(d - .8 - push) * math.cos(az), lerp(.35, -1.9, a * b))); tgt = PV + Vector((.05, 0, .02)); fo, fs = d - .9 - push, .19
         if f < 200: yc = cap_state(f)[0].translation.y; fo = (loc - Vector((0, yc - 1.0 * KC * (1 - .6 * pr(f, 186, 13)), .3))).length; fs = lerp(.40, .19, pr(f, 186, 14))
     loc = loc + Vector((dx, 0, dz)); tgt = tgt + Vector((dx * .4, 0, dz * .4))
@@ -65,7 +68,7 @@ PUL = ((26, .42, 5), (53, .10, 7), (127, .20, 6), (195, .13, 5), (233, .20, 6), 
 def ring_dict(f):
     t = tau(f); q = (f - 26) / 60
     if f < 26: return None
-    g = spring(q + 1 / 60, 2.0, 10.5); R = max(.35, R0 * g); th = lerp(.62, .265, o_cub(pr(f, 26, 16))); grow = lerp(.25, 1, o_cub(pr(f, 30, 20)))
+    g = spring(q + 1 / 60, 2.0, 10.5); R = max(.60, R0 * g); th = lerp(.62, .265, o_cub(pr(f, 26, 16))); grow = lerp(.25, 1, o_cub(pr(f, 30, 20)))
     return dict(R=R, r=th, t=t / 60, agit=lerp(2.2, 1.0, pr(f, 28, 30)) * min(1, R / 2.2), grow=grow, k=lerp(.34, .30, pr(f, 26, 20)), pulses=[((t - p0) / 60, a, k) for p0, a, k in PUL])
 # ---------- letters ----------
 LS = 1.15; LROOT = Vector((-.02, -1.65, 4.52)); _lr = np.random.default_rng(17)
@@ -127,6 +130,7 @@ def cap_state(f):
     if f < MK['bstop'] - 2 or t < TVIN - .001 and f < MK['na']:
         y = lerp(24, 13.5, pr(f, 156, 13)); y = lerp(y, -11.2, io_cub(pr(f, 164, 15))); y = lerp(y, -11.9, pr(f, 178, 9)); bk = io_cub(pr(f, 184, 15)); y = lerp(y, HOV.y, bk)
         yaw = lerp(118, -30, io_sine(pr(f, 156, 23))) + lerp(0, 13, pr(f, 178, 9)); yaw = lerp(yaw, 15 * math.sin((t - 204) / 17) * smooth(pr(f, 200, 12)) - 6, bk); z = lerp(lerp(-.35, -.62, pr(f, 164, 14)), HOV.z + bob, bk); x = lerp(lerp(-.1, .10, pr(f, 164, 14)), HOV.x, bk)
+        if f < 230: near = 2.2 * math.log1p(math.exp(min(30, (PIV.y - 1.6 - y) / 2.2))) * (1 - smooth(pr(f, 184, 15))) + max(0, PIV.y - y) * 0; x += math.tan(math.radians(azd(f))) * near; x += .30 * min(1, near / 9); yaw += azd(f) * min(1, near / 6)        # keeps to the lens axis while the camera drifts
         loc = Vector((x, y, z)); sc = KC; pit = lerp(lerp(4, 15, pr(f, 164, 14)), 11, bk); rl0 = lerp(lerp(14, -5, io_sine(pr(f, 156, 23))), 0, bk)
         n = smooth(pr(t, MK['leap'] + 5, 8)); loc = loc + Vector((-1.12, 0, 1.02)) * n; roll = rl0 - 15 * n; pit = pit - 9 * n; yaw = yaw + 14 * n                    # nudged upwards by the frog's fingertips
         return compose(loc, eul(pit, roll, yaw), sc), 0

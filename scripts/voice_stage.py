@@ -70,7 +70,10 @@ def _upload_asset(repo: str, token: str, release: dict, name: str, data: bytes, 
 
 
 def save_staged(msg_ids: list[int], item_id: str, video_path: str, cover_path: str, caption: str,
-                title: str = "", caption_msg_id: int | None = None, sent_caption: str = "", drive_ids: list | None = None):
+                title: str = "", caption_msg_id: int | None = None, sent_caption: str = "", drive_ids: list | None = None,
+                nosub_path: str = "", has_banner: bool | None = None):
+    """nosub_path — тот же ролик без субтитров (переключатель в панели публикации); has_banner — вшит ли баннер WinDrop,
+    None — посмотреть в самом ролике."""
     repo = (os.environ.get("GITHUB_REPOSITORY") or "").strip()
     token = (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_PAT") or "").strip()
     if not repo or not token or not msg_ids:
@@ -87,6 +90,16 @@ def save_staged(msg_ids: list[int], item_id: str, video_path: str, cover_path: s
         _upload_asset(repo, token, rel, v_name, fv.read(), "video/mp4")
     with open(cover_path, "rb") as fc:
         _upload_asset(repo, token, rel, c_name, fc.read(), "image/jpeg")
+    n_name = f"{safe}.nosub.mp4" if nosub_path and os.path.exists(nosub_path) else ""
+    if n_name:
+        with open(nosub_path, "rb") as fn:
+            _upload_asset(repo, token, rel, n_name, fn.read(), "video/mp4")
+    if has_banner is None:
+        try:
+            import banner
+            has_banner = bool(banner.check(video_path)["banner"])
+        except Exception as e:  # noqa: BLE001 — без этого карточка всё равно нужна: проверка повторится при публикации
+            print(f"баннер в ролике не проверил: {e}")
 
     meta_bytes = json.dumps(
         {
@@ -98,6 +111,8 @@ def save_staged(msg_ids: list[int], item_id: str, video_path: str, cover_path: s
             "msg_ids": [int(x) for x in msg_ids if x],
             "caption_msg_id": int(caption_msg_id or msg_ids[0]),
             "sent_caption": sent_caption,
+            **({"nosub_asset": n_name} if n_name else {}),
+            **({"has_banner": has_banner} if has_banner is not None else {}),
             **({"drive_ids": drive_ids} if drive_ids else {}),  # видео лежит на Диске не под нашим именем — для 👎
             "saved_at": datetime.now(timezone.utc).isoformat(),
         },
@@ -110,22 +125,19 @@ def save_staged(msg_ids: list[int], item_id: str, video_path: str, cover_path: s
         _upload_asset(repo, token, rel, f"msg_{mid}.json", meta_bytes, "application/json")
 
 
-def fetch_staged(reply_to_id: int, work_dir: str) -> dict | None:
+def fetch_staged(reply_to_id: int, work_dir: str, subs: bool = True) -> dict | None:
     repo = (os.environ.get("GITHUB_REPOSITORY") or "").strip()
     token = (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_PAT") or "").strip()
     if not repo or not reply_to_id:
         return None
     hdr = _headers(token)
-    r = requests.get(f"{API}/repos/{repo}/releases/tags/{TAG}", headers=hdr, timeout=30)
-    if r.status_code != 200:
-        return None
-    assets = {a["name"]: a for a in (r.json().get("assets") or []) if a.get("name")}
+    files = assets()
 
     # Пробуем точный message_id, а также соседние (-1 / +1) на случай ответа на второй элемент альбома
     meta_asset = None
     for cand in (int(reply_to_id), int(reply_to_id) - 1, int(reply_to_id) + 1):
-        if f"msg_{cand}.json" in assets:
-            meta_asset = assets[f"msg_{cand}.json"]
+        if f"msg_{cand}.json" in files:
+            meta_asset = files[f"msg_{cand}.json"]
             break
     if not meta_asset:
         return None
@@ -150,8 +162,10 @@ def fetch_staged(reply_to_id: int, work_dir: str) -> dict | None:
             "caption_msg_id": meta.get("caption_msg_id"),
             "raw_meta": meta,
         }
-    v_asset = assets.get(meta.get("video_asset") or "")
-    c_asset = assets.get(meta.get("cover_asset") or "")
+    if not subs and meta.get("nosub_asset") not in files:
+        raise RuntimeError("у этой серии нет версии без субтитров")
+    v_asset = files.get(meta.get("video_asset" if subs else "nosub_asset") or "")
+    c_asset = files.get(meta.get("cover_asset") or "")
     if not v_asset:
         return None
 
@@ -166,6 +180,7 @@ def fetch_staged(reply_to_id: int, work_dir: str) -> dict | None:
         "title": meta.get("title") or "",
         "caption_msg_id": meta.get("caption_msg_id"),
         "sent_caption": meta.get("sent_caption") or "",
+        "has_banner": meta.get("has_banner"),
         "raw_meta": meta,
     }
 
@@ -212,11 +227,23 @@ def assets() -> dict:
     """Все файлы черновиков: имя → запись GitHub."""
     repo = (os.environ.get("GITHUB_REPOSITORY") or "").strip()
     token = (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_PAT") or "").strip()
-    r = requests.get(f"{API}/repos/{repo}/releases/tags/{TAG}", headers=_headers(token), timeout=30)
+    hdr = _headers(token)
+    r = requests.get(f"{API}/repos/{repo}/releases/tags/{TAG}", headers=hdr, timeout=30)
     if r.status_code == 404:
         return {}
     r.raise_for_status()
-    return {a["name"]: a for a in r.json().get("assets") or [] if a.get("name")}
+    rel = r.json()
+    lst = rel.get("assets") or []
+    if len(lst) >= 100:                       # длинный список дочитываем постранично
+        lst = []
+        for page in range(1, 11):
+            q = requests.get(f"{API}/repos/{repo}/releases/{rel['id']}/assets", headers=hdr, timeout=30,
+                             params={"per_page": 100, "page": page})
+            q.raise_for_status()
+            lst += q.json()
+            if len(q.json()) < 100:
+                break
+    return {a["name"]: a for a in lst if a.get("name")}
 
 
 def read_json(asset: dict) -> dict:

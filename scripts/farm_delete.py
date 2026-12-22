@@ -76,7 +76,7 @@ def find_item(msg_id: int, assets: dict) -> dict | None:
     same = [n for n in cards if data[n].get("id") == meta["id"]] if meta.get("id") else [f"msg_{msg_id}.json"]
     msg_ids = sorted({int(x) for n in same for x in [n[4:-5], *(data[n].get("msg_ids") or [])]})
     asks = [n for n in asks if int(data[n].get("reply_to_id") or 0) in msg_ids]
-    names = {*same, *asks, *(data[n].get(k) for n in same for k in ("video_asset", "cover_asset"))}
+    names = {*same, *asks, *(data[n].get(k) for n in same for k in ("video_asset", "cover_asset", "nosub_asset"))}
     posted = next((data[n] for n in same if data[n].get("posted")), None)
     return {
         "id": meta.get("id") or "", "title": meta.get("title") or meta.get("id") or f"сообщение {msg_id}",

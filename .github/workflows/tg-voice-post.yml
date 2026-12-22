@@ -16,7 +16,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: tg-voice-post-${{ github.event.client_payload.message_id || github.run_id }}
+  group: tg-voice-post-${{ github.event.client_payload.reply_to_id || github.event.client_payload.banner_q || github.run_id }}
 
 jobs:
   voice-post:

@@ -64,14 +64,103 @@ function isSource(list, chatId, threadId) {
 }
 const FARM_BUTTONS = { inline_keyboard: [[{ text: "✅ В ферму", callback_data: "farm:yes" }, { text: "✖️ Не надо", callback_data: "farm:no" }]] };
 
+// Файлы черновиков (релиз voice-staging). Когда их больше сотни, список дочитывается постранично.
+async function stagedAssets(env) {
+  const get = (u) => fetch(u, { headers: ghHeaders(env) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const rel = await get(`https://api.github.com/repos/${env.GH_REPO}/releases/tags/voice-staging`);
+  let list = rel?.assets || [];
+  if (list.length >= 100 && rel.id) {
+    list = [];
+    for (let page = 1; page <= 10; page++) {
+      const part = (await get(`https://api.github.com/repos/${env.GH_REPO}/releases/${rel.id}/assets?per_page=100&page=${page}`)) || [];
+      list.push(...part);
+      if (part.length < 100) break;
+    }
+  }
+  return new Map(list.map((a) => [a.name, a]));
+}
+
+// Панель перед публикацией: 👍 на карточке → «Баннер», «Субтитры», «Опубликовать». Пока не нажато «Опубликовать», ничего не выходит.
+// Выбор хранится в самих кнопках: pn:<действие>:<id сообщения карточки>:<баннер><субтитры><серия>
+//   баннер:   0 — нет, 1 — вставить, 2 — уже вшит в ролик, 3 — не добавлять (есть ли вшитый, неизвестно)
+//   субтитры: 1 — есть, 0 — убрать, 2 — вшиты, версии без них нет
+//   серия:    1 — «В этом городе»: без баннера выходит без #WinDrop и без пометки «рекламный контент»
+function panelText(title, st) {
+  const [b, s, t] = st;
+  const banner = { 0: "без баннера", 1: "с баннером WinDrop", 2: "баннер уже в ролике", 3: "баннер не добавляю (если он уже вшит, останется)" }[b];
+  const subs = { 0: "без субтитров", 1: "с субтитрами", 2: "субтитры вшиты в ролик" }[s];
+  const ad = t === "1" && b === "0" ? "без пометки «рекламный контент» и без #WinDrop" : "с пометкой «рекламный контент»";
+  return `🎬 <b>${title}</b>\nЕщё не опубликована. Настрой кнопками и нажми «Опубликовать».\n\nВыйдет: ${banner}, ${subs}, ${ad}.`;
+}
+function panelKeyboard(mid, st) {
+  const [b, s] = st;
+  const d = (a) => `pn:${a}:${mid}:${st}`;
+  return { inline_keyboard: [
+    [{ text: b === "2" ? "🟩 Баннер уже в ролике" : b === "1" ? "🟩 Баннер: ВКЛ" : "⬜️ Баннер: ВЫКЛ", callback_data: d("b") },
+     { text: s === "2" ? "💬 Субтитры вшиты" : s === "1" ? "💬 Субтитры: ВКЛ" : "🔇 Субтитры: ВЫКЛ", callback_data: d("s") }],
+    [{ text: "🚀 Опубликовать", callback_data: d("go") }],
+    [{ text: "✖️ Отмена", callback_data: d("no") }],
+  ] };
+}
+const escHtml = (x) => String(x ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+async function openPanel(chatId, mid, assets, env) {
+  const tg = (method, body) =>
+    fetch(`https://api.telegram.org/bot${env.TG_BOT_TOKEN}/${method}`, {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+    }).then((r) => r.json()).catch(() => ({}));
+  const card = (await fetch(assets.get(`msg_${mid}.json`).browser_download_url).then((r) => (r.ok ? r.json() : null)).catch(() => null)) || {};
+  const say = (text, reply_markup) => tg("sendMessage", {
+    chat_id: chatId, text, parse_mode: "HTML", reply_markup, reply_parameters: { message_id: mid, allow_sending_without_reply: true },
+  });
+  if (card.posted) {
+    const link = card.post_url ? ` (<a href="${escHtml(card.post_url)}">открыть</a>)` : "";
+    return say(`ℹ️ «${escHtml(card.title || card.id)}» уже опубликована в TikTok${link}.`);
+  }
+  const st = (card.has_banner === true ? "2" : card.has_banner === false ? "0" : "3") + (card.nosub_asset ? "1" : "2") + (/^town_/.test(card.id || "") ? "1" : "0");
+  return say(panelText(escHtml(card.title || card.id || "Серия"), st), panelKeyboard(mid, st));
+}
+
+async function panelButton(cq, env, tgc) {
+  const pm = cq.message;
+  const [, act, mid, st] = String(cq.data).split(":");
+  const toast = (text, show_alert = false) => tgc("answerCallbackQuery", { callback_query_id: cq.id, ...(text ? { text, show_alert } : {}) });
+  const bound = env.TG_CHAT_ID && env.TG_CHAT_ID !== "none" ? String(env.TG_CHAT_ID) : "";
+  if ((bound && bound !== String(pm.chat.id)) || !/^\d+$/.test(mid || "") || !/^[0-3][0-2][01]$/.test(st || "")) return toast();
+  const [b, s, t] = st;
+  const title = escHtml((String(pm.text || "").split("\n")[0] || "").replace(/^🎬\s*/u, "") || "Серия");
+  const edit = (text, reply_markup) => tgc("editMessageText", { chat_id: pm.chat.id, message_id: pm.message_id, parse_mode: "HTML", text, ...(reply_markup ? { reply_markup } : {}) });
+  if (act === "b" || act === "s") {
+    if (act === "b" && b === "2") return toast("Баннер уже вшит в этот ролик, убрать его кнопкой нельзя.", true);
+    if (act === "s" && s === "2") return toast("У этой серии субтитры вшиты: версии без них нет.", true);
+    const next = act === "b" ? (b === "1" ? (t === "1" ? "0" : "3") : "1") + s + t : b + (s === "1" ? "0" : "1") + t;
+    await toast();
+    return edit(panelText(title, next), panelKeyboard(mid, next));
+  }
+  if (act === "no") {
+    await toast("Отменил");
+    return edit(`✖️ «${title}» не опубликована. Чтобы вернуться, сними 👍 и поставь заново.`);
+  }
+  if (act !== "go") return toast();
+  const who = escHtml([cq.from?.first_name, cq.from?.last_name].filter(Boolean).join(" ") || cq.from?.username || "");
+  await toast("Публикую");
+  await edit(`⏳ Публикую «${title}» в TikTok: ${{ 0: "без баннера", 1: "с баннером WinDrop", 2: "баннер уже в ролике", 3: "без вставки баннера" }[b]}, ${s === "0" ? "без субтитров" : "с субтитрами"}. Обычно 1–3 минуты.${who ? ` (нажал ${who})` : ""}`);
+  const gh = await fetch(`https://api.github.com/repos/${env.GH_REPO}/dispatches`, {
+    method: "POST", headers: ghHeaders(env),
+    body: JSON.stringify({ event_type: "tg_voice_post", client_payload: {
+      panel: true, chat_id: pm.chat.id, thread_id: pm.message_thread_id ?? null, reply_to_id: Number(mid), ack_id: pm.message_id,
+      banner: b === "1" ? "add" : "skip", subs: s !== "0", from_reaction: true,
+    } }),
+  });
+  if (!gh.ok) await edit(`❌ GitHub не принял запуск (${gh.status}). «${title}» не опубликована: сними 👍 и поставь заново.`);
+}
+
 // 👎 на карточке серии в «Описании» = убрать серию: карточку и черновик — из фермы, файлы — в корзину Google Диска.
 // Саму работу делает воркфлоу tg-delete. Срабатывает только на точное сообщение карточки (соседние не трогаем)
 // и только от админа группы.
 async function removeByReaction(mr, env) {
   const mid = Number(mr.message_id);
-  const rel = await fetch(`https://api.github.com/repos/${env.GH_REPO}/releases/tags/voice-staging`, { headers: ghHeaders(env) })
-    .then((r) => (r.ok ? r.json() : null)).catch(() => null);
-  if (!(rel?.assets || []).some((a) => a.name === `msg_${mid}.json`)) return new Response("ok");
+  if (!(await stagedAssets(env)).has(`msg_${mid}.json`)) return new Response("ok");
   const tg = (method, body) =>
     fetch(`https://api.telegram.org/bot${env.TG_BOT_TOKEN}/${method}`, {
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
@@ -200,7 +289,7 @@ export default {
     }
     const update = await req.json().catch(() => ({}));
 
-    // Реакция на карточку серии в «Описании»: 👎 = удалить, 👍 / 🔥 / ❤ и др. = выложить как есть со своей озвучкой
+    // Реакция на карточку серии в «Описании»: 👎 = удалить, 👍 / 🔥 / ❤ и др. = панель публикации (баннер, субтитры)
     const mr = update.message_reaction;
     if (mr && mr.chat && mr.message_id && !mr.user?.is_bot) {
       const bound = env.TG_CHAT_ID && env.TG_CHAT_ID !== "none" ? String(env.TG_CHAT_ID) : "";
@@ -214,66 +303,10 @@ export default {
       const neg = new Set(["👎", "❌", "💩", "🤬", "🤮"]);
       if (added?.type === "emoji" && neg.has(added.emoji)) return new Response("ok");
 
-      // Проверяем за доли секунды, что реакция поставлена именно на карточку серии из voice-staging
-      const rel = await fetch(`https://api.github.com/repos/${env.GH_REPO}/releases/tags/voice-staging`, {
-        headers: {
-          authorization: `Bearer ${env.GH_PAT}`,
-          accept: "application/vnd.github+json",
-          "user-agent": "tiktok-farm-bot",
-        },
-      }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-      const names = new Set((rel?.assets || []).map((a) => a.name));
+      // Только точное сообщение карточки: обычные сообщения чата и соседние карточки не трогаем
       const mid = Number(mr.message_id);
-      if (!names.has(`msg_${mid}.json`) && !names.has(`msg_${mid - 1}.json`) && !names.has(`msg_${mid + 1}.json`)) {
-        return new Response("ok"); // обычное сообщение чата, не карточка серии
-      }
-
-      const tgCall = (method, body) =>
-        fetch(`https://api.telegram.org/bot${env.TG_BOT_TOKEN}/${method}`, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(body),
-        }).then((r) => r.json()).catch(() => ({}));
-
-      const ack = await tgCall("sendMessage", {
-        chat_id: mr.chat.id,
-        text: "⏳ Принял 👍. Проверяю баннер WinDrop, около минуты. Если он есть, опубликую сразу, если нет — спрошу отдельным сообщением.",
-        parse_mode: "HTML",
-        reply_parameters: { message_id: mid, allow_sending_without_reply: true },
-      });
-
-      const gh = await fetch(`https://api.github.com/repos/${env.GH_REPO}/dispatches`, {
-        method: "POST",
-        headers: {
-          authorization: `Bearer ${env.GH_PAT}`,
-          accept: "application/vnd.github+json",
-          "user-agent": "tiktok-farm-bot",
-          "content-type": "application/json",
-        },
-        body: JSON.stringify({
-          event_type: "tg_voice_post",
-          client_payload: {
-            chat_id: mr.chat.id,
-            thread_id: ack?.result?.message_thread_id ?? null,
-            message_id: null,
-            ack_id: ack?.result?.message_id ?? null,
-            reply_to_id: mid,
-            audio_file_id: null,
-            audio_size: 0,
-            from_reaction: true,
-            note: "",
-          },
-        }),
-      });
-      if (!gh.ok && ack?.result?.message_id) {
-        const t = await gh.text();
-        await tgCall("editMessageText", {
-          chat_id: mr.chat.id,
-          message_id: ack.result.message_id,
-          text: `❌ GitHub не принял запуск (${gh.status}): <code>${t.slice(0, 180).replace(/</g, "&lt;")}</code>`,
-          parse_mode: "HTML",
-        });
-      }
+      const assets = await stagedAssets(env);
+      if (assets.has(`msg_${mid}.json`)) await openPanel(mr.chat.id, mid, assets, env);
       return new Response("ok");
     }
 
@@ -286,7 +319,11 @@ export default {
         }).then((r) => r.json()).catch(() => ({}));
       const data = String(cq.data || "");
       const pm = cq.message;
-      // Кнопки «1 — добавить баннер / 2 — без баннера» перед публикацией серии
+      if (data.startsWith("pn:") && pm) {
+        await panelButton(cq, env, tgc);
+        return new Response("ok");
+      }
+      // Кнопки «1 — добавить баннер / 2 — без баннера» — вопрос после ответа голосовым или словом «пост»
       if (data.startsWith("bn:") && pm) {
         const bound = env.TG_CHAT_ID && env.TG_CHAT_ID !== "none" ? String(env.TG_CHAT_ID) : "";
         if (bound && bound !== String(pm.chat.id)) {
@@ -392,7 +429,7 @@ export default {
         "• /drive — проверить папку Google Диска и разобрать новые серии\n" +
         "• /farmhere — в теме другой группы: под видео оттуда спрошу «отправить в ферму?»; /farmoff — отключить\n" +
         "• пришли видео до 20 МБ (или ссылку с Яндекс/Google Диска, Dropbox) — пришлю описание, хештеги и обложку в «Описание»\n" +
-        "• поставь реакцию (👍 / 🔥 / ❤) на карточку серии в «Описании» — сразу выложу в TikTok как есть (если озвучка уже внутри)\n" +
+        "• поставь 👍 на карточку серии в «Описании» — пришлю кнопки: баннер вкл/выкл, субтитры вкл/выкл, «Опубликовать»\n" +
         "• 👎 на карточку — удалю серию из фермы и с Google Диска (файлы 30 дней лежат в корзине Диска)\n" +
         "• или ответь (Reply) голосовым/аудиофайлом — вклею говорящую обложку в начало и опубликую в TikTok"
       );

@@ -15,7 +15,7 @@ PAYLOAD = {"chat_id": CHAT, "thread_id": 4, "reply_to_id": CARD, "ack_id": ACK, 
 
 class Question(unittest.TestCase):
     def setUp(self):
-        self.calls, self.saved, self.published, self.cant_delete = [], {}, [], False
+        self.calls, self.saved, self.published, self.cant_delete, self.inserted = [], {}, [], False, []
 
         def call(method, files=None, **p):
             if method == "deleteMessage" and self.cant_delete:
@@ -24,8 +24,16 @@ class Question(unittest.TestCase):
             return {"message_id": 140}
 
         self.item, self.caption = "town_e05", "Ты бы вышел?\n\n#вэтомгороде #shm_project #WinDrop"
-        staged = lambda *a: {"id": self.item, "posted": False, "video": __file__, "cover": __file__, "caption": self.caption,
-                             "title": "Серия", "caption_msg_id": CARD, "sent_caption": "", "raw_meta": {}}
+        self.known, self.checks = None, 0        # has_banner в карточке; сколько раз искали баннер в ролике
+
+        def staged(reply_to, work, subs=True):
+            self.subs = subs
+            return {"id": self.item, "posted": False, "video": __file__, "cover": __file__, "caption": self.caption, "title": "Серия",
+                    "caption_msg_id": CARD, "sent_caption": "", "raw_meta": {}, "has_banner": self.known}
+
+        def check(v):
+            self.checks += 1
+            return {"banner": self.has_banner}
 
         def publish(video, cover, caption, cover_ms=0, item_id="", ad=True):
             self.published.append(item_id)
@@ -37,8 +45,8 @@ class Question(unittest.TestCase):
                   mock.patch.object(vp.voice_stage, "save_json", self.saved.__setitem__),
                   mock.patch.object(vp.voice_stage, "load_json", lambda n: self.saved.get(n)),
                   mock.patch.object(vp.voice_stage, "mark_staged_posted", lambda *a: None),
-                  mock.patch.object(vp.banner, "check", lambda v: {"banner": self.has_banner}),
-                  mock.patch.object(vp.banner, "insert", lambda *a, **k: {}),
+                  mock.patch.object(vp.banner, "check", check),
+                  mock.patch.object(vp.banner, "insert", lambda *a, **k: self.inserted.append(1) or {}),
                   mock.patch.object(vp.describe, "send_album", lambda *a, **k: {"message_id": 150}),
                   mock.patch.object(vp.describe, "zernio_publish", publish)):
             p.start()
@@ -114,6 +122,99 @@ class Question(unittest.TestCase):
         post = self.answer("skip", note="пост Заходи на WinDrop")
         self.assertTrue(post["ad"])
         self.assertIn("Заходи на WinDrop", post["caption"])
+
+    def go(self, banner="skip", subs=True, **k):
+        """Панель после 👍: выбор уже сделан кнопками."""
+        vp.run_telegram_voice(json.dumps({"panel": True, "chat_id": CHAT, "thread_id": 4, "reply_to_id": CARD, "ack_id": ACK,
+                                          "banner": banner, "subs": subs, "from_reaction": True, **k}))
+        return self.post
+
+    def test_panel_publishes_without_questions(self):
+        self.known = False
+        post = self.go()
+        self.assertEqual((self.published, self.inserted, self.saved, self.checks, self.subs), (["town_e05"], [], {}, 0, True))
+        self.assertFalse(post["ad"])
+        self.assertNotIn("windrop", post["caption"].lower())
+        self.assertFalse([1 for m, _ in self.calls if m == "sendMessage"])
+
+    def test_panel_without_subtitles(self):
+        self.known = False
+        self.go(subs=False)
+        self.assertFalse(self.subs)
+        done = [p for m, p in self.calls if m == "editMessageText"][-1]
+        self.assertEqual(done["message_id"], ACK)
+        self.assertIn("без субтитров", done["text"])
+
+    def test_panel_inserts_banner_once(self):
+        self.known = False
+        post = self.go("add")
+        self.assertEqual((len(self.inserted), post["ad"]), (1, True))
+        self.assertIn("#WinDrop", post["caption"])
+        self.known, self.has_banner = None, True      # баннер уже вшит — второй не вставляем
+        self.go("add")
+        self.assertEqual(len(self.inserted), 1)
+
+    def test_panel_finds_banner_inside(self):
+        """Выбрали «без баннера», а он уже в ролике: это реклама — пометка и #WinDrop остаются."""
+        self.has_banner = True
+        post = self.go("skip")
+        self.assertEqual(self.checks, 1)
+        self.assertTrue(post["ad"])
+        self.assertIn("#WinDrop", post["caption"])
+        self.assertIn("баннер уже был в ролике", [p for m, p in self.calls if m == "editMessageText"][-1]["text"])
+
+
+class Stage(unittest.TestCase):
+    """Карточка хранит обе версии ролика; скачивается та, которую выбрали."""
+    def test_two_versions(self):
+        import tempfile
+        d = tempfile.mkdtemp()
+        f = {n: os.path.join(d, n) for n in ("v.mp4", "n.mp4", "c.jpg")}
+        for n, p in f.items():
+            open(p, "wb").write(n.encode())
+        store = {}
+        vs = vp.voice_stage
+
+        def up(repo, token, rel, name, data, ctype):
+            store[name] = data
+        with mock.patch.dict(os.environ, {"GITHUB_REPOSITORY": "o/r", "GITHUB_TOKEN": "t"}), mock.patch.object(vs, "_ensure_release", lambda *a: {}), \
+                mock.patch.object(vs, "_cleanup_old_assets", lambda *a: None), mock.patch.object(vs, "_upload_asset", up):
+            vs.save_staged([7, 8], "town_e06", f["v.mp4"], f["c.jpg"], "Текст", "Ворота", nosub_path=f["n.mp4"], has_banner=False)
+            vs.save_staged([9], "wi_1", f["v.mp4"], f["c.jpg"], "Текст", "Что если", nosub_path=os.path.join(d, "нет.mp4"), has_banner=True)
+        self.assertEqual(store["town_e06.nosub.mp4"], b"n.mp4")
+        m = json.loads(store["msg_8.json"])
+        self.assertEqual((m["nosub_asset"], m["has_banner"], m["video_asset"]), ("town_e06.nosub.mp4", False, "town_e06.mp4"))
+        self.assertNotIn("nosub_asset", json.loads(store["msg_9.json"]))
+
+        class R:
+            status_code, ok = 200, True
+
+            def __init__(self, body):
+                self.body = body
+
+            def json(self):
+                return self.body
+
+            def raise_for_status(self):
+                pass
+
+            def iter_content(self, n):
+                yield self.body
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                pass
+
+        def get(url, **k):
+            return R(store[url]) if url in store else R({"id": 1, "assets": [{"name": n, "url": n} for n in store]})
+        with mock.patch.dict(os.environ, {"GITHUB_REPOSITORY": "o/r", "GITHUB_TOKEN": "t"}), mock.patch.object(vs.requests, "get", get):
+            a, b = vs.fetch_staged(7, tempfile.mkdtemp()), vs.fetch_staged(7, tempfile.mkdtemp(), subs=False)
+            self.assertEqual((open(a["video"], "rb").read(), open(b["video"], "rb").read()), (b"v.mp4", b"n.mp4"))
+            self.assertIs(a["has_banner"], False)
+            with self.assertRaisesRegex(RuntimeError, "без субтитров"):
+                vs.fetch_staged(9, tempfile.mkdtemp(), subs=False)
 
 
 class Zernio(unittest.TestCase):

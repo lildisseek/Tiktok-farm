@@ -95,6 +95,13 @@ class Farm(unittest.TestCase):
         self.assertIn("публикация отменена", self.report())
         self.assertIn(("editMessageText", 105, "🗑 Серия удалена — публикация отменена."), self.calls)
 
+    def test_removes_subtitle_free_version(self):
+        for m in (103, 104):
+            self.store[f"msg_{m}.json"]["nosub_asset"] = "town_e08.nosub.mp4"
+        self.store["town_e08.nosub.mp4"] = None
+        fd.run(CHAT, 103, 500)
+        self.assertNotIn("town_e08.nosub.mp4", self.store)
+
     def test_dry_changes_nothing(self):
         before = dict(self.store)
         fd.run(CHAT, 101, None, dry=True)

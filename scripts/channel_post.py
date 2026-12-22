@@ -1,7 +1,7 @@
 """Готовые посты канала WinDrop → владельцу в личку бота. Очередь: channel/queue/<id>/{post.json, image.png|jpg}.
 
 Пост — Rich Message (Bot API 10.3): картинка, текст и кнопки внутри самого сообщения, как в канале WinDrop Live.
-post.json: {"title", "quote" (можно <b>), "note" (необязательно),
+post.json: {"title", "lead" — кто и где поймал, "quote" — строки «x… — со ставки … забрал …» (<b>, <br>), "note" — поздравление,
             "game" — вторая кнопка: игра («🎰 Конвейер») или кейс («📦 Кейс «Зуб тигра»»), не название приза, "path" — раздел сайта: "/slot", "/case/cs-tigertooth"}
 """
 import html, json, os, re, shutil, sys, time
@@ -44,6 +44,7 @@ def build(p):
         raise ValueError(f"path: {p['path']}")
     # раздел в мини-приложении: /case/cs-major → go-case__cs-major (так устроены ссылки самого канала)
     app = "go-" + p["path"][1:].replace("/", "__")
+    lead = f"<p>{p['lead']}</p>" if p.get("lead") else ""
     note = f"<p>{p['note']}</p>" if p.get("note") else ""
     play = button("🚀 Играть", BOT + "?start=post", "success")
     where = button(p["game"], BOT + "?startapp=" + app, "primary")
@@ -51,7 +52,7 @@ def build(p):
     between = "</tg-button-row><tg-button-row>" if len(p["game"]) > 16 else ""
     return (
         '<img src="tg://photo?id=card"/>'
-        f"<h3>{p['title']}</h3><blockquote>{p['quote']}</blockquote>{note}"
+        f"<h3>{p['title']}</h3>{lead}<blockquote>{p['quote']}</blockquote>{note}"
         f"<tg-button-row>{play}{between}{where}</tg-button-row>"
         f"<tg-button-row>{button('🛡 Играть на сайте', SITE + '/?go=' + p['path'])}</tg-button-row>"
     )

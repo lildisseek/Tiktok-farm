@@ -32,6 +32,8 @@ class ChannelPost(unittest.TestCase):
         self.assertIn("Bark &amp; Roll", h)
         self.assertNotIn("#", h)
         self.assertNotIn("18+", h)
+        full = cp.build({"title": "T", "lead": "L", "quote": "Q", "note": "N", "game": "x", "path": "/slot"})
+        self.assertIn("<h3>T</h3><p>L</p><blockquote>Q</blockquote><p>N</p>", full)
         self.assertEqual(h.count("<tg-button-row>"), 2)
         self.assertEqual(cp.build({"title": "x", "quote": "x", "game": "📦 Кейс «Зуб тигра»", "path": "/case/a"}).count("<tg-button-row>"), 3)
         self.assertEqual(json.loads((self.ch / "sent.json").read_text()), ["01-a", "02-b"])

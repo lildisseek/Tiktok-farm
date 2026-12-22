@@ -19,3 +19,8 @@ D_ROB=dim(shx=1.46,hipw=.70,ua=1.10,fa=1.12)
 # серия 13
 D_NASH=dim(src=D_MON0,shx=1.22,ua=1.36,fa=1.32,hipz=2.92,th=1.34,sh=1.28,hipw=.58,shz=2.0,neck=2.35,waist=.72)
 D_WOLF=dim(src=D_MON0,shx=1.44,ua=1.75,fa=1.70,hipz=3.20,th=1.49,sh=1.41,hipw=.64,shz=2.2,neck=2.5,waist=.78)
+# серия 14
+D_GOD=dim(src=D_MON0,shx=1.72,ua=1.56,fa=1.50,hipz=2.55,th=1.17,sh=1.08,hipw=.84,shz=2.30,neck=2.55,waist=.80)
+D_NOV=dim(src=D_MON0,shx=1.08,ua=.86,fa=.82,hipz=1.52,th=.64,sh=.58,hipw=.50,shz=1.30,neck=1.45,waist=.55)
+# серия 15
+D_KROT=dim(src=D_MON0,shx=1.50,ua=1.44,fa=1.40,hipz=2.50,th=1.14,sh=1.06,hipw=.74,shz=2.15,neck=2.35,waist=.78)

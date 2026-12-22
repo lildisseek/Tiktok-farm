@@ -194,8 +194,8 @@ class Question(unittest.TestCase):
         self.assertEqual((self.go()["acc"], self.post["caption"]), ("main", "Последний уровень\n\n#8бит #shm_project #WinDrop #Сериал"))
         self.card_acc = "bit8"
         post = self.go()
-        self.assertEqual((post["acc"], post["ad"], post["ai"], post["caption"]), ("bit8", False, False, "Последний уровень\n\n#8бит #8bitanim"))
-        self.assertEqual(self.go("v2")["caption"], "Последний уровень\n\n#8бит #8bitanim #WinDrop")
+        self.assertEqual((post["acc"], post["ad"], post["ai"], post["caption"]), ("bit8", False, False, "Последний уровень\n\n#8бит #8BitStories"))
+        self.assertEqual(self.go("v2")["caption"], "Последний уровень\n\n#8бит #8BitStories #WinDrop")
         self.assertEqual(self.go(account="town")["caption"], "Последний уровень\n\n#8бит #mogglox")
         self.assertEqual(self.go(account="нет такого")["acc"], "bit8")
 
@@ -313,6 +313,15 @@ class Zernio(unittest.TestCase):
     def test_new_account_is_found_by_name(self):
         """id нового аккаунта в config пуст: ищем по нику во всех ключах Zernio; не подключён — понятная ошибка."""
         ta = vp.describe.zernio_target.__globals__
+        with mock.patch.dict(os.environ, {"ZERNIO_API_KEY": "k1", "ZERNIO_API_KEY_2": "k2"}):
+            self.assertEqual(vp.describe.zernio_target(acc="bit8"), ("k2", vp.describe.accounts()["bit8"]["id"]))
+        with mock.patch.dict(os.environ, {"ZERNIO_API_KEY": "k1", "ZERNIO_API_KEY_2": ""}), self.assertRaisesRegex(RuntimeError, "ZERNIO_API_KEY_2"):
+            vp.describe.zernio_target(acc="bit8")
+        cfg = vp.describe.accounts()
+        cfg["bit8"].update(id="", key="")
+        p = mock.patch.dict(ta, {"accounts": lambda: cfg})
+        p.start()
+        self.addCleanup(p.stop)
         have = {"k1": [{"platform": "tiktok", "_id": "1", "username": "shm_project"}], "k2": [{"platform": "instagram", "_id": "2", "username": "8bitanim"}]}
 
         class R:
@@ -335,6 +344,15 @@ class Zernio(unittest.TestCase):
         k = vp.describe.account_key
         self.assertEqual([k("town_e06"), k("bit8_01"), k("gd_1"), k("", "8 бит рыцарь.mp4"), k("", "8-битные истории"), k("", "8bit_story"), k("", "18 бит"), k("", "8 битв")],
                          ["town", "bit8", "main", "bit8", "bit8", "bit8", "main", "main"])
+
+    def test_new_video_tags(self):
+        """Описание нового видео: 8BitAnim — свои хештеги, не больше пяти и без #WinDrop; основной — как раньше."""
+        d = vp.describe
+        ai = ({"description": "Текст", "hashtags": ["#истории", "#страшилки", "#рыцарь"], "cover_frame": 0}, "m")
+        with mock.patch.object(d, "duration", lambda v: 9.), mock.patch.object(d, "transcribe", lambda v: ("", [])), mock.patch.dict(os.environ, {"HASHTAGS": "#SHM_PROJECT #WinDrop #Сериал"}), \
+                mock.patch.object(d, "sample_frames", lambda *a: ([1.], [None])), mock.patch.object(d, "ask_llm", lambda *a: ai):
+            self.assertEqual(d.analyze("v", "", "bit8")[0]["tiktok_text"], "Текст\n\n#8BitStories #8bit #pixelart #истории #страшилки")
+            self.assertEqual(d.analyze("v")[0]["tiktok_text"], "Текст\n\n#shm_project #WinDrop #Сериал #истории #страшилки #рыцарь")
 
     def test_mark(self):
         self.assertEqual(self.kind(ad=False), "none")

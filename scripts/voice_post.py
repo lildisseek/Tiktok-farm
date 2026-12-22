@@ -82,10 +82,6 @@ def ensure_required_tags(caption: str, brand: bool = True, item_id: str = "", ac
     return f"{base}{sep}{' '.join(missing)}".strip()[:2200]
 
 
-def is_town(item_id: str) -> bool:
-    return (item_id or "").startswith("town_")
-
-
 def prepend_voiced_cover(video_path: str, cover_path: str, audio_path: str, out_path: str) -> float:
     """Создаёт вступление из обложки с лёгким наездом и нормализованной озвучкой, склеивает с видео."""
     meta = probe_media(video_path)
@@ -329,7 +325,8 @@ def run_telegram_voice(payload_json: str):
         ]
         if item_id:
             head.append(f"🆔 {tg.esc(item_id)}")
-        if gdrive.enabled() and not (is_town(item_id) and subs and not insert and not audio_id):   # такой ролик на Диске уже лежит
+        same = re.match(r"(town|bit8)_", item_id or "") and subs and not insert and not audio_id      # такой ролик на Диске уже лежит
+        if gdrive.enabled() and not same:
             try:
                 dname = gdrive.output_name(item_id or "", title, (" (озвучено)" if audio_id else "") + (" с баннером" if insert else "") + ("" if subs else " без субтитров"))
                 dres = gdrive.upload(final_video, gdrive.folder_for(dname, item_id or ""), dname, caption)

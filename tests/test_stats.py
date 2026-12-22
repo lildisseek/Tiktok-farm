@@ -93,7 +93,7 @@ class Accounts(unittest.TestCase):
             if p.get("metricType"):
                 return {"metrics": {"follower_count": {"values": [{"date": "2026-12-22", "value": 1}, {"date": "2026-12-23", "value": 3}]}}}
             return {"metrics": {"follower_count": {"total": 3}, "likes_count": {"total": 64}, "video_count": {"total": 2}}}
-        env = {"TT_REFRESH_TOKEN": "r"} if slot_ok else {}
+        env = {"ZERNIO_API_KEY": "k1", "ZERNIO_API_KEY_2": "k2", **({"TT_REFRESH_TOKEN": "r"} if slot_ok else {})}
         with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(st, "refresh", lambda r: {"access_token": "a"}), \
                 mock.patch.object(st, "user_info", lambda a: ({"open_id": "o", "display_name": "SHM_PROJECT", "follower_count": 5, "likes_count": 6, "video_count": 7}, True)), \
                 mock.patch.object(st, "videos", lambda a, pages=3: [vid(1, 1, 1)]), mock.patch.object(st, "zernio", z), \
@@ -102,7 +102,15 @@ class Accounts(unittest.TestCase):
             return st.accounts("2026-12-23", self.problems)
 
     def test_second_channel_comes_without_a_token(self):
-        a, b = self.get()
+        keys = []
+
+        def z(path, api_key="", **p):
+            keys.append((p["accountId"], api_key))
+            return {"metrics": {}} if p.get("metricType") else {"metrics": {"follower_count": {"total": 3}, "likes_count": {"total": 64}, "video_count": {"total": 2}}}
+        self.assertEqual([x["name"] for x in self.get(zernio=z)], ["SHM_PROJECT", "Mogg City", "8BitAnim"])
+        ids = {v["id"]: k for k, v in st.tt_accounts.accounts().items()}
+        self.assertEqual({(ids[i], k) for i, k in keys}, {("town", "k1"), ("bit8", "k2")})      # у каждого аккаунта свой ключ Zernio
+        a, b, _ = self.get()
         self.assertEqual((a["name"], a["url"], a["followers"]), ("SHM_PROJECT", "https://www.tiktok.com/@shm_project", 5))
         self.assertEqual((b["name"], b["url"], b["followers"], b["likes"], b["videos"]), ("Mogg City", "https://www.tiktok.com/@mogglox", 3, 64, 2))
         self.assertEqual(b["before"]["followers"], 1)
@@ -126,6 +134,14 @@ class Accounts(unittest.TestCase):
         got = self.get(zernio=z)
         self.assertEqual([a["name"] for a in got], ["SHM_PROJECT"])
         self.assertIn("Mogg City", self.problems[0])
+
+    def test_channel_without_videos(self):
+        def boom(u):
+            raise RuntimeError("This account does not have any videos posted")
+        got = self.get(public=boom, zernio=lambda path, **p: {"posts": []} if path == "analytics" else {"metrics": {"follower_count": {"total": 0}}})
+        self.assertEqual((got[2]["vids"], self.problems), ([], []))
+        body, _ = st.videos_html(got, {}, {}, "2026-12-23", NOW, True, [])
+        self.assertIn("8BitAnim", body)
 
 
 if __name__ == "__main__":

@@ -179,13 +179,15 @@ def accounts(today, problems, pages=3):
     done = {a["name"].lower() for a in out}
     for k, a in tt_accounts.accounts().items():
         if a["name"].lower() not in done:
-            if not a.get("id"):                 # новый аккаунт: id узнаём по нику, пока не подключён — молча пропускаем
-                try:
-                    key, zid = tt_accounts.zernio_target(acc=k)
-                    a = {**a, "id": zid, "api_key": key}
-                except Exception as e:  # noqa: BLE001
+            try:                                # у каждого аккаунта свой ключ Zernio; id нового узнаём по нику
+                key, zid = tt_accounts.zernio_target(acc=k)
+            except Exception as e:  # noqa: BLE001
+                if a.get("id"):
+                    problems.append(f"⚠️ {tg.esc(a['name'])}: {tg.esc(e)}")
+                else:                           # ещё не подключён — появится в таблице сам
                     print(f"{a['name']}: {e}")
-                    continue
+                continue
+            a = {**a, "id": zid, "api_key": key}
             try:
                 out.append(account_public(a, today, problems))
             except Exception as e:  # noqa: BLE001 — второй канал не должен ронять статистику первого

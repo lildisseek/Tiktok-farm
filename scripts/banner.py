@@ -55,9 +55,9 @@ _orb = cv2.ORB_create(nfeatures=1500)
 
 def _refs():
     out = []
-    bw = int(W_AN * 0.92)                                      # баннер в ролике — 92 % ширины кадра
-    for b in BANNERS:
-        for fr in _frames(b, 0.85, bw, alpha=True):
+    for b, step, bw in [(b, 0.85, int(W_AN * 0.92)) for b in SETS["old"]] + [(b, 0.4, W_AN) for b in SETS["v2"] + SETS["new"]]:
+        # старый баннер в ролике — 92 % ширины кадра, вертикальные — во весь кадр
+        for fr in _frames(b, step, bw, alpha=True):
             a = fr[..., 3]
             g = cv2.cvtColor((fr[..., :3].astype(np.float32) * (a[..., None] / 255.0)).astype(np.uint8), cv2.COLOR_RGB2GRAY)
             kp, des = _orb.detectAndCompute(g, (a > 128).astype(np.uint8) * 255)

@@ -28,19 +28,25 @@ def account(item_id: str = "", acc: str | None = None) -> dict:
     return accounts()[acc or account_key(item_id)]
 
 
+def tag_of(a: dict) -> str:
+    """Главный хештег аккаунта без решётки: #shm_project, #mogglox, #8BitStories."""
+    return a.get("tag") or a["username"]
+
+
 def retag(text: str, item_id: str = "", acc: str | None = None) -> str:
     """Подпись под свой аккаунт: хештег или упоминание другого аккаунта меняем на свой, повтор хештега убираем."""
     all_, key = accounts(), acc or account_key(item_id)
-    me = all_[key]["username"]
+    me = all_[key]
     for k, a in all_.items():
         if k != key:
-            text = re.sub(rf"(?<![\w])([#@]?){re.escape(a['username'])}(?!\w)", lambda m: m[1] + me, text or "", flags=re.I)
+            for w in {a["username"], tag_of(a)}:
+                text = re.sub(rf"(?<![\w])([#@]?){re.escape(w)}(?!\w)", lambda m: "#" + tag_of(me) if m[1] == "#" else m[1] + me["username"], text or "", flags=re.I)
     seen = []
 
     def once(m):
         seen.append(1)
         return m[0] if len(seen) == 1 else ""
-    return re.sub(rf"[ \t]*#{re.escape(me)}(?!\w)", once, text or "", flags=re.I)
+    return re.sub(rf"[ \t]*#{re.escape(tag_of(me))}(?!\w)", once, text or "", flags=re.I)
 
 
 ZERNIO_KEYS = ("ZERNIO_API_KEY", "ZERNIO_API_KEY_2", "ZERNIO_API_KEY_3")
@@ -62,7 +68,10 @@ def zernio_target(item_id: str = "", acc: str | None = None) -> tuple[str, str]:
     var = {"main": "ZERNIO_ACCOUNT_ID", "town": "ZERNIO_ACCOUNT_ID_TOWN"}.get(key)
     env = (os.environ.get(var) or "").strip() if var else ""
     if env or a.get("id"):
-        return dict(have).get(a.get("key") or "ZERNIO_API_KEY") or have[0][1], env or a["id"]
+        name = a.get("key") or "ZERNIO_API_KEY"
+        if name not in dict(have):
+            raise RuntimeError(f"нет секрета {name} — в нём ключ Zernio для @{a['username']}")
+        return dict(have)[name], env or a["id"]
     for _, v in have:
         r = requests.get(f"{zernio_base()}/accounts", headers={"Authorization": f"Bearer {v}"}, timeout=30)
         if not r.ok:

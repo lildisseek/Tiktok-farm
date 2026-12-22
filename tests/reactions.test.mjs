@@ -103,7 +103,7 @@ test("в панели — свой аккаунт и свой хештег: Mogg
   const cfg = JSON.parse(readFileSync(new URL("../config/tiktok-accounts.json", import.meta.url), "utf8"));
   const src = readFileSync(new URL("../bot/worker.js", import.meta.url), "utf8");
   const PANEL_ACC = new Function("return " + src.match(/const PANEL_ACC = (\[[\s\S]*?\n\]);/)[1])();
-  assert.deepEqual(PANEL_ACC.map((a) => [a.key, a.name, a.tag, a.clean, a.ai === "1"]), Object.entries(cfg).filter(([, v]) => v.username).map(([k, v]) => [k, v.name, "#" + v.username, v.clean, v.ai]));
+  assert.deepEqual(PANEL_ACC.map((a) => [a.key, a.name, a.tag, a.clean, a.ai === "1"]), Object.entries(cfg).filter(([, v]) => v.username).map(([k, v]) => [k, v.name, "#" + (v.tag || v.username), v.clean, v.ai]));
   const town = (await panel()).text, main = (await panel({ card: { id: "gd_1", title: "Свидетель", has_banner: false } })).text;
   assert.ok(town.includes(cfg.town.name) && town.includes("#" + cfg.town.username) && town.includes("без #WinDrop"));
   assert.doesNotMatch(town, /shm/i);
@@ -138,14 +138,15 @@ test("баннер включён только один: второй выклю
 });
 test("аккаунт меняется кнопкой по кругу вместе с хештегом и пометками и уходит в публикацию", async () => {
   let r = await press(btn((await panel()).kb, /Аккаунт: Mogg City/).callback_data);
-  assert.match(r.text, /Выйдет в <b>8bitanim<\/b>.*Хештег #8bitanim, без #WinDrop/s);
+  assert.match(r.text, /Выйдет в <b>8BitAnim<\/b>.*Хештег #8BitStories, без #WinDrop/s);
   assert.equal((await press(btn(r.kb, /Опубликовать/).callback_data)).sent[0].client_payload.account, "bit8");
   r = await press(btn(r.kb, /Аккаунт/).callback_data);
   assert.match(r.text, /Выйдет в <b>SHM_PROJECT<\/b>.*с пометкой «создано ИИ»\. Хештеги #shm_project #WinDrop/s);
   r = await press(btn(r.kb, /Аккаунт/).callback_data);
   assert.match(r.text, /Mogg City/);
   const p = await panel({ card: { id: "tg_77", title: "Последний уровень", account: "bit8", has_banner: false } });
-  assert.match(p.text, /8bitanim/);
+  assert.match(p.text, /8BitAnim/);
+  assert.match((await panel({ card: { id: "bit8_x15", title: "Дракон", has_banner: false } })).text, /8BitAnim/);
   assert.match(p.text, /без пометки «создано ИИ»/);
 });
 test("«Опубликовать» отправляет выбранное и убирает кнопки", async () => {

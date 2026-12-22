@@ -25,11 +25,13 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 
 import requests
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageStat
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gdrive  # noqa: E402
 import tg  # noqa: E402
 import voice_stage  # noqa: E402
 from tt_accounts import account, account_key, accounts, retag, zernio_base, zernio_target  # noqa: E402,F401
@@ -40,6 +42,7 @@ CF_URL = "https://api.cloudflare.com/client/v4/accounts/{acc}/ai/v1/chat/complet
 CF_MODELS = ["@cf/meta/llama-4-scout-17b-16e-instruct", "@cf/google/gemma-4-26b-a4b-it",
              "@cf/mistralai/mistral-small-3.1-24b-instruct"]
 N_FRAMES = 8
+BIT8_HINT = "Рубрика «8-бит истории» (аккаунт 8BitAnim): пиксельная графика, рассказанная история. Рубрику не меняй, в series — «8-бит истории · <название>». "
 W, H = 1080, 1920
 
 SYSTEM = """Ты редактор TikTok-аккаунта SHM_PROJECT с короткими 2D-анимационными роликами.
@@ -308,7 +311,7 @@ def send_result(chat, thread, cover, head_lines, tiktok_text):
     return m
 
 
-def analyze(video, note=""):
+def analyze(video, note="", acc="main"):
     dur = duration(video)
     transcript, words = transcribe(video)
     times, frames = sample_frames(video, dur, words)
@@ -328,7 +331,11 @@ def analyze(video, note=""):
     # Кадр с обложки берём в полном размере.
     data["cover_frame"] = idx
     data["cover_sec"] = times[idx]
-    tags = norm_tags(account()["tags"], (os.environ.get("HASHTAGS") or "").split(), data.get("hashtags") or [])
+    a = accounts()[acc]
+    if a.get("clean"):                       # Mogg City, 8BitAnim: #WinDrop допишет публикация с баннером; TikTok принимает до 5 хештегов
+        tags = norm_tags([t for t in a["tags"] if "windrop" not in t.lower()], a.get("extra") or [], data.get("hashtags") or [], limit=5)
+    else:
+        tags = norm_tags(a["tags"], (os.environ.get("HASHTAGS") or "").split(), data.get("hashtags") or [])
     data["tiktok_text"] = post_text(str(data.get("description") or ""), tags)
     data["model"] = model
     return data, frames[idx]
@@ -575,14 +582,11 @@ def run_telegram(payload_json: str):
             video = download_url(p["url"], os.path.join(work, "in.mp4"))
         else:
             video = download_video(p["file_id"], int(p.get("file_size") or 0), os.path.join(work, "in.mp4"))
-        data, frame = analyze(video, clean_note)
-        # «8 бит» в имени файла, подписи или рубрике — видео для 8bitanim; остальное, присланное сюда, — для основного. Сменить можно на панели
-        acc = account_key("", " ".join(str(x or "") for x in (p.get("file_name"), raw_note, data.get("series"), data.get("title"))))
-        if acc != "main":
-            data["tiktok_text"] = retag(data["tiktok_text"], acc=acc)
-            head_acc = f"👤 Аккаунт: {accounts()[acc]['name']}"
-        else:
-            head_acc = ""
+        # Аккаунт: у темы «Maker.GPT analytics» — 8BitAnim; «8 бит» в имени файла или подписи — тоже он; остальное — основной. Сменить можно на панели
+        acc = p.get("account") if p.get("account") in accounts() else account_key("", f"{p.get('file_name') or ''} {raw_note}")
+        hint = BIT8_HINT + clean_note if acc == "bit8" else clean_note
+        data, frame = analyze(video, hint, acc)
+        head_acc = f"👤 Аккаунт: {accounts()[acc]['name']}" if acc != "main" else ""
         cover = make_cover(frame, str(data.get("title") or ""), os.path.join(work, "cover.jpg"))
         head = [f"🎬 <b>{tg.esc(str(data.get('title') or '').replace('|', ' '))}</b>"]
         if data.get("series"):
@@ -610,25 +614,34 @@ def run_telegram(payload_json: str):
             except Exception as ze:  # noqa: BLE001
                 head.append(f"⚠️ Автопостинг Zernio не прошёл: <code>{tg.esc(str(ze)[:200])}</code>")
         else:
+            item_id = (f"bit8_{'x' if external else ''}{p.get('message_id') or int(time.time())}" if acc == "bit8" else
+                       f"tgx_{p.get('message_id')}" if external else f"tg_{p.get('message_id') or int(time.time())}")
+            if accounts()[acc].get("folder") and gdrive.enabled():      # 8-бит истории сразу кладём в свою папку на Диске
+                try:
+                    dn = gdrive.output_name(item_id, str(data.get("title") or "").replace("|", " "))
+                    dr = gdrive.upload(video, accounts()[acc]["folder"], dn, data["tiktok_text"])
+                    head.append(f'📁 <a href="{tg.esc(dr["url"])}">Google Диск · {tg.esc(accounts()[acc]["folder"])}</a>')
+                except Exception as de:  # noqa: BLE001 — Диск не должен ломать карточку
+                    log(f"Google Диск: {de}")
             head.append("🎙 <b>В TikTok:</b> поставь 👍 — появятся кнопки публикации (если озвучка уже есть), или ответь голосовым для говорящей обложки")
         if external:
             # в ферму — с самим видео (в группе фермы его нет), в исходную тему — обложка и текст
             m = send_album(out_chat, out_thread, video, cover, head, data["tiktok_text"])
             ext_head = [h for h in head if not h.startswith(("🎙", "📥", "🎞"))]
-            ext_m = send_result(chat, src_thread, cover, ext_head, data["tiktok_text"])
+            # Из темы, откуда видео идут без вопроса, ответ — одной строкой, без обложки и текста
+            ext_m = None if p.get("quiet") else send_result(chat, src_thread, cover, ext_head, data["tiktok_text"])
         else:
             m = send_album(chat, out_thread, video, cover, head, data["tiktok_text"]) if p.get("url") else send_result(chat, out_thread, cover, head, data["tiktok_text"])
         if not want_post:
             try:
-                item_id = (f"tgx_{p.get('message_id')}" if external else f"tg_{p.get('message_id') or m['message_id']}")
                 voice_stage.save_staged(m.get("_all_ids") or [m["message_id"]], item_id, video, cover,
                                         data["tiktok_text"], str(data.get("title") or "").replace("|", " "),
                                         caption_msg_id=m["message_id"], sent_caption=m.get("_sent_caption") or "", account=acc)
             except Exception as se:  # noqa: BLE001
                 log(f"voice_stage: {se}")
         if ack and external:
-            tg.edit_text(chat, ack, f'✅ Готово{post_note}: <a href="{tg.msg_link(chat, src_thread, ext_m["message_id"])}">текст, хештеги и обложка</a> · '
-                                    f'<a href="{tg.msg_link(out_chat, out_thread, m["message_id"])}">карточка в ферме</a>')
+            back = f'<a href="{tg.msg_link(chat, src_thread, ext_m["message_id"])}">текст, хештеги и обложка</a> · ' if ext_m else ""
+            tg.edit_text(chat, ack, f'✅ Готово{post_note}: {back}<a href="{tg.msg_link(out_chat, out_thread, m["message_id"])}">карточка в ферме</a>')
         elif ack:
             tg.edit_text(chat, ack, f'✅ Готово{post_note}: <a href="{tg.msg_link(chat, out_thread, m["message_id"])}">описание и обложка</a>')
         log(json.dumps({k: v for k, v in data.items() if k != "tiktok_text"}, ensure_ascii=False))

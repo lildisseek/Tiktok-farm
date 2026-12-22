@@ -30,7 +30,16 @@ function videoLink(m) {
 }
 
 // Внешние темы (другие группы): видео оттуда можно кнопкой отправить в ферму.
-// Список хранится в репозитории: bot/sources.json — [{chat_id, thread_id, forum, title}]. Подключение — /farmhere.
+// Список хранится в репозитории: bot/sources.json — [{chat_id, thread_id, forum, title, topic, auto, account}]. Подключение — /farmhere.
+// auto — видео идут в ферму сразу, без вопроса; account — аккаунт для них. «/farmhere 8bit» включает и то и другое.
+// Тема «Maker.GPT analytics» и видео, присланные или пересланные от него, — 8-бит истории: тоже сразу и в аккаунт 8BitAnim.
+const AUTO_NAME = /maker[\s._-]*(dot)?[\s._-]*gpt|gpt[\s._-]*(analyt|аналит)/i;
+const topicName = (m) => m.reply_to_message?.forum_topic_created?.name || m.forum_topic_created?.name || "";
+function cameFrom(m) {
+  const o = m.forward_origin || {};
+  const who = (x) => (x ? [x.title, x.first_name, x.last_name, x.username].filter(Boolean).join(" ") : "");
+  return [topicName(m), who(m.sender_chat), who(m.from), who(o.sender_user), o.sender_user_name, who(o.sender_chat), who(o.chat)].filter(Boolean).join(" | ");
+}
 let SRC_CACHE = { at: 0, list: null, sha: null };
 const ghHeaders = (env) => ({
   authorization: `Bearer ${env.GH_PAT}`, accept: "application/vnd.github+json",
@@ -89,7 +98,7 @@ async function stagedAssets(env) {
 const PANEL_ACC = [                                                        // как в config/tiktok-accounts.json
   { key: "main", name: "SHM_PROJECT", tag: "#shm_project", clean: false, ai: "1" },
   { key: "town", name: "Mogg City", tag: "#mogglox", clean: true, ai: "0" },
-  { key: "bit8", name: "8bitanim", tag: "#8bitanim", clean: true, ai: "0" },
+  { key: "bit8", name: "8BitAnim", tag: "#8BitStories", clean: true, ai: "0" },
 ];
 const PANEL_BAN = { 5: { act: "v", kind: "v2", name: "Новый баннер V2" }, 4: { act: "n", kind: "new", name: "Новый баннер" }, 1: { act: "o", kind: "old", name: "Старый баннер" } };
 function bannerWords(b) {
@@ -452,7 +461,7 @@ export default {
         "• /statvideo — таблица по последним видео: просмотры, лайки, комменты, репосты\n" +
         "• /recheck — заменил видео на Диске? разберу новую версию; /recheck Свидетель 1 — переслать заново\n" +
         "• /drive — проверить папку Google Диска и разобрать новые серии\n" +
-        "• /farmhere — в теме другой группы: под видео оттуда спрошу «отправить в ферму?»; /farmoff — отключить\n" +
+        "• /farmhere — в теме другой группы: под видео оттуда спрошу «отправить в ферму?»; /farmhere 8bit — забирать сразу в 8BitAnim; /farmoff — отключить\n" +
         "• пришли видео до 20 МБ (или ссылку с Яндекс/Google Диска, Dropbox) — пришлю описание, хештеги и обложку в «Описание»\n" +
         "• поставь 👍 на карточку серии в «Описании» — пришлю кнопки: три баннера, субтитры, пометка «создано ИИ», аккаунт, «Опубликовать»\n" +
         "• 👎 на карточку — удалю серию из фермы и с Google Диска (файлы 30 дней лежат в корзине Диска)\n" +
@@ -488,18 +497,45 @@ export default {
       const thread = m.message_thread_id ?? null;
       const rest = cur.list.filter((x) => !(String(x.chat_id) === chatId && String(x.thread_id ?? "") === String(thread ?? "")));
       const on = cmd === "/farmhere";
-      const list = on ? [...rest, { chat_id: m.chat.id, thread_id: thread, forum: !!m.chat.is_forum, title: m.chat.title || "" }] : rest;
+      const arg = text.split(/\s+/).slice(1).join(" "), topic = topicName(m);
+      const bit8 = /8[\s_-]*(бит|bit)/i.test(arg) || AUTO_NAME.test(topic);
+      const auto = bit8 || /сразу|auto|без вопрос/i.test(arg);
+      const list = on ? [...rest, { chat_id: m.chat.id, thread_id: thread, forum: !!m.chat.is_forum, title: m.chat.title || "", ...(topic ? { topic } : {}),
+        ...(auto ? { auto } : {}), ...(bit8 ? { account: "bit8" } : {}) }] : rest;
       const ok = await saveSources(env, list, cur.sha, `bot: ${on ? "подключена" : "отключена"} тема ${m.chat.title || chatId}${thread ? "/" + thread : ""}`);
-      await reply(!ok ? "❌ Не смог сохранить настройку (GitHub)." : on
-        ? "✅ Тема подключена к ферме. Под каждым видео здесь я спрошу «отправить в ферму?» — по «✅» сделаю текст, хештеги и обложку.\nВажно: сделай меня админом группы, иначе Телеграм не показывает мне чужие сообщения. Отключить — /farmoff."
+      await reply(!ok ? "❌ Не смог сохранить настройку (GitHub)." : on && auto
+        ? `✅ Тема подключена. Видео отсюда идут в ферму сразу, без вопроса${bit8 ? ": это 8-бит истории, аккаунт 8BitAnim, папка 8BitStories" : ""}.\nВажно: сделай меня админом группы, иначе Телеграм не показывает мне чужие сообщения. Отключить — /farmoff.`
+        : on ? "✅ Тема подключена к ферме. Под каждым видео здесь я спрошу «отправить в ферму?» — по «✅» сделаю текст, хештеги и обложку.\nВажно: сделай меня админом группы, иначе Телеграм не показывает мне чужие сообщения. Отключить — /farmoff."
         : "Тема отключена от фермы.");
       return new Response("ok");
     } else if (bound && bound !== chatId) {
-      // Внешняя тема: на видео — вопрос с кнопками. Остальное в чужих чатах игнорируем.
-      if (m.from?.is_bot) return new Response("ok");
+      // Внешняя тема: на видео — вопрос с кнопками, а из «Maker.GPT analytics» — сразу в ферму. Остальное в чужих чатах игнорируем.
       const doc = m.document && /^video\//.test(m.document.mime_type || "") ? m.document : null;
-      if (!(m.video || doc || m.animation || videoLink(m))) return new Response("ok");
-      if (!isSource((await loadSources(env)).list, chatId, m.message_thread_id)) return new Response("ok");
+      const media = m.video || doc || m.animation, link = media ? null : videoLink(m);
+      if (!media && !link) return new Response("ok");
+      const list = (await loadSources(env)).list;
+      const src = list.find((x) => isSource([x], chatId, m.message_thread_id));
+      const named = list.some((x) => String(x.chat_id) === chatId) && AUTO_NAME.test(cameFrom(m));
+      if (src?.auto || named) {
+        const size = media ? media.file_size || 0 : 0;
+        if (size > BOT_API_LIMIT && env.BIG_FILES !== "1") {
+          await reply("⚠️ Видео больше 20 МБ, такое Телеграм ботам скачивать не даёт. Пришли сюда ссылку на него с Google или Яндекс Диска — заберу так же, без вопроса.");
+          return new Response("ok");
+        }
+        const account = named ? "bit8" : src.account;
+        const ack = await reply(`⏳ Забрал в ферму${account === "bit8" ? " (8BitAnim)" : ""}.`);
+        const note = media ? m.caption || "" : (m.text || m.caption || "").replace(link.raw, " ").replace(/\s+/g, " ").trim();
+        const gh = await fetch(`https://api.github.com/repos/${env.GH_REPO}/dispatches`, {
+          method: "POST", headers: ghHeaders(env),
+          body: JSON.stringify({ event_type: "tg_video", client_payload: {                 // не больше 10 полей
+            ...base, note: note.slice(0, 300), ack_id: ack?.result?.message_id ?? null, external: true, quiet: true, ...(account ? { account } : {}),
+            ...(media ? { file_id: media.file_id, file_size: size } : { url: link.url }),
+          } }),
+        });
+        if (!gh.ok) await reply(`❌ GitHub не принял запуск (${gh.status}), видео в ферму не ушло.`);
+        return new Response("ok");
+      }
+      if (m.from?.is_bot || !src) return new Response("ok");
       await tg("sendMessage", {
         chat_id: m.chat.id, message_thread_id: m.message_thread_id,
         text: "🎬 Отправить это видео в ферму? Сделаю текст для TikTok, хештеги и обложку.",

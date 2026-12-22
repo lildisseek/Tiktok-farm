@@ -270,14 +270,12 @@ def sync_folder(folder_ref: str, max_items: int = 3, payload_json: str = ""):
             hint = f"Файл с Google Диска: {rel_label}"
             if ffolder:
                 hint = f"Папка сериала: {ffolder} | Имя файла: {fname}"
-            data, frame = describe.analyze(local_video, hint)
+            # Папка 8BitStories (или «8 бит» в имени) — аккаунт 8BitAnim, остальное — основной
+            acc = describe.account_key("", f"{ffolder} {fname}")
+            data, frame = describe.analyze(local_video, (describe.BIT8_HINT if acc == "bit8" else "") + hint, acc)
             cover = describe.make_cover(frame, str(data.get("title") or ""), os.path.join(work, "cover.jpg"))
 
             title_clean = str(data.get("title") or fname).replace("|", " ").strip()
-            # Папка 8BitStories (или «8 бит» в имени и рубрике) — аккаунт 8bitanim, остальное — основной
-            acc = describe.account_key("", f"{ffolder} {fname} {data.get('series') or ''}")
-            if acc != "main":
-                data["tiktok_text"] = describe.retag(data["tiktok_text"], acc=acc)
             head = [f"🎬 <b>{tg.esc(title_clean)}</b>"]
             if item.get("replaced"):
                 head.insert(0, "🔁 <b>Новая версия</b> — файл заменён на Диске")

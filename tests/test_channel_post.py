@@ -46,6 +46,13 @@ class ChannelPost(unittest.TestCase):
         code, _ = self.go(True, [RuntimeError("x"), {}])
         self.assertEqual((code, [p.name for p in (self.ch / "queue").iterdir()]), (1, ["01-a"]))
 
+    def test_raw_without_image(self):
+        (self.ch / "queue/01-a/post.json").write_text(json.dumps({"raw": "<p>:win: A</p>"}))
+        (self.ch / "queue/01-a/image.png").unlink()
+        code, a = self.go(True)
+        self.assertEqual(code, 0)
+        self.assertIn("tg-emoji", json.loads(a.call_args_list[0].args[1]["rich_message"])["html"])
+
     def test_bad_path_stays(self):
         (self.ch / "queue/01-a/post.json").write_text(json.dumps({"title": "x", "quote": "x", "game": "x", "path": "https://evil"}))
         code, a = self.go(True)

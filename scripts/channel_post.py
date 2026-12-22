@@ -67,7 +67,11 @@ def build(p):
 
 
 def send(folder, chat):
-    content = build(load(folder / "post.json", {}))
+    post = load(folder / "post.json", {})
+    if post.get("raw"):  # служебное сообщение владельцу (варианты на выбор): готовый HTML без картинки и кнопок
+        api("sendRichMessage", {"chat_id": chat, "rich_message": json.dumps({"html": emoji(post["raw"]), "skip_entity_detection": True}, ensure_ascii=False)})
+        return
+    content = build(post)
     image = next((folder / n for n in ("image.png", "image.jpg") if (folder / n).exists()), None)
     if not image:
         raise RuntimeError("нет image.png или image.jpg")

@@ -1,0 +1,30 @@
+name: tg-emoji-set
+
+# Состав набора эмодзи Телеграма: id и лист-превью в ветку emoji-preview. Запуск руками.
+on:
+  workflow_dispatch:
+    inputs:
+      name:
+        description: "Имя набора из ссылки t.me/addemoji/<имя>"
+        default: WinDrop
+
+permissions:
+  contents: write
+
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q requests==2.32.5 pillow
+      - run: python3 scripts/emoji_set.py "$NAME" /tmp/set
+        env:
+          NAME: ${{ inputs.name }}
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+      - run: |
+          mkdir /tmp/b && cd /tmp/b && git init -q && cp /tmp/set/sheet.jpg /tmp/set/set.json . && git add .
+          git -c user.name=farm-bot -c user.email=farm-bot@users.noreply.github.com commit -qm "превью набора"
+          git push -qf "https://x-access-token:${GH}@github.com/${GITHUB_REPOSITORY}" HEAD:refs/heads/emoji-preview
+        env:
+          GH: ${{ secrets.GITHUB_TOKEN }}

@@ -1,0 +1,154 @@
+[
+ {
+  "file": "01",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] В этом городе..."
+ },
+ {
+  "file": "02",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] ...нельзя танцевать монстру в ответ. [deadpan] Один ответ — и он вдвое больше."
+ },
+ {
+  "file": "03",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[serious] А если на него смотреть, ноги начинают сами."
+ },
+ {
+  "file": "04",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Сначала он жил в банке из-под огурцов. [amused] Потом на свадьбе ему ответил дядя Гена."
+ },
+ {
+  "file": "05",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[amused] За ним — вся свадьба. [storytelling] Новую банку варили всем городом. [serious] Ещё один ответ — и она лопнет."
+ },
+ {
+  "file": "06",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[deadpan] Теперь у всех козырёк до носа. Шнурки двойным узлом. Мама затягивает мои сама. [serious] «Глаза в пол», — говорит."
+ },
+ {
+  "file": "07",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] На него больше никто не смотрит. [serious] И он танцует всё сильнее."
+ },
+ {
+  "file": "08",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[serious] Во вторник он топнул так, что упала водонапорная башня. [sad] На маму."
+ },
+ {
+  "file": "09",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[worried] Мама жива. Я слышал, как она там считает до ста. Башню толкали сорок человек. [deadpan] Кран сломался. [serious] Сдвинули на палец."
+ },
+ {
+  "file": "10",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[serious] В этом городе растёт только одно."
+ },
+ {
+  "file": "11",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[determined] Я снял кепку. И показал ему на башню. [serious] Он кивнул. Как будто давно ждал. [determined] Я развязал шнурки."
+ },
+ {
+  "file": "12",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[excited] Вдвое! Банка лопнула. Он перешагнул через школу... [amazed] и поднял башню двумя пальцами."
+ },
+ {
+  "file": "13",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[amused] «Девяносто девять», — сказала мама."
+ },
+ {
+  "file": "14",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[excited] Весь город кричал «ура». Без козырьков. Четыре тысячи человек, и все смотрели на него. [serious] Вот зачем он топал."
+ },
+ {
+  "file": "15",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[deadpan] Первым ответил дядя Гена. Ну конечно. Вдвое. Потом мэр. Вдвое. Потом вся моя школа."
+ },
+ {
+  "file": "16",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Теперь он выше облаков. Там темно и никого нет. Только Луна."
+ },
+ {
+  "file": "17",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[whispers] Вчера она станцевала ему первой."
+ },
+ {
+  "file": "18",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[serious] Правило он знает. Оно же про него. [deadpan] Но ноги начали сами."
+ },
+ {
+  "file": "19",
+  "voice": [
+   "5vojJLIWK7eVoz7adG2A"
+  ],
+  "model": "eleven_v4",
+  "text": "[whispers] Сегодня Луна вдвое больше."
+ }
+]

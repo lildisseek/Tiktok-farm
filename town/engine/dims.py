@@ -26,3 +26,7 @@ D_NOV=dim(src=D_MON0,shx=1.08,ua=.86,fa=.82,hipz=1.52,th=.64,sh=.58,hipw=.50,shz
 D_KROT=dim(src=D_MON0,shx=1.50,ua=1.44,fa=1.40,hipz=2.50,th=1.14,sh=1.06,hipw=.74,shz=2.15,neck=2.35,waist=.78)
 
 D_HUD=dim(src=D_MON0,shx=.66,ua=1.34,fa=1.30,hipz=2.90,th=1.34,sh=1.28,hipw=.34,shz=1.80,neck=2.20,waist=.70)      # 17: худой регистратор
+# серия 18: монстры из-под кровати
+D_TAP=dim(src=D_MON0,shx=1.12,ua=1.04,fa=1.00,hipz=1.72,th=.76,sh=.70,hipw=.56,shz=1.55,neck=1.72,waist=.62)      # мой: пушистый, в ночном колпаке
+D_HOM=dim(src=D_MON0,shx=1.10,ua=.92,fa=.88,hipz=1.50,th=.64,sh=.60,hipw=.54,shz=1.45,neck=1.60,waist=.58)       # Тимкин: с хомяка
+D_BOR=dim(src=D_MON0,shx=1.62,ua=1.62,fa=1.56,hipz=2.62,th=1.20,sh=1.11,hipw=.82,shz=2.25,neck=2.45,waist=.80)   # Борька: большой и старый

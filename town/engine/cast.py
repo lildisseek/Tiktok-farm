@@ -249,3 +249,26 @@ def ex_yng(B,q):
 SPEC.update(
  dama=dict(skin='f0b898',top='7a4a2c',pants='4a2a3a',shoe='7a2a34',sole='2a1a1a',tw=2.5,td=1.46,aw=.80,brow='6a2f1a',face=dict(lip='d8203a',blush='ff8a9a'),extra=ex_dama),
  yng=dict(skin='dcbf96',top='e2caa0',pants='8a6a44',shoe='5a4028',sole='4a3420',brow='4a3420',face=dict(lip='7a4c34',blush='c89c70'),extra=ex_yng))
+
+# ---------------------------------------------------------------- серия 18: папа и папа в детстве
+def pajama(B,q,c2,pocket=True):
+    """пижама: полоски, пуговицы, воротник"""
+    z=q["hz"];y=-q["td"]/2;zb=q["z"];hw_=1.0
+    for i in range(-3,4):
+        if i:B.box((i*.28,y-.012,(z+zb)/2-.05),(.085,.05,z-zb-.55),c2,{"chest":.6,"hips":.4})
+    [B.ball((0,y-.05,zb+.62+.42*i),(.075,.05,.075),'ffffff',{"chest":.6,"hips":.4},1) for i in range(4)]
+    for sx in(-1,1):B.box((sx*.30,y-.05,z-.10),(.52,.10,.24),c2,"chest",(0,sx*.42,0),b=.04)
+    if pocket:B.box((.52,y-.05,z-.78),(.46,.07,.46),c2,"chest",b=.03)
+def specs_(B,q,c='2a2f45',s=.33):
+    y=-q["hd"]/2-.14;cz=q["c"].z+.12
+    for sx in(-1,1):
+        for i in range(16):a,b=2*math.pi*i/16,2*math.pi*(i+1)/16;B.cone((sx*.34+s*math.cos(a),y,cz+s*.92*math.sin(a)),(sx*.34+s*math.cos(b),y,cz+s*.92*math.sin(b)),.036,.036,c,"head",k=6)
+        B.cone((sx*(.34+s),y,cz+.03),(sx*(q["hw"]/2+.05),.05,cz+.06),.032,.032,c,"head",k=5)
+    B.cone((-.05,y,cz+.03),(.05,y,cz+.03),.036,.036,c,"head",k=5)
+def ex_papa(B,q):
+    hair_tufts(B,q,'5a3820',21);pajama(B,q,'dbe8fb');specs_(B,q);y=-q["hd"]/2;cz=q["c"].z;r=random.Random(3)
+    for i in range(46):x=r.uniform(-.62,.62);zz=cz-.36-r.uniform(0,.34);B.box((x,y-.012,zz),(.035,.02,.05),'7a5a48',"head")          # щетина
+    B.box((0,.02,q["top"]+.02),(q["hw"]*.5,q["hd"]*.4,.16),'5a3820',"head",b=.05)
+def ex_kolya(B,q):
+    hair_tufts(B,q,'5a3820',33);pajama(B,q,'fff0c0',False);specs_(B,q,'c8566a',.36);y=-q["hd"]/2-.17;cz=q["c"].z+.12;B.box((0,y,cz+.03),(.18,.05,.13),'ffffff',"head",(0,.2,0))   # очки на пластыре
+SPEC.update(papa=dict(skin='e2a078',top='6f9fd8',pants='6f9fd8',shoe='9a5a34',sole='f0dcb8',brow='4a2c18',tw=2.12,extra=ex_papa),kolya=dict(skin='e8a87c',top='e0885a',pants='e0885a',shoe='5fa8c8',sole='ffffff',brow='4a2c18',extra=ex_kolya))

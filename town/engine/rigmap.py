@@ -35,7 +35,7 @@ def swivel(S,T,pole,w,sig):
 HB_HEAD=V([.085,.105,.125]);HB_CH=V([.175,.115,.24])            # полуразмеры человека, м
 def load(f):
     z=np.load(f);return {k:z[k] for k in("X","T","con","L","RH") if k in z.files}
-def clip(H,D,t0,t1,fps=30,amp=1.22,hx=1.2,face=0.,lock=True,head=None,squash=.8,arm=1.,sm=.55,t_pad=.25,yaw_fix=True,mirror=False,hi=0.,kick=1.,low=0.):
+def clip(H,D,t0,t1,fps=30,amp=1.22,hx=1.2,face=0.,lock=True,head=None,squash=.8,arm=1.,sm=.55,t_pad=.25,yaw_fix=True,mirror=False,hi=0.,kick=1.,low=0.,legs=None,trend=0.):
     """H — load(); t0,t1 — секунды клипа; D — размеры рига. → список поз (как dances.solve)"""
     n=int(round((t1-t0)*fps));t=t0+np.arange(n)/fps;t=np.clip(t,H["T"][0],H["T"][-1]);X=CubicSpline(H["T"],gf(H["X"],sm,axis=0),axis=0)(t);con=np.clip(interp1d(H["T"],H["con"],axis=0)(t),0,1)
     if mirror:
@@ -61,14 +61,14 @@ def clip(H,D,t0,t1,fps=30,amp=1.22,hx=1.2,face=0.,lock=True,head=None,squash=.8,
     Rc=[rz(ycs[i]-f0+(yc[i]-ycs[i])*amp)@rexp((tc[i]-V([medc,0,0]))*amp) for i in range(n)]
     Rh=[rz(yhs[i]-f0+(yh[i]-yhs[i])*min(amp,1.1))@rexp((tht[i]-V([medc*.6,0,0]))*V([.8,1,1])*amp) for i in range(n)]
     RHd=[rz(yHs[i]-f0+(yH[i]-yHs[i])*1.05)@rexp((tH[i]-V([med,0,0]))*V([.9,1.08,1])) for i in range(n)]
-    Q0=rz(-f0);fh=(full[:,I["lhip"]]+full[:,I["rhip"]])/2;x0=np.median(fh[:,0]);y0=np.median(fh[:,1]);h0=np.percentile(fh[:,2],96);org=V([x0,y0,0.])
+    Q0=rz(-f0);fh=(full[:,I["lhip"]]+full[:,I["rhip"]])/2;x0=np.median(fh[:,0]);y0=np.median(fh[:,1]);h0=np.percentile(fh[:,2],96);run=lambda y,p:np.interp(t,H["T"],gf([np.percentile(y[max(0,i-int(trend*30)):i+int(trend*30)+1],p) for i in range(len(y))],trend*12,mode="nearest"));h0=run(fh[:,2],92) if trend else h0;org=V([x0,y0,0.])
     X=(X-org)@Q0.T;g=lambda k:X[:,I[k]];Mh=(g("lhip")+g("rhip"))/2;Ms=(g("lsh")+g("rsh"))/2
     vz=np.gradient(Mh[:,2]*sL)*fps;sq=1+np.clip(spring(np.clip(vz*.022*squash,-.10,.10),fps=fps,hz=5,z=.5),-.10,.11);hsq=1+np.clip(spring(np.clip(vz*.018*squash,-.09,.09),fps=fps,hz=3.8,z=.42),-.09,.10)
     hz=(Mh[:,2]-h0)*sL*1.28-.04-low;hp=Mh[:,:2]*sL*V([hx,.9])
     # стопы
     foot={}
     for s,q in(("l",0),("r",1)):
-        sd=1 if s=="l" else -1;an,to,he=g(s+"an"),g(s+"toe"),g(s+"heel");an_f=((full[:,I[s+"an"]]-org)@Q0.T);az0=np.percentile(an_f[:,2],12);c=gf(con[:,q],.8)
+        sd=1 if s=="l" else -1;an,to,he=g(s+"an"),g(s+"toe"),g(s+"heel");an_f=((full[:,I[s+"an"]]-org)@Q0.T);az0=run(an_f[:,2],12) if trend else np.percentile(an_f[:,2],12);c=gf(con[:,q],.8)
         dx=sd*(D["hipw"]-H["L"][11+0*q]*0-.112*sL*.9);yw=gf(np.unwrap([np.arctan2(r[1,0],r[0,0]) for r in Rh]),4*fps/30,mode="nearest")
         A=np.stack([an[:,0]*sL*hx+dx*np.cos(yw),an[:,1]*sL*.9+dx*np.sin(yw),np.maximum(0,an[:,2]-az0-.012)*sL],1)
         v=to-he;psi=np.unwrap(np.arctan2(v[:,0],-v[:,1]));psi=gf(psi,1.6*fps/30,mode="nearest");th=np.arcsin(np.clip(-v[:,2]/(np.linalg.norm(v,axis=1)+1e-6),-1,1));th0=np.median(th[c>.6]) if (c>.6).sum()>4 else 0;th=gf(th-th0,.8);w=np.clip((A[:,2]-.06)/.25,0,1);th=th*np.clip(w+ .15,0,1)
@@ -83,6 +83,8 @@ def clip(H,D,t0,t1,fps=30,amp=1.22,hx=1.2,face=0.,lock=True,head=None,squash=.8,
                     i=j
                 else:i+=1
             A[:,:2]=gf(A[:,:2],.9,axis=0)
+        if legs=="plant":                # ступней в кадре не было: стоят на месте, таз качается над ними
+            A[:,0]=sd*D["hipw"]*1.22;A[:,1]=0;A[:,2]=0;psi=psi*0+sd*.16;th=th*0;c=c*0+1
         if kick!=1:                      # размашистее удары ногой: дальше от таза и выше
             lf=np.clip(A[:,2:3]/.55,0,1);A=np.concatenate([hp+(A[:,:2]-hp)*(1+(kick-1)*lf),A[:,2:3]*(1+(kick-1)*lf)],1)
         foot[s]=(A,psi,th,c)

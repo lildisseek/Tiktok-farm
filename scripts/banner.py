@@ -62,12 +62,20 @@ def _refs():
             g = cv2.cvtColor((fr[..., :3].astype(np.float32) * (a[..., None] / 255.0)).astype(np.uint8), cv2.COLOR_RGB2GRAY)
             kp, des = _orb.detectAndCompute(g, (a > 128).astype(np.uint8) * 255)
             if des is not None and len(kp) > 40:
-                out.append(des)
+                out.append((np.float32([k.pt for k in kp]), des))
     return out
 
 
-def check(video, step=1.0, need=80, hits=2):
-    """Баннер есть, если хотя бы в `hits` кадрах подряд ≥ `need` надёжных совпадений с кадром баннера."""
+def _inliers(a, b):
+    """Сколько совпадений сходятся в одном сдвиге и масштабе: у похожих узоров (шерсть, пиксели) они разбросаны."""
+    m, ok = cv2.estimateAffinePartial2D(a, b, method=cv2.RANSAC, ransacReprojThreshold=5)
+    if m is None or not .5 < float(np.hypot(m[0, 0], m[1, 0])) < 2:
+        return 0
+    return int(ok.sum())
+
+
+def check(video, step=1.0, need=60, hits=2):
+    """Баннер есть, если хотя бы в `hits` кадрах подряд ≥ `need` совпадений с кадром баннера, стоящих на своих местах."""
     refs = _refs()
     bf = cv2.BFMatcher(cv2.NORM_HAMMING)
     scores = []
@@ -75,12 +83,11 @@ def check(video, step=1.0, need=80, hits=2):
         kp, des = _orb.detectAndCompute(g, None)
         best = 0
         if des is not None and len(kp) > 10:
-            for rd in refs:
-                good = 0
-                for pair in bf.knnMatch(rd, des, k=2):
-                    if len(pair) == 2 and pair[0].distance < 0.72 * pair[1].distance:
-                        good += 1
-                best = max(best, good)
+            pts = np.float32([k.pt for k in kp])
+            for rp, rd in refs:
+                good = [p[0] for p in bf.knnMatch(rd, des, k=2) if len(p) == 2 and p[0].distance < 0.72 * p[1].distance]
+                if len(good) > max(best, 20):
+                    best = max(best, _inliers(rp[[g.queryIdx for g in good]], pts[[g.trainIdx for g in good]]))
         scores.append(best)
     run = longest = 0
     for s in scores:

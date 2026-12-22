@@ -19,9 +19,9 @@ for _i in range(4200):
     f = _i / 10
     if f < 54: v = .30 * smooth(pr(f, 26, 12))
     elif f < 61: v = lerp(.30, -.75, math.sin(math.pi * pr(f, 54, 7)))                 # a little wind-up
-    elif f < 77: v = lerp(.30, 17.5, smooth(pr(f, 61, 16)))
-    elif f < 100: v = 17.5
-    elif f < 127: v = 17.5 * (1 - pr(f, 100, 27)) ** 1.75
+    elif f < 77: v = lerp(.30, 15.8205, smooth(pr(f, 61, 16)))
+    elif f < 100: v = 15.8205
+    elif f < 127: v = 15.8205 * (1 - pr(f, 100, 27)) ** 1.75
     else: v = 0
     _ws[_i] = v
 _wc = np.concatenate([[0], np.cumsum(_ws) / 10])
@@ -51,11 +51,11 @@ def cam(f, s):
     if s == 'A':
         k = io_sine(pr(f, 40, 38)); d = lerp(D0 + 1.6, D0, o_cub(pr(f, 0, 50))); loc = Vector((0, -d, lerp(.5, 3.1, k))); tgt = Vector((-.05, 0, lerp(.30, .20, k))); fo, fs = (loc - Vector((0, lerp(-1.5, .2, k), 0))).length, .20
     elif s == 'B':
-        k = pr(f, 79, 26); az = math.radians(lerp(-46, -33, k)); d = 20.9; loc = Vector((-.1 + d * math.sin(az), -d * math.cos(az), lerp(-1.4, -.4, k))); tgt = Vector((.30, -.1, .30)); fo, fs = d - .4, .17; rl += lerp(7, 4, k)
+        k = pr(f, 79, 26); az = math.radians(lerp(-46, -33, k)); d = 20.9; loc = Vector((-.1 + d * math.sin(az), -d * math.cos(az), lerp(-1.4, -.4, k))); tgt = Vector((.30, -.1, .30)); pan = Vector((-.62, .50, 0)); loc = loc + pan; tgt = tgt + pan; fo, fs = d - .4, .17; rl += lerp(7, 4, k)
     elif s == 'C':
         k = io_sine(pr(f, 105, 40)); loc = Vector((lerp(.9, 0, k), -D0, lerp(3.4, 2.3, k))); tgt = Vector((-.05, 0, .20)); fo, fs = D0 + .2, .17
     else:
-        a = io_sine(pr(f, 251, 42)); b = 1 - io_cub(pr(f, 300, 24)); az = math.radians(-37 * a * b); d = lerp(D0, D0 - .5, a * b); push = lerp(0, .55, io_sine(pr(f, 330, 77))); PV = PIV + Vector((0, .62 * a * b, 0))
+        a = io_sine(pr(f, 251, 42)); b = 1 - io_cub(pr(f, 300, 24)); az = math.radians(-37 * a * b + 8.0 * (1 - io_sine(pr(f, 176, 68))) + 5.0 * io_sine(pr(f, 332, 90))); d = lerp(D0, D0 - .5, a * b); push = lerp(0, .55, io_sine(pr(f, 330, 77))); PV = PIV + Vector((0, .62 * a * b, 0))
         loc = PV + Vector(((d - .8 - push) * math.sin(az), -(d - .8 - push) * math.cos(az), lerp(.35, -1.9, a * b))); tgt = PV + Vector((.05, 0, .02)); fo, fs = d - .9 - push, .19
         if f < 200: yc = cap_state(f)[0].translation.y; fo = (loc - Vector((0, yc - 1.0 * KC * (1 - .6 * pr(f, 186, 13)), .3))).length; fs = lerp(.40, .19, pr(f, 186, 14))
     loc = loc + Vector((dx, 0, dz)); tgt = tgt + Vector((dx * .4, 0, dz * .4))
@@ -86,9 +86,9 @@ def letter(i, rest, f, s):
         if q >= 0: p = 1.0 * math.exp(-q / 5.5) * math.cos(q / 3.4); loc = loc + Vector((x * .035 * p, -.9 * p * (1 if q < 40 else 0), 0)); sc *= 1 + .07 * p
         if i == 5 and f >= MK['hit']: q = f - MK['hit']; sc *= 1 + .20 * math.exp(-q / 6) * math.cos(q / 3.2)
     return loc, rot, sc
-HF = 353
+HF = 336
 def hletter(i, rest, f):
-    t = pr(f, HF + 1.0 * i, 13)
+    t = pr(f, HF + .85 * i, 13)
     if t <= 0: return rest, eul(-90, 0, 0), .001
     k = o_back(t, 1.5); return rest + Vector((0, 0, -.35 * (1 - o_cub(t)))), eul(-95 * (1 - k), 0, 0), min(1, .3 + t * 2)
 # ---------- frog (hero) ----------
@@ -100,17 +100,17 @@ def frog_state(f):
     if f < MK['land0']:                                    # hops out of the portal onto the rim
         q = pr(f, 182, MK['land0'] - 182); a = Vector((C0[0], 3.4, -2.9)); L['loc'] = a.lerp(SEAT, q) + Vector((0, 0, 1.9 * 4 * q * (1 - q))); L['s'] = lerp(.95, KF, q); m = math.sin(math.pi * q); L['mix'] = .42 * m; L['sy'] = 1 + .10 * m; L['sx'] = 1 - .05 * m; L['rot'] = (-10 + 16 * (q - .5) * -1, 0, 3); L['look'] = (0, 12); return L
     sq = squash(f, MK['land0'], .16); up = smooth(pr(f, 199, 10))
-    L['sy'] = br - sq; L['sx'] = 1 + sq * .55; L['rot'] = (lerp(-10, -17, up), 0, 3 * (1 - up)); L['look'] = (0, 24 * up); L['lid'] = .05; L['smile'] = lerp(.35, .7, up)
+    L['sy'] = br - sq; L['sx'] = 1 + sq * .55; L['rot'] = (lerp(-10, -17, up), 0, 3 * (1 - up)); L['look'] = (0, lerp(12, 24, up)); L['lid'] = .05; L['smile'] = lerp(.35, .7, up)
     if MK['durova'] <= f < 236:                            # follows the running light around the rim, then back to the cap
         a = math.radians(bead(f + 3)); k = bump(f, 207, 6, 1) if f < 214 else 1 - smooth(pr(f, 227, 8)); L['look'] = (lerp(0, 26 * math.cos(a), k), lerp(24, 6 + 20 * math.sin(a), k))
     if 214 <= f < 221: L['lid'] = .05 + .95 * math.sin(math.pi * pr(f, 214, 7))
     if f < MK['leap']:
-        c = smooth(pr(f, 233, 7)); L['sy'] -= .17 * c; L['sx'] += .09 * c; L['mix'] = 0; return L
+        c = smooth(pr(f, 233, 7)); g0 = smooth(pr(f, 237, 9)); L['look'] = (lerp(L['look'][0], -20, g0), lerp(L['look'][1], 27, g0)); L['sy'] -= .17 * c; L['sx'] += .09 * c; L['mix'] = 0; return L
     x = (t - MK['leap']) / TF
     if f < MK['VIN']:
         L['loc'] = SEAT + Vector((.62 * math.sin(math.pi * x), -.10 * math.sin(math.pi * x), RISE * 4 * x * (1 - x))); m = smooth(pr(t, MK['leap'], 6)) * (1 - smooth(pr(t, TVIN - 11, 10))); L['mix'] = m; L['sy'] = 1 + .10 * m * (1 - .5 * pr(t, MK['leap'] + 5, 8)) - .17 * (1 - smooth(pr(t, MK['leap'], 2.5))) * (t < MK['leap'] + 3); L['sx'] = 1 - .04 * m; L['rot'] = (lerp(-17, -8, m), -12 * m, -5 * m); L['smile'] = lerp(.7, .25, m)
-        az = math.degrees(-37 * 0); L['look'] = (-20, 27); L['lid'] = 0.0
-        g = smooth(pr(f, 283, 9)) * (1 - smooth(pr(f, 309, 5))); L['look'] = (lerp(-20, -31, g), lerp(27, -4, g)); b = math.sin(math.pi * pr(f, 297, 7)); L['lid'] = max(L['lid'], b * .98); cz = smooth(pr(f, 318, 6)); L['lid'] = max(L['lid'], cz); L['low'] = lerp(.05, .6, cz); return L
+        az = math.degrees(-37 * 0); g0 = smooth(pr(f, 237, 9)); L['look'] = (lerp(0, -20, g0), lerp(24, 27, g0)); L['lid'] = 0.0
+        g = smooth(pr(f, 283, 9)) * (1 - smooth(pr(f, 309, 5))); L['look'] = (lerp(L['look'][0], -31, g), lerp(L['look'][1], -4, g)); b = math.sin(math.pi * pr(f, 297, 7)); L['lid'] = max(L['lid'], b * .98); cz = smooth(pr(f, 318, 6)); L['lid'] = max(L['lid'], cz); L['low'] = lerp(.05, .6, cz); return L
     q = f - MK['VIN']; sq = squash(f, MK['VIN'], .20, 12); L['sy'] = br - sq; L['sx'] = 1 + sq * .6; up = smooth(pr(f, 349, 9)); L['rot'] = (lerp(-9, -13, up) - 5 * bump(f, 346, 5, 12), 0, lerp(0, 4, up)); L['smile'] = smooth(pr(f, 350, 10)); L['look'] = (lerp(0, -3, up), lerp(-2, 3, up)); L['lid'] = lerp(.10, .48, smooth(pr(f, 354, 9))); L['low'] = lerp(.05, .32, up)
     b = math.sin(math.pi * pr(f, 391, 8)); L['lid'] = max(L['lid'], b); return L
 def frog_mat(L):
@@ -126,7 +126,7 @@ def cap_state(f):
     if f < 156: return Matrix.Translation((0, 0, -200)), 0
     if f < MK['bstop'] - 2 or t < TVIN - .001 and f < MK['na']:
         y = lerp(24, 13.5, pr(f, 156, 13)); y = lerp(y, -11.2, io_cub(pr(f, 164, 15))); y = lerp(y, -11.9, pr(f, 178, 9)); bk = io_cub(pr(f, 184, 15)); y = lerp(y, HOV.y, bk)
-        yaw = lerp(215, -30, io_sine(pr(f, 156, 23))) + lerp(0, 13, pr(f, 178, 9)); yaw = lerp(yaw, 15 * math.sin((t - 204) / 17) * smooth(pr(f, 200, 12)) - 6, bk); z = lerp(lerp(-.35, -.62, pr(f, 164, 14)), HOV.z + bob, bk); x = lerp(lerp(-.1, .10, pr(f, 164, 14)), HOV.x, bk)
+        yaw = lerp(118, -30, io_sine(pr(f, 156, 23))) + lerp(0, 13, pr(f, 178, 9)); yaw = lerp(yaw, 15 * math.sin((t - 204) / 17) * smooth(pr(f, 200, 12)) - 6, bk); z = lerp(lerp(-.35, -.62, pr(f, 164, 14)), HOV.z + bob, bk); x = lerp(lerp(-.1, .10, pr(f, 164, 14)), HOV.x, bk)
         loc = Vector((x, y, z)); sc = KC; pit = lerp(lerp(4, 15, pr(f, 164, 14)), 11, bk); rl0 = lerp(lerp(14, -5, io_sine(pr(f, 156, 23))), 0, bk)
         n = smooth(pr(t, MK['leap'] + 5, 8)); loc = loc + Vector((-1.12, 0, 1.02)) * n; roll = rl0 - 15 * n; pit = pit - 9 * n; yaw = yaw + 14 * n                    # nudged upwards by the frog's fingertips
         return compose(loc, eul(pit, roll, yaw), sc), 0
@@ -232,6 +232,7 @@ class Film:
         W.endm.node_tree.nodes['Emission'].inputs[1].default_value = 1.6 * (dim + 1.2 * p); ck = smooth(pr(f, 125, 6)) * (sh == 'C'); W.cone.hide_render = ck < .01; W.cone_k.default_value = .38 * ck * (1 + .8 * math.exp(-max(0, f - 127) / 7)); s.L['top'].data.energy = 420 * (1 + 2.2 * smooth(pr(f, 127, 6)) * (sh == 'C')) * (1 if sh != 'D' else .6)
         for l_ in s.tl: l_.data.energy = 650 * smooth(pr(f, 156, 4)) * (1 - pr(f, 178, 6)) * (sh == 'D')
         s.face.data.energy = 210 * smooth(pr(f, 346, 12)) + (60 * smooth(pr(f, 196, 10)) * (1 - smooth(pr(f, 318, 6))) if sh == 'D' else 0)
+        s.L['key'].data.energy = 1950 * (.50 if sh == 'B' else 1); s.L['fill'].data.energy = 420 * (.45 if sh == 'B' else 1)
         # portal liquid
         S = ring_dict(f); bl = []
         if f < 26:
@@ -253,7 +254,7 @@ class Film:
                         for i, (nm, x0) in enumerate((('toL', -1.05), ('toR', .95), ('toL', -.55), ('toR', .45))):
                             top = M_ @ (Vector(po[nm]) + Vector((.10 * (i > 1) * (-1 if i % 2 else 1), -.05, -.12))); bot = FEET + Vector((x0, -.05, .12)); bl += splash.strand(bot, top, .20, .085, sag=.10, neck=.30, beads=4, broken=br * (.75 if i in (0, 3) else .45 * (a2 > 10)), seed=i + 3)
                 a3 = f - MK['VIN']
-                if 0 <= a3 < 23: H = 1.30 * math.sin(math.pi * min(1, (a3 + 2) / 27) ** .60); w_ = 1 - smooth(pr(a3, 12, 11)); rb = 1.10 + .055 * min(a3, 12); cp, _ = splash.crown(FEET, (0, -.22, 1), rb, rb + .95 * smooth(pr(a3, 0, 9)) * (.35 + .65 * w_), max(.03, H * (.3 + .7 * w_)), thick=.045 * w_ + .004, rim=.090 * w_ + .004, nf=18, flen=1.0 * smooth(pr(a3, 0, 6)) * (1 - pr(a3, 11, 10)), seed=27); bl += cp
+                if 0 <= a3 < 19: H = 1.30 * math.sin(math.pi * min(1, (a3 + 2) / 24) ** .60); w_ = 1 - smooth(pr(a3, 9, 10)); rb = (1.10 + .055 * min(a3, 10)) * (.80 + .20 * w_); cp, _ = splash.crown(FEET, (0, -.22, 1), rb, rb + .95 * smooth(pr(a3, 0, 9)) * (.35 + .65 * w_), max(.03, H * (.3 + .7 * w_)), thick=.045 * w_ + .004, rim=.090 * w_ + .004, nf=18, flen=1.0 * smooth(pr(a3, 0, 6)) * (1 - pr(a3, 9, 9)), seed=27); bl += cp
             s.P.set(S, h=.045 if s.hi else .065, blobs=bl)
             for B, a, m in ((B1, f - 26, s.P.mat), (B2, t - MK['leap'], s.P.mat), (B3, f - MK['VIN'], s.P.mat), (BG, t - 233, s.gold)):
                 if 0 <= a < 75 and (B is not B2 and B is not BG or sh == 'D'): P_, V_, R_ = B.at(a); vs = (tau(f + .5) - tau(f - .5)) if B in (B2, BG) else 1.0; s.tmp.append(splash.drops_mesh('dr', P_, V_ * vs, R_, m, stretch=1.6 / max(vs, .3) if vs < .3 else 1.6))
@@ -270,7 +271,7 @@ class Film:
                 if kk != s.key_: p_ = frog.mixpose(frog.SIT, frog.LEAP, L['mix']); p_['smile'] = L['smile']; p_['crown'] = 1.0 * (f >= MK['VIN']); s.fh.set_body(p_); s.key_ = kk
                 s.fh.set_face(look=L['look'], lid=(L['lid'],) * 2, low=(L['low'],) * 2); s.key(s.fh.root, lambda q: frog_mat(frog_state(q)), f); s.fh.body.hide_render = False
             _, kick = cap_state(f); s.key(s.caph['root'], lambda q: cap_state(q)[0].decompose(), f); v = s.caph['visor']; v.rotation_mode = 'XYZ'; v.rotation_euler = (math.radians(-kick), 0, 0)
-            sw = bump(f, 158, 10, 14) + bump(f, 203, 7, 12) * .8 + bump(f, 364, 6, 14) * .7; s.sweep.data.energy = 900 * sw; s.sweep.light_linking.receiver_collection = s.lg if f > 340 else s.lc; k = pr(f, 156, 26) if f < 190 else pr(f, 203, 19) if f < 240 else pr(f, 364, 20); loc = Vector((lerp(-5, 5, k), -7, 2.6)); s.sweep.location = loc; s.sweep.rotation_quaternion = (Vector((-.1, 0, 1.2)) - loc).to_track_quat('-Z', 'Y')
+            sw = bump(f, 158, 10, 14) + bump(f, 203, 7, 12) * .8 + bump(f, 364, 6, 14) * .7; s.sweep.data.energy = (900 if f < 340 else 520) * sw; s.sweep.light_linking.receiver_collection = s.lg if f > 340 else s.lc; k = pr(f, 156, 26) if f < 190 else pr(f, 203, 19) if f < 240 else pr(f, 364, 20); loc = Vector((lerp(-5, 5, k), -7, 2.6)); s.sweep.location = loc; s.sweep.rotation_quaternion = (Vector((-.1, 0, 1.2)) - loc).to_track_quat('-Z', 'Y')
         else: s.sweep.data.energy = 0
         sc.frame_set(int(f))
 def setup_render(w, h, spp, thr=.03, blur=True):

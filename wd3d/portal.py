@@ -21,7 +21,8 @@ def band_state(phi, S):
         if 0 < age < 1.2:
             e = amp * math.exp(-5.0 * age) * math.sin(min(1, age * 14) * math.pi / 2)
             R = R + e * .45 * np.sin(k * phi + 9 * age); r1 = r1 + e * .30 * math.cos(20 * age); r2 = r2 + e * .30 * math.cos(20 * age - 1.6); o3 = o3 + e * .35 * (1 + .6 * np.sin((k + 3) * phi - 7 * age)); r3 = r3 + e * .22
-    return R, [(R * 0, np.maximum(r1, .03)), (o2, np.maximum(r2, .02)), (o3, np.maximum(r3, .015))]
+    r1, r2, r3 = np.maximum(r1, .03), np.maximum(r2, .02), np.maximum(r3, .015); o2 = np.minimum(o2, r1 + r2 + .05); o3 = np.minimum(o3, o2 + r2 + r3 + .05)      # the swells always touch: no slits in the band
+    return R, [(R * 0, r1), (o2, r2), (o3, r3)]
 def ring_field(S, h=.05, blobs=(), crowns=()):
     if S is None:                                       # before the hole exists: only free blobs
         lo = np.min([b[0] for b in blobs], 0) - .35; hi = np.max([b[1] for b in blobs], 0) + .35; F = sdf.Field(lo, hi, h)

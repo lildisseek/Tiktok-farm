@@ -19,7 +19,15 @@ def token() -> str:
 def call(method: str, files=None, **params):
     data = {k: (json.dumps(v) if isinstance(v, (dict, list)) else v) for k, v in params.items() if v not in (None, "")}
     for attempt in range(3):
-        r = requests.post(f"{API}/bot{token()}/{method}", data=data, files=files, timeout=120)
+        try:
+            r = requests.post(f"{API}/bot{token()}/{method}", data=data, files=files, timeout=(20, 180))
+        except requests.exceptions.ConnectionError as e:
+            # Файл не догрузился до конца — сообщения ещё нет, поэтому повтор не даст дубля.
+            if "write operation timed out" not in str(e) or attempt == 2:
+                raise RuntimeError(f"Telegram {method}: связь оборвалась ({type(e).__name__})") from None
+            for fh in (files or {}).values():
+                fh.seek(0)
+            continue
         j = r.json() if r.headers.get("content-type", "").startswith("application/json") else {"ok": False, "description": r.text[:200]}
         if j.get("ok"):
             return j["result"]

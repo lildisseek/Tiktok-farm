@@ -45,9 +45,18 @@
   {
    "date": "2026-12-23",
    "followers": 2788,
-   "likes": 118142,
+   "likes": 118158,
    "videos": 74,
    "views": 143935
+  }
+ ],
+ "zernio:6b281db513d4a69a9d26d46c": [
+  {
+   "date": "2026-12-23",
+   "followers": 3,
+   "likes": 65,
+   "videos": 2,
+   "views": null
   }
  ]
 }

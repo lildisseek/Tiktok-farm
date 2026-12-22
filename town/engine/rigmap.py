@@ -35,7 +35,7 @@ def swivel(S,T,pole,w,sig):
 HB_HEAD=V([.085,.105,.125]);HB_CH=V([.175,.115,.24])            # полуразмеры человека, м
 def load(f):
     z=np.load(f);return {k:z[k] for k in("X","T","con","L","RH") if k in z.files}
-def clip(H,D,t0,t1,fps=30,amp=1.22,hx=1.2,face=0.,lock=True,head=None,squash=.8,arm=1.,sm=.55,t_pad=.25,yaw_fix=True,mirror=False):
+def clip(H,D,t0,t1,fps=30,amp=1.22,hx=1.2,face=0.,lock=True,head=None,squash=.8,arm=1.,sm=.55,t_pad=.25,yaw_fix=True,mirror=False,hi=0.,kick=1.):
     """H — load(); t0,t1 — секунды клипа; D — размеры рига. → список поз (как dances.solve)"""
     n=int(round((t1-t0)*fps));t=t0+np.arange(n)/fps;t=np.clip(t,H["T"][0],H["T"][-1]);X=CubicSpline(H["T"],gf(H["X"],sm,axis=0),axis=0)(t);con=np.clip(interp1d(H["T"],H["con"],axis=0)(t),0,1)
     if mirror:
@@ -81,6 +81,8 @@ def clip(H,D,t0,t1,fps=30,amp=1.22,hx=1.2,face=0.,lock=True,head=None,squash=.8,
                     i=j
                 else:i+=1
             A[:,:2]=gf(A[:,:2],.9,axis=0)
+        if kick!=1:                      # размашистее удары ногой: дальше от таза и выше
+            lf=np.clip(A[:,2:3]/.55,0,1);A=np.concatenate([hp+(A[:,:2]-hp)*(1+(kick-1)*lf),A[:,2:3]*(1+(kick-1)*lf)],1)
         foot[s]=(A,psi,th,c)
     out=[];arms=dict(R=[],L=[]);legs=dict(R=[],L=[]);hands=dict(R=[],L=[])
     for i in range(n):
@@ -102,6 +104,7 @@ def clip(H,D,t0,t1,fps=30,amp=1.22,hx=1.2,face=0.,lock=True,head=None,squash=.8,
             dl=(R_c@Ch.T);dl=rexp(rlog(dl));Ts=S+dl@(rel*ka)
             uh=Hh.T@(ph-hc)/HB_HEAD;uc=Ch.T@(ph-cc)/HB_CH;Th=rh_c+RHd[i]@(uh*rh_b);Tc=rc_c+R_c@(uc*rc_b)
             wh=1/(np.linalg.norm(uh)**4+.05);wc=.55/(np.linalg.norm(uc)**4+.05);ws=1/2.1**4;T=(wh*Th+wc*Tc+ws*Ts)/(wh+wc+ws)
+            if hi:T=T+V([0,0,hi*(D["ua"]+D["fa"])*float(np.clip((ph[2]-X[i,I["nose"]][2]+.06)/.26,0,1))])      # руки выше головы — тянем вверх
             # не входить в голову и грудь
             for c_,R_,b_,m_ in(((rh_c,RHd[i],V([.65,.64,.60]),.26),(rc_c,R_c,V([1.0,.51,1.0]),.24)) if D["ua"]<1.4 else ((rh_c+RHd[i]@V([0,-.1,.35]),RHd[i],V([.92,.82,.85]),.22),(rc_c,R_c,V([1.12,.98,1.25]),.22))):
                 q=R_.T@(T-c_);e=b_+m_;z_=q/e;ro=(np.abs(z_)**4).sum()**.25

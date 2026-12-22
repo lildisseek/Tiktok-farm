@@ -12,3 +12,5 @@ D_ZEL=dim(src=D_MON0,shx=1.08,ua=1.60,fa=1.55,hipz=3.25,th=1.52,sh=1.43,hipw=.48
 D_RYZ=dim(src=D_MON0,shx=1.62,ua=1.45,fa=1.42,hipz=2.36,th=1.08,sh=.98,hipw=.80,shz=2.15,neck=2.3,waist=.8)
 # серия 10
 D_BOB=dim(src=D_MON0,shx=1.50,ua=1.62,fa=1.58,hipz=2.55,th=1.17,sh=1.08,hipw=.74,shz=2.15,neck=2.35,waist=.78)
+# серия 11
+D_MOR=dim(shx=1.30,hipw=.62,ua=1.05,fa=1.10)

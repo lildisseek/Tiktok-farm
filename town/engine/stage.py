@@ -213,7 +213,7 @@ def aim(o,p):o.rotation_euler=(Vector(p)-o.location).to_track_quat('-Z','Y').to_
 def sky_set(q,f0):
     """режим света на план: q['light'] или по set/night/dawn; q['sunk'] множитель солнца, q['sunrot'] поворот, q['amb'] множитель неба"""
     m=q.get("light") or("room" if q.get("indoor") else "night" if q.get("night") else "dawn" if q.get("dawn") else "day");P=MODE[m];sk=q.get("sky") or("night" if m=="room" and "night" in G.modes else m if m in G.modes else G.modes[0])
-    A.addkeys(action(G.sun.data),"energy",0,[f0],[P[0]*q.get("sunk",1)]);A.addkeys(action(G.rim.data),"energy",0,[f0],[P[3]*q.get("rimk",1)]);rot=q.get("sunrot") or P[2]
+    sk_=q.get("sunk",1);sk_=sk_ if isinstance(sk_,(list,tuple)) else [sk_];A.addkeys(action(G.sun.data),"energy",0,list(range(f0,f0+len(sk_))),[P[0]*v for v in sk_]);A.addkeys(action(G.rim.data),"energy",0,[f0],[P[3]*q.get("rimk",1)]);rot=q.get("sunrot") or P[2]
     for i in range(3):A.addkeys(action(G.sun.data),"color",i,[f0],[P[1][i]]);A.addkeys(action(G.rim.data),"color",i,[f0],[P[4][i]]);crv(G.sun,"rotation_euler",i,[f0],[rot[i]])
     on=True
     for n in reversed(G.modes[1:]):x=G.mixers[n];v=1 if(n==sk) else 0;x.inputs[0].default_value=v;x.inputs[0].keyframe_insert("default_value",frame=f0)
@@ -273,7 +273,7 @@ def play(hook,pre=None):
         Qs=[];last=None
         for i in range(n):
             z_=(Vector(l[i])-Vector(p[i])).to_track_quat('-Z','Y')
-            if q.get("roll"):z_=z_@Euler((0,0,math.radians(q["roll"] if not callable(q["roll"]) else q["roll"](t[i])))).to_quaternion()
+            if q.get("roll"):z_=z_@Euler((0,0,math.radians(q["roll"][i] if isinstance(q["roll"],(list,tuple)) else q["roll"]))).to_quaternion()
             if last and last.dot(z_)<0:z_.negate()
             last=z_.copy();Qs.append(z_[:])
         Qs=np.array(Qs)

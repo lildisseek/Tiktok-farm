@@ -99,11 +99,21 @@ def acted(fn,D,t):
             Rm=N
         for p,q in zip(po,Rm):p[b]=(p[b][0],q,p[b][2])
     return po
+def nf(v):return tuple(nf(x) for x in v) if isinstance(v,(tuple,list,np.ndarray)) else v if isinstance(v,str) or v is None else float(v)
+def call_(f,x,D):
+    try:return f(x,D)
+    except TypeError:return f(x)
+def ev(v,t,D):
+    """функции (t[, длина]) → список значений по кадрам; словари и кортежи — вглубь"""
+    if callable(v):return [nf(call_(v,x,D)) for x in t]
+    if isinstance(v,dict):return {k:ev(x,t,D) for k,x in v.items()}
+    if isinstance(v,tuple) and any(callable(x) for x in v):return tuple(ev(x,t,D) for x in v)
+    return v
 def export(keys=(),verbose=False):
     """ключи keys попадают в ep.json (для звука и титров); всё — в ep.pkl (для сцены)"""
     out=[]
     for s in st.shots:
-        n=s["n"];t=np.arange(n)/FPS;done={};o={k:([float(v(x,s["dur"])) for x in t] if callable(v) else v) for k,v in s.items() if k!="actors"};o["actors"]=[]      # функции (t, длина) → ряд значений
+        n=s["n"];t=np.arange(n)/FPS;done={};o={k:ev(v,t,s["dur"]) for k,v in s.items() if k!="actors"};o["actors"]=[]      # функции (t, длина) → ряд значений
         for a in s.get("actors",[]):
             who=a["who"];D=st.dims.get(who,d.D_H);key=str(id(D))
             if a.get("mc"):po=[dict(p) for p in mc_seq(a["mc"]["clip"],D,key,a["mc"]["t0"],n,a["mc"]["opt"])]

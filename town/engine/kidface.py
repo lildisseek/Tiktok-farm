@@ -52,13 +52,14 @@ def kid(n,skin='f2bf96',skin2='e2a27a',hair='d9692c',hair2='c2551c',iris='5a3a22
     B=MB();U_=[(-.36,.05),(.36,.05)]+[(.36*math.cos(a),.05-.40*math.sin(a)) for a in np.linspace(.06,pi-.06,18)];flat(B,U_,ym,'5a1a22');flat(B,[(-.31,.05),(.31,.05),(.29,-.055),(-.29,-.055)],ym-.012,'ffffff');flat(B,[(.21*math.cos(a),-.22-.115*math.sin(a)+.06) for a in np.linspace(0,2*pi,20)],ym-.012,'f0707e');fin(B,"m_laugh",(0,0,-.45),False)
     B=MB();flat(B,ell(.27,.34),ym,'4a141c');flat(B,ell(.225,.29),ym-.008,'2a0a12');flat(B,ell(.16,.13,20,0,-.17),ym-.016,'e8606e');flat(B,[(-.13,.262),(.13,.262),(.11,.19),(-.11,.19)],ym-.016,'ffffff');fin(B,"m_yawn",(0,0,-.50),False)
     K["all"]=L;K["mouths"]=[K[k] for k in("m_flat","m_smile","m_sad","m_laugh","m_yawn")];K["n"]=n;return K
-arrt=lambda v,t,D:np.array([float(v(x,D)) for x in t]) if callable(v) else np.full(len(t),float(v))
+arrt=lambda v,t,D:np.array(v,float) if isinstance(v,list) else np.full(len(t),float(v))
+vec=lambda v,n:np.array(v,float) if isinstance(v,list) else np.tile(np.array(v,float),(n,1))
 def kidanim(K,f0,fr,t,D,p=None,on=True):
     """p: loc,rot,sc; lid 0..1 (число или f(t,D)), lx,lz взгляд −1..1, m рот (или [(t,рот)…]), mo раскрытие, br брови вверх, ang сердитые"""
     vis(K["all"]+K["mouths"],f0,False)
     if not on:return
-    p=p or {};vis(K["all"],f0,True);e=K["root"];lc=p.get("loc",(0,250,92));L=np.array([lc(x,D) for x in t],float) if callable(lc) else np.tile(np.array(lc,float),(len(t),1));L[:,2]+=p.get("sway",.6)*np.sin(t*1.1)
-    key3(e,"location",fr,L);ro=p.get("rot",(0,0,0));Rr=np.array([ro(x,D) for x in t],float) if callable(ro) else np.tile(np.array(ro,float),(len(t),1));Rr[:,1]+=.012*np.sin(t*.9+1);key3(e,"rotation_euler",fr,Rr);[key(e,"scale",i,[f0],[p.get("sc",60.)]) for i in range(3)]
+    p=p or {};vis(K["all"],f0,True);e=K["root"];L=vec(p.get("loc",(0,250,92)),len(t)).copy();L[:,2]+=p.get("sway",.6)*np.sin(t*1.1)
+    key3(e,"location",fr,L);Rr=vec(p.get("rot",(0,0,0)),len(t)).copy();Rr[:,1]+=.012*np.sin(t*.9+1);key3(e,"rotation_euler",fr,Rr);[key(e,"scale",i,[f0],[p.get("sc",60.)]) for i in range(3)]
     lid=arrt(p.get("lid",.10),t,D)
     if p.get("blink",1):
         for b in np.arange(.55+(f0%17)*.05,D,2.1):lid=np.maximum(lid,np.clip(1-np.abs(t-b)/.10,0,1))
@@ -103,6 +104,6 @@ def thumb(n,skin='f2bf96',skin2='dd9f78',nail='ffe0d0',ridges=True,col="Небо
         for j in range(n1):
             for i in range(n2):a=j*(n2+1)+i;ff.append((a,a+n2+1,a+n2+2,a+1))
         B.add(vv,ff,c,sm=True)
-    nl(.02,1.22,.70,.018,'fffaf4');nl(.10,1.20,.685,.030,nail)
+    nl(.02,1.15,.655,.018,'fff4ea');nl(.085,1.20,.685,.030,nail)
     if cuff:B.cone((0,0,4.3),(0,0,6.3),1.34,1.55,cuff,k=32,sm=True);B.cone((0,0,4.2),(0,0,4.55),1.40,1.42,'ffffff',k=32,sm=True)
     o=obj(B,"Палец "+n,col);o.visible_shadow=False;return o

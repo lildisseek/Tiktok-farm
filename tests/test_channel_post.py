@@ -26,19 +26,19 @@ class ChannelPost(unittest.TestCase):
         code, a = self.go(True)
         self.assertEqual([c.args[0] for c in a.call_args_list], ["sendRichMessage"] * 2)
         h = json.loads(a.call_args_list[0].args[1]["rich_message"])["html"]
-        self.assertIn("<h3>01-a</h3>", h)
+        self.assertIn("<p><b>01-a</b></p>", h)
         self.assertEqual(re.findall(r'url="([^"]+)"', h), ["https://t.me/windrop_game?start=post",
                          "https://t.me/windrop_game?startapp=go-case__cs-major", "https://windrop.pro/?go=/case/cs-major"])
         self.assertIn("Bark &amp; Roll", h)
         self.assertNotIn("#", h)
         self.assertNotIn("18+", h)
         e = cp.build({"title": ":x100: 12:08", "quote": "Q", "game": "x", "path": "/slot"})
-        self.assertIn('<h3><tg-emoji emoji-id="6111642031602278303">💎</tg-emoji> 12:08</h3>', e)
+        self.assertIn('<p><b><tg-emoji emoji-id="6111642031602278303">💎</tg-emoji> 12:08</b></p>', e)
         self.assertRaises(KeyError, cp.build, {"title": ":nope:", "quote": "Q", "game": "x", "path": "/slot"})
         full = cp.build({"title": "T", "lead": "L", "quote": "Q", "note": "N", "game": "x", "path": "/slot"})
-        self.assertIn("<h3>T</h3><p>L</p><blockquote>Q</blockquote><p>N</p>", full)
+        self.assertIn("<p><b>T</b></p><p>L</p><blockquote>Q</blockquote><p>N</p>", full)
         self.assertEqual(h.count("<tg-button-row>"), 2)
-        self.assertEqual(cp.build({"title": "x", "quote": "x", "game": "📦 Кейс «Зуб тигра»", "path": "/case/a"}).count("<tg-button-row>"), 3)
+        self.assertEqual(cp.build({"title": "x", "quote": "x", "game": "📦 Кейс «Зуб тигра»", "path": "/case/a"}).count("<tg-button-row>"), 2)
         self.assertEqual(json.loads((self.ch / "sent.json").read_text()), ["01-a", "02-b"])
         self.assertEqual(list((self.ch / "queue").iterdir()), [])
 

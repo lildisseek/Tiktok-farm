@@ -125,6 +125,29 @@ def save_staged(msg_ids: list[int], item_id: str, video_path: str, cover_path: s
         _upload_asset(repo, token, rel, f"msg_{mid}.json", meta_bytes, "application/json")
 
 
+def update_staged(item_id: str, nosub_path: str = "", has_banner: bool | None = None) -> int:
+    """Дописывает готовую карточку: версия без субтитров, вшит ли баннер. В чат ничего не шлёт. Возвращает число записей."""
+    repo = (os.environ.get("GITHUB_REPOSITORY") or "").strip()
+    token = (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_PAT") or "").strip()
+    found = {}
+    for name, a in assets().items():
+        if re.fullmatch(r"msg_\d+\.json", name):
+            m = read_json(a)
+            if m.get("id") == item_id and not m.get("posted"):
+                found[name] = m
+    if not found:
+        return 0
+    add = {} if has_banner is None else {"has_banner": has_banner}
+    if nosub_path:
+        add["nosub_asset"] = f"{re.sub(r'[^a-zA-Z0-9_.-]+', '_', item_id)}.nosub.mp4"
+        with open(nosub_path, "rb") as fh:
+            _upload_asset(repo, token, _ensure_release(repo, token), add["nosub_asset"], fh.read(), "video/mp4")
+    rel = _ensure_release(repo, token)
+    for name, m in found.items():
+        _upload_asset(repo, token, rel, name, json.dumps({**m, **add}, ensure_ascii=False).encode("utf-8"), "application/json")
+    return len(found)
+
+
 def fetch_staged(reply_to_id: int, work_dir: str, subs: bool = True) -> dict | None:
     repo = (os.environ.get("GITHUB_REPOSITORY") or "").strip()
     token = (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_PAT") or "").strip()

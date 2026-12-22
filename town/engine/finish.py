@@ -1,5 +1,6 @@
 """Финиш серий «В этом городе»: пословные титры с «прыжком», лёгкое свечение, цвет, виньетка. Запуск из папки серии:
-python3 /home/claude/town/finish.py <видео без звука.mp4> <микс.wav> <выход.mp4> [--top "План1,План2"] [--sheet лист.jpg] [--patch папка]
+python3 /home/claude/town/finish.py <видео без звука.mp4> <микс.wav> <выход.mp4> [--top "План1,План2"] [--sheet лист.jpg] [--patch папка] [--clean выход_без_титров.mp4]
+--clean — в том же проходе второй файл без субтитров (для переключателя «Субтитры» в боте); выход «-» — собрать только его.
 Жёлтые слова — hot.txt в папке серии (по слову в строке или через пробел)."""
 import argparse, json, subprocess, unicodedata
 from pathlib import Path
@@ -9,6 +10,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("video"); ap.add_argument("audio"); ap.add_argument("out")
 ap.add_argument("--top", default="", help="планы, где титр наверху (лицо или стопы внизу)")
 ap.add_argument("--patch", help="папка с перерендеренными кадрами f_0001.png")
+ap.add_argument("--clean", help="второй файл — без титров")
 ap.add_argument("--sheet", help="только лист проверки: кадр каждого плана с титром")
 a = ap.parse_args()
 
@@ -137,14 +139,17 @@ def key_for(i):
         if s <= t < e:
             return (j, min(2, int((t - s) * FPS))), (Y_TOP if shot_at((s + e) / 2) in top else Y_BOTTOM)
     return None, None
-part = Path(a.out).with_suffix(".part.mp4")
 dec = cv2.VideoCapture(a.video)
-enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pixel_format", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS),
-                        "-i", "pipe:0", "-i", a.audio, "-map", "0:v", "-map", "1:a",
-                        "-c:v", "libx264", "-preset", "fast", "-tune", "animation", "-crf", "19", "-maxrate", "6M", "-bufsize", "12M",
-                        "-profile:v", "high", "-level", "4.2", "-pix_fmt", "yuv420p", "-r", str(FPS),
-                        "-c:a", "aac", "-b:a", "224k", "-aac_pns", "0", "-ar", "48000", "-shortest", "-movflags", "+faststart", str(part)],
-                       stdin=subprocess.PIPE)
+def encoder(out):
+    part = Path(out).with_suffix(".part.mp4")
+    return part, subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pixel_format", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS),
+                                   "-i", "pipe:0", "-i", a.audio, "-map", "0:v", "-map", "1:a",
+                                   "-c:v", "libx264", "-preset", "fast", "-tune", "animation", "-crf", "19", "-maxrate", "6M", "-bufsize", "12M",
+                                   "-profile:v", "high", "-level", "4.2", "-pix_fmt", "yuv420p", "-r", str(FPS),
+                                   "-c:a", "aac", "-b:a", "224k", "-aac_pns", "0", "-ar", "48000", "-shortest", "-movflags", "+faststart", str(part)],
+                                  stdin=subprocess.PIPE)
+main_ = encoder(a.out) if a.out != "-" else None
+clean = encoder(a.clean) if a.clean else None
 n = 0
 while True:
     ok, f = dec.read()
@@ -153,12 +158,18 @@ while True:
     if a.patch and Path(f"{a.patch}/f_{n + 1:04d}.png").exists():
         f = cv2.imread(f"{a.patch}/f_{n + 1:04d}.png")
     f = cv2.cvtColor(f, cv2.COLOR_BGR2RGB)
-    k_, y = key_for(n)
-    if k_:
-        paste(f, k_, y)
-    enc.stdin.write(grade(f).tobytes())
+    k_, y = key_for(n) if main_ else (None, None)
+    if clean:
+        plain = grade(f).tobytes()
+        clean[1].stdin.write(plain)
+    if main_:
+        if k_:
+            paste(f, k_, y)
+        main_[1].stdin.write(grade(f).tobytes() if k_ or not clean else plain)
     n += 1
-enc.stdin.close()
-assert enc.wait() == 0
-part.rename(a.out)
-print("frames", n, "->", a.out, Path(a.out).stat().st_size)
+for q, out in ((main_, a.out), (clean, a.clean)):
+    if q:
+        q[1].stdin.close()
+        assert q[1].wait() == 0
+        q[0].rename(out)
+        print("frames", n, "->", out, Path(out).stat().st_size)

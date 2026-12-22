@@ -4,6 +4,7 @@ name: tg-card
 # Ветка card/<имя> с файлами card/video.mp4, card/cover.jpg, card/meta.json {"id","title","caption","lines":[...]}.
 # card/video_nosub.mp4 — тот же ролик без субтитров, если есть (кнопка «Субтитры» в панели публикации).
 # "has_banner": true/false — вшит ли баннер WinDrop; без этого поля бот посмотрит в ролике сам.
+# {"update": [{"id": "town_e06", "nosub": "town_e06.mp4", "has_banner": false}]} вместо этого — дописать готовые карточки, ничего не присылая.
 # "drive_ids": [...] — если видео уже лежит на Диске не под нашим именем: по ним его уберёт реакция 👎.
 # После отправки ветка удаляется. Сам ничего не публикует: публикация — реакцией 👍 на карточку.
 on:
@@ -38,6 +39,11 @@ jobs:
           sys.path.insert(0, "scripts")
           import describe, tg, voice_stage
           m = json.load(open("card/meta.json", encoding="utf-8"))
+          if m.get("update"):                      # карточки уже в чате — только дописать их
+              for x in m["update"]:
+                  n = voice_stage.update_staged(x["id"], "card/" + x["nosub"] if x.get("nosub") else "", x.get("has_banner"))
+                  print("UPDATED", x["id"], "записей:", n)
+              sys.exit(0)
           chat, thread = os.environ["TG_CHAT_ID"].strip(), (os.environ.get("TG_TOPIC_DESC") or "").strip() or None
           cfg = json.load(open("config/tiktok-accounts.json", encoding="utf-8"))
           acc = cfg["town" if m["id"].startswith("town_") else "main"]

@@ -207,6 +207,20 @@ class Stage(unittest.TestCase):
             def __exit__(self, *a):
                 pass
 
+        # к готовой карточке можно добавить версию без субтитров, не присылая её заново
+        rel = {"assets": []}
+        with mock.patch.dict(os.environ, {"GITHUB_REPOSITORY": "o/r", "GITHUB_TOKEN": "t"}), mock.patch.object(vs, "_ensure_release", lambda *a: rel), \
+                mock.patch.object(vs, "_upload_asset", up), mock.patch.object(vs, "assets", lambda: {n: n for n in store}), \
+                mock.patch.object(vs, "read_json", lambda n: json.loads(store[n])):
+            store["msg_11.json"] = json.dumps({"id": "town_e07", "caption": "x", "video_asset": "town_e07.mp4", "msg_ids": [11, 12]}).encode()
+            store["msg_12.json"] = store["msg_11.json"]
+            self.assertEqual(vs.update_staged("town_e07", nosub_path=f["n.mp4"], has_banner=False), 2)
+            self.assertEqual(vs.update_staged("town_e99", has_banner=False), 0)
+        for n in ("msg_11.json", "msg_12.json"):
+            m = json.loads(store[n])
+            self.assertEqual((m["nosub_asset"], m["has_banner"], m["caption"]), ("town_e07.nosub.mp4", False, "x"))
+        self.assertIn("town_e07.nosub.mp4", store)
+
         def get(url, **k):
             return R(store[url]) if url in store else R({"id": 1, "assets": [{"name": n, "url": n} for n in store]})
         with mock.patch.dict(os.environ, {"GITHUB_REPOSITORY": "o/r", "GITHUB_TOKEN": "t"}), mock.patch.object(vs.requests, "get", get):

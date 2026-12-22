@@ -1,9 +1,14 @@
 """Рекламный баннер WinDrop в ролике: проверка, есть ли он, и вставка в середину.
 
-    python3 scripts/banner.py check video.mp4            → есть ли баннер (по совпадению с баннерами из public/brands/windrop)
-    python3 scripts/banner.py insert video.mp4 out.mp4   → кадр замирает и размывается, поверх играет баннер со своим звуком
+    python3 scripts/banner.py check video.mp4                      → есть ли баннер (по совпадению с нашими баннерами)
+    python3 scripts/banner.py insert video.mp4 out.mp4 [ключ] [v2|new|old]
+                                                                   → кадр замирает и размывается, поверх играет баннер со своим звуком
 
-Баннеры — public/brands/windrop/banner_*.webm (VP9 с прозрачностью, 994×516, 6,8 с).
+Три набора (кнопки на панели публикации бота):
+    v2   «новый баннер V2» — джингл «Вин-Дроп» в 3D:   public/brands/windrop-drops/drops_3d.webm (вертикаль 1080×1920, 60 к/с)
+    new  «новый баннер»    — тот же джингл в 2D:        public/brands/windrop-drops/drops_2d.webm
+    old  «старый баннер»   — четыре слогана по очереди: public/brands/windrop/banner_*.webm (994×516)
+Все — VP9 с прозрачностью, 6,8 с. Новый ролик на зелёном фоне переводит в такой вид scripts/key2alpha.py.
 """
 import glob
 import hashlib
@@ -16,7 +21,10 @@ import cv2
 import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-BANNERS = sorted(glob.glob(os.path.join(ROOT, "public/brands/windrop/banner_*.webm")))
+_B = os.path.join(ROOT, "public/brands")
+SETS = {"v2": [os.path.join(_B, "windrop-drops/drops_3d.webm")], "new": [os.path.join(_B, "windrop-drops/drops_2d.webm")],
+        "old": sorted(glob.glob(os.path.join(_B, "windrop/banner_*.webm")))}
+NAMES = {"v2": "новый баннер V2", "new": "новый баннер", "old": "старый баннер"}
 W_AN = 540                      # ширина анализа
 
 
@@ -96,11 +104,14 @@ def quiet_point(video, lo=0.4, hi=0.6):
     return round((a + int(np.argmin(rms[a:b])) + 0.5) * hop / 8000, 3)
 
 
-def insert(video, out, at=None, banner=None, key="", width=0.92, blur=24):
+def insert(video, out, at=None, banner=None, key="", width=0.92, blur=24, kind="old"):
     ep = _probe(video)
     if not banner:
-        banner = BANNERS[int(hashlib.md5((key or os.path.basename(video)).encode()).hexdigest(), 16) % len(BANNERS)]
-    bd = _probe(banner)["dur"]
+        files = SETS[kind]
+        banner = files[int(hashlib.md5((key or os.path.basename(video)).encode()).hexdigest(), 16) % len(files)]
+    bp = _probe(banner)
+    bd = bp["dur"]
+    full = bp["h"] > bp["w"]                                      # вертикальный баннер нарисован на весь кадр
     at = quiet_point(video) if at is None else at
     W, H, fps = ep["w"], ep["h"], ep["fps"]
     fr = 1.0 / fps
@@ -109,7 +120,8 @@ def insert(video, out, at=None, banner=None, key="", width=0.92, blur=24):
         f"[va]trim=end={at},setpts=PTS-STARTPTS[v1]",
         f"[vb]trim=start={at}:duration={fr * 1.5},setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop_duration={bd + 1},"
         f"trim=duration={bd},boxblur={blur}:2,eq=brightness=-0.06,format=yuv420p[bg]",
-        f"[1:v]setpts=PTS-STARTPTS,fps={fps},format=yuva420p,scale=w={int(W * width)}:h={int(H * 0.85)}:force_original_aspect_ratio=decrease[fg]",
+        f"[1:v]setpts=PTS-STARTPTS,fps={fps},format=yuva420p,scale=w={W if full else int(W * width)}:h={H if full else int(H * 0.85)}"
+        ":force_original_aspect_ratio=decrease[fg]",
         f"[bg][fg]overlay=(W-w)/2:(H-h)/2:eof_action=pass,trim=duration={bd},setsar=1,format=yuv420p[v2]",
         f"[vc]trim=start={at},setpts=PTS-STARTPTS[v3]",
     ]
@@ -135,4 +147,4 @@ if __name__ == "__main__":
     if sys.argv[1] == "check":
         print(json.dumps(check(sys.argv[2]), ensure_ascii=False))
     else:
-        print(json.dumps(insert(sys.argv[2], sys.argv[3], key=sys.argv[4] if len(sys.argv) > 4 else ""), ensure_ascii=False))
+        print(json.dumps(insert(sys.argv[2], sys.argv[3], key=sys.argv[4] if len(sys.argv) > 4 else "", kind=sys.argv[5] if len(sys.argv) > 5 else "old"), ensure_ascii=False))

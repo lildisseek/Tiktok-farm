@@ -32,6 +32,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageStat
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import tg  # noqa: E402
 import voice_stage  # noqa: E402
+from tt_accounts import account, account_key, accounts, retag, zernio_base, zernio_target  # noqa: E402,F401
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FONT = os.path.join(ROOT, "assets", "fonts", "Montserrat.ttf")
@@ -47,7 +48,8 @@ SYSTEM = """Ты редактор TikTok-аккаунта SHM_PROJECT с кор�
 1) «Вася» — сатирический 2D-мультсериал: парень Вася в кепке, бытовуха, стёб, абсурдные ситуации или монстры, над которыми Вася рофлит (в конце часто титр «ВАСЯ. Серия N — Название»). Если узнал Васю — пиши в series «Вася · Серия N» (или название серии, если видно), описание делай живым разговорным с иронией, в hashtags добавляй #вася #2данимация #анимация #мультсериал #юмор #жиза.
 2) «Туман» — мистический 2D-сериал про выживание и существ из густого тумана. Если сюжет про туман и тварей в нём — пиши в series «Туман · Серия N» (если номер известен из файла/речи), описание делай напряжённым с интригой, в hashtags добавляй #туман #мистика #анимация #страшилки #хоррор.
 3) «Что если…» — хоррор-антология с плашкой «НЕ СМОТРИТЕ НОЧЬЮ» и вопросом «Что если…?». Пиши в series «Что если…», в hashtags #чтоесли #страшилки #мистика #истории #анимация #жуть.
-4) Если это другой мульт/ролик — определи рубрику или название сам по смыслу кадров, речи и имени файла.
+4) «8-бит истории» — пиксельная графика, как в старых играх: рассказанная история с пиксельными героями. Пиши в series «8-бит истории · <название>», в hashtags #8бит #пиксельарт #pixelart #анимация #истории.
+5) Если это другой мульт/ролик — определи рубрику или название сам по смыслу кадров, речи и имени файла.
 
 В середине ролика бывает рекламная вставка WinDrop (логотип, баннер, кейсы/скины, зелёный или неоновый фон). Это реклама, а не сюжет: не описывай её и не бери на обложку.
 Верни строго JSON без пояснений:
@@ -454,42 +456,8 @@ def download_url(url: str, dest: str) -> str:
     return got[0]
 
 
-def accounts() -> dict:
-    cfg = json.load(open(os.path.join(ROOT, "config", "tiktok-accounts.json"), encoding="utf-8"))
-    return {k: v for k, v in cfg.items() if isinstance(v, dict)}
-
-
-def account_key(item_id: str = "") -> str:
-    """Серии «В этом городе» (id town_*) → town, остальное → main (config/tiktok-accounts.json)."""
-    return "town" if re.search(r"(^|[^a-z])town_", item_id or "", re.I) else "main"
-
-
-def account(item_id: str = "") -> dict:
-    return accounts()[account_key(item_id)]
-
-
-def retag(text: str, item_id: str = "") -> str:
-    """Подпись под свой аккаунт: хештег или упоминание другого аккаунта меняем на свой, повтор хештега убираем."""
-    acc, key = accounts(), account_key(item_id)
-    me = acc[key]["username"]
-    for k, a in acc.items():
-        if k != key:
-            text = re.sub(rf"(?<![\w])([#@]?){re.escape(a['username'])}(?!\w)", lambda m: m[1] + me, text or "", flags=re.I)
-    seen = []
-
-    def once(m):
-        seen.append(1)
-        return m[0] if len(seen) == 1 else ""
-    return re.sub(rf"[ \t]*#{re.escape(me)}(?!\w)", once, text or "", flags=re.I)
-
-
-def zernio_account(item_id: str = "") -> str:
-    """id аккаунта в Zernio."""
-    env = (os.environ.get("ZERNIO_ACCOUNT_ID_TOWN" if account_key(item_id) == "town" else "ZERNIO_ACCOUNT_ID") or "").strip()
-    return env or account(item_id)["id"]
-
-
-def zernio_publish(video_path: str, cover_path: str, caption: str, cover_ms: int = 1500, item_id: str = "", ad: bool = True, ai: bool = True) -> dict:
+def zernio_publish(video_path: str, cover_path: str, caption: str, cover_ms: int = 1500, item_id: str = "", ad: bool = True, ai: bool = True,
+                   acc: str | None = None) -> dict:
     """Публикует видео и обложку в TikTok через бесплатный API Zernio (zernio.com/api/v1).
 
     ad — пометка TikTok «рекламный контент». Снимать можно, только если рекламы нет ни в видео, ни в подписи:
@@ -497,15 +465,12 @@ def zernio_publish(video_path: str, cover_path: str, caption: str, cover_ms: int
     ai — пометка «создано ИИ». TikTok требует её для реалистичных картинок, видео и звука; для рисованных мультиков — по желанию.
     Снять её с уже вышедшего видео нельзя, а TikTok может поставить её и сам."""
     import time
-    api_key = (os.environ.get("ZERNIO_API_KEY") or "").strip()
-    if not api_key:
-        raise RuntimeError("секрет ZERNIO_API_KEY ещё не добавлен в GitHub")
-    base = (os.environ.get("ZERNIO_API_URL") or "https://zernio.com/api/v1").rstrip("/")
+    name = item_id or os.path.basename(video_path)
+    api_key, acc_id = zernio_target(name, acc)
+    base = zernio_base()
     hdr = {"Authorization": f"Bearer {api_key}"}
-
-    acc_id = zernio_account(item_id or os.path.basename(video_path))
-    caption = retag(caption, item_id or os.path.basename(video_path))      # чужой хештег не уйдёт ни с какой дороги
-    log(f"Zernio: аккаунт {acc_id} ({'«В этом городе»' if 'town_' in (item_id or video_path) else 'основной'})")
+    caption = retag(caption, name, acc)      # чужой хештег не уйдёт ни с какой дороги
+    log(f"Zernio: аккаунт {acc_id} (@{account(name, acc)['username']})")
 
     def _upload(local_file: str, ctype: str) -> str:
         pr = requests.post(f"{base}/media/presign", headers=hdr, timeout=30,
@@ -611,6 +576,13 @@ def run_telegram(payload_json: str):
         else:
             video = download_video(p["file_id"], int(p.get("file_size") or 0), os.path.join(work, "in.mp4"))
         data, frame = analyze(video, clean_note)
+        # «8 бит» в имени файла, подписи или рубрике — видео для 8bitanim; остальное, присланное сюда, — для основного. Сменить можно на панели
+        acc = account_key("", " ".join(str(x or "") for x in (p.get("file_name"), raw_note, data.get("series"), data.get("title"))))
+        if acc != "main":
+            data["tiktok_text"] = retag(data["tiktok_text"], acc=acc)
+            head_acc = f"👤 Аккаунт: {accounts()[acc]['name']}"
+        else:
+            head_acc = ""
         cover = make_cover(frame, str(data.get("title") or ""), os.path.join(work, "cover.jpg"))
         head = [f"🎬 <b>{tg.esc(str(data.get('title') or '').replace('|', ' '))}</b>"]
         if data.get("series"):
@@ -619,6 +591,8 @@ def run_telegram(payload_json: str):
             head.append(f"👥 {tg.esc(data['who'])}")
         if data.get("about"):
             head.append(f"📖 {tg.esc(data['about'])}")
+        if head_acc:
+            head.append(tg.esc(head_acc))
         if external:
             head.append("📥 Прислано из подключённой темы другой группы")
         if p.get("message_id"):
@@ -627,7 +601,7 @@ def run_telegram(payload_json: str):
         post_note = ""
         if want_post:
             try:
-                zr = zernio_publish(video, cover, data["tiktok_text"])
+                zr = zernio_publish(video, cover, data["tiktok_text"], acc=acc)
                 link = f' (<a href="{tg.esc(zr["postUrl"])}">открыть пост</a>)' if zr.get("postUrl") else ""
                 head.insert(0, f"✅ <b>ЗАГРУЖЕНО В TIKTOK</b>{link}")
                 post_note = " и загружено в TikTok"
@@ -649,7 +623,7 @@ def run_telegram(payload_json: str):
                 item_id = (f"tgx_{p.get('message_id')}" if external else f"tg_{p.get('message_id') or m['message_id']}")
                 voice_stage.save_staged(m.get("_all_ids") or [m["message_id"]], item_id, video, cover,
                                         data["tiktok_text"], str(data.get("title") or "").replace("|", " "),
-                                        caption_msg_id=m["message_id"], sent_caption=m.get("_sent_caption") or "")
+                                        caption_msg_id=m["message_id"], sent_caption=m.get("_sent_caption") or "", account=acc)
             except Exception as se:  # noqa: BLE001
                 log(f"voice_stage: {se}")
         if ack and external:

@@ -11,15 +11,24 @@ jobs:
       - name: Аккаунты
         env:
           ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
+          ZERNIO_API_KEY_2: ${{ secrets.ZERNIO_API_KEY_2 }}
+          ZERNIO_API_KEY_3: ${{ secrets.ZERNIO_API_KEY_3 }}
           ZERNIO_ACCOUNT_ID: ${{ vars.ZERNIO_ACCOUNT_ID }}
         run: |
           python3 - <<'PY'
           import json, os, urllib.request
-          req = urllib.request.Request("https://zernio.com/api/v1/accounts",
-                                       headers={"Authorization": "Bearer " + os.environ["ZERNIO_API_KEY"].strip()})
-          raw = json.load(urllib.request.urlopen(req, timeout=30))
-          lst = raw if isinstance(raw, list) else raw.get("accounts") or raw.get("data") or []
           print("ZERNIO_ACCOUNT_ID в переменных:", os.environ.get("ZERNIO_ACCOUNT_ID") or "не задан")
-          for a in lst:
-              print("ACCOUNT", a.get("platform"), a.get("_id") or a.get("id"), a.get("username"), a.get("name"), a.get("displayName"))
+          for name in ("ZERNIO_API_KEY", "ZERNIO_API_KEY_2", "ZERNIO_API_KEY_3"):
+              key = (os.environ.get(name) or "").strip()
+              if not key:
+                  print(name, "— не задан")
+                  continue
+              req = urllib.request.Request("https://zernio.com/api/v1/accounts", headers={"Authorization": "Bearer " + key})
+              try:
+                  raw = json.load(urllib.request.urlopen(req, timeout=30))
+              except Exception as e:
+                  print(name, "— ошибка:", str(e)[:120])
+                  continue
+              for a in raw if isinstance(raw, list) else raw.get("accounts") or raw.get("data") or []:
+                  print(name, "ACCOUNT", a.get("platform"), a.get("_id") or a.get("id"), a.get("username"), a.get("name"), a.get("displayName"))
           PY

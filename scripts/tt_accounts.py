@@ -1,0 +1,74 @@
+"""Аккаунты TikTok фермы (config/tiktok-accounts.json): чья серия, какие хештеги, каким ключом Zernio публиковать."""
+import json
+import os
+import re
+
+import requests
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def accounts() -> dict:
+    cfg = json.load(open(os.path.join(ROOT, "config", "tiktok-accounts.json"), encoding="utf-8"))
+    return {k: v for k, v in cfg.items() if isinstance(v, dict)}
+
+
+def account_key(item_id: str = "", hint: str = "") -> str:
+    """Какому аккаунту серия: id town_* → town, id bit8_* или «8 бит» в имени файла / подписи (hint) → bit8, остальное → main."""
+    s = item_id or ""
+    if re.search(r"(^|[^a-z])town_", s, re.I):
+        return "town"
+    if re.search(r"(^|[^a-z0-9])bit8_", s, re.I) or re.search(r"(?<!\d)8[\s_-]*(бит(?!в)|bit)", f"{s} {hint}", re.I):
+        return "bit8"
+    return "main"
+
+
+def account(item_id: str = "", acc: str | None = None) -> dict:
+    """acc — ключ аккаунта, выбранный на панели; без него аккаунт определяется по id."""
+    return accounts()[acc or account_key(item_id)]
+
+
+def retag(text: str, item_id: str = "", acc: str | None = None) -> str:
+    """Подпись под свой аккаунт: хештег или упоминание другого аккаунта меняем на свой, повтор хештега убираем."""
+    all_, key = accounts(), acc or account_key(item_id)
+    me = all_[key]["username"]
+    for k, a in all_.items():
+        if k != key:
+            text = re.sub(rf"(?<![\w])([#@]?){re.escape(a['username'])}(?!\w)", lambda m: m[1] + me, text or "", flags=re.I)
+    seen = []
+
+    def once(m):
+        seen.append(1)
+        return m[0] if len(seen) == 1 else ""
+    return re.sub(rf"[ \t]*#{re.escape(me)}(?!\w)", once, text or "", flags=re.I)
+
+
+ZERNIO_KEYS = ("ZERNIO_API_KEY", "ZERNIO_API_KEY_2", "ZERNIO_API_KEY_3")
+
+
+def zernio_base() -> str:
+    return (os.environ.get("ZERNIO_API_URL") or "https://zernio.com/api/v1").rstrip("/")
+
+
+def zernio_target(item_id: str = "", acc: str | None = None) -> tuple[str, str]:
+    """(ключ API, id аккаунта) в Zernio. id берётся из переменной или config; если там пусто — ищем аккаунт по нику во всех ключах,
+    так что новый аккаунт начинает работать сразу после подключения в Zernio."""
+    key = acc or account_key(item_id)
+    a = accounts()[key]
+    have = [(n, (os.environ.get(n) or "").strip()) for n in ZERNIO_KEYS]
+    have = [(n, v) for n, v in have if v]
+    if not have:
+        raise RuntimeError("секрет ZERNIO_API_KEY ещё не добавлен в GitHub")
+    var = {"main": "ZERNIO_ACCOUNT_ID", "town": "ZERNIO_ACCOUNT_ID_TOWN"}.get(key)
+    env = (os.environ.get(var) or "").strip() if var else ""
+    if env or a.get("id"):
+        return dict(have).get(a.get("key") or "ZERNIO_API_KEY") or have[0][1], env or a["id"]
+    for _, v in have:
+        r = requests.get(f"{zernio_base()}/accounts", headers={"Authorization": f"Bearer {v}"}, timeout=30)
+        if not r.ok:
+            continue
+        raw = r.json()
+        for x in (raw if isinstance(raw, list) else raw.get("accounts") or raw.get("data") or []):
+            if str(x.get("platform") or "").lower() == "tiktok" and str(x.get("username") or "").lstrip("@").lower() == a["username"].lower():
+                return v, str(x.get("_id") or x.get("id"))
+    raise RuntimeError(f"аккаунт @{a['username']} ещё не подключён в Zernio")

@@ -24,20 +24,21 @@ class Question(unittest.TestCase):
             return {"message_id": 140}
 
         self.item, self.caption = "town_e05", "Ты бы вышел?\n\n#вэтомгороде #shm_project #WinDrop"
+        self.card_acc = ""                       # аккаунт, записанный в карточке
         self.known, self.checks = None, 0        # has_banner в карточке; сколько раз искали баннер в ролике
 
         def staged(reply_to, work, subs=True):
             self.subs = subs
             return {"id": self.item, "posted": False, "video": __file__, "cover": __file__, "caption": self.caption, "title": "Серия",
-                    "caption_msg_id": CARD, "sent_caption": "", "raw_meta": {}, "has_banner": self.known}
+                    "caption_msg_id": CARD, "sent_caption": "", "raw_meta": {}, "has_banner": self.known, "account": self.card_acc}
 
         def check(v):
             self.checks += 1
             return {"banner": self.has_banner}
 
-        def publish(video, cover, caption, cover_ms=0, item_id="", ad=True, ai=True):
+        def publish(video, cover, caption, cover_ms=0, item_id="", ad=True, ai=True, acc=None):
             self.published.append(item_id)
-            self.post = {"caption": caption, "ad": ad, "ai": ai}
+            self.post = {"caption": caption, "ad": ad, "ai": ai, "acc": acc}
             return {}
         for p in (mock.patch.dict(os.environ, {"TG_CHAT_ID": str(CHAT), "TG_TOPIC_DESC": "4", "GDRIVE_WEBAPP_URL": "",
                                                "HASHTAGS": "#SHM_PROJECT #WinDrop #Сериал"}),
@@ -46,8 +47,8 @@ class Question(unittest.TestCase):
                   mock.patch.object(vp.voice_stage, "load_json", lambda n: self.saved.get(n)),
                   mock.patch.object(vp.voice_stage, "mark_staged_posted", lambda *a: None),
                   mock.patch.object(vp.banner, "check", check),
-                  mock.patch.object(vp.banner, "insert", lambda *a, **k: self.inserted.append(1) or {}),
-                  mock.patch.object(vp.describe, "send_album", lambda *a, **k: {"message_id": 150}),
+                  mock.patch.object(vp.banner, "insert", lambda *a, **k: self.inserted.append(k.get("kind")) or {}),
+                  mock.patch.object(vp.describe, "send_album", lambda *a, **k: setattr(self, "head", " ".join(a[4])) or {"message_id": 150}),
                   mock.patch.object(vp.describe, "zernio_publish", publish)):
             p.start()
             self.addCleanup(p.stop)
@@ -60,7 +61,7 @@ class Question(unittest.TestCase):
     def test_new_message_with_buttons(self):
         """Правка старого сообщения приходит без уведомления — вопрос должен быть новым сообщением под карточкой."""
         q = self.ask()
-        self.assertEqual([b["callback_data"] for b in q["reply_markup"]["inline_keyboard"][0]], ["bn:add", "bn:skip"])
+        self.assertEqual([b["callback_data"] for row in q["reply_markup"]["inline_keyboard"] for b in row], ["bn:v2", "bn:new", "bn:old", "bn:skip"])
         self.assertEqual((q["chat_id"], q["message_thread_id"], q["reply_parameters"]["message_id"]), (CHAT, "4", CARD))
         self.assertIn("ещё не опубликована", q["text"])
         self.assertFalse(q.get("disable_notification"))
@@ -173,6 +174,31 @@ class Question(unittest.TestCase):
         self.go("add")
         self.assertEqual(len(self.inserted), 1)
 
+    def test_chosen_banner_is_inserted(self):
+        """Три баннера: V2, новый, старый; «add» присылают панели и вопросы, отправленные до них."""
+        self.known = False
+        for choice, want in (("v2", "v2"), ("new", "new"), ("old", "old"), ("add", "old")):
+            self.inserted.clear()
+            post = self.go(choice)
+            self.assertEqual((self.inserted, post["ad"]), ([want], True))
+            self.assertIn(f"{vp.banner.NAMES[want]} вставлен", self.head)
+        self.inserted.clear()
+        self.answer("v2")
+        self.assertEqual(self.inserted, ["v2"])
+        for files in vp.banner.SETS.values():
+            self.assertTrue(files and all(os.path.exists(f) for f in files), files)
+
+    def test_account_from_panel_or_card(self):
+        """Аккаунт с панели главнее записанного в карточке, тот — главнее id серии."""
+        self.known, self.item, self.caption = False, "tg_77", "Последний уровень\n\n#8бит #shm_project #WinDrop"
+        self.assertEqual((self.go()["acc"], self.post["caption"]), ("main", "Последний уровень\n\n#8бит #shm_project #WinDrop #Сериал"))
+        self.card_acc = "bit8"
+        post = self.go()
+        self.assertEqual((post["acc"], post["ad"], post["ai"], post["caption"]), ("bit8", False, False, "Последний уровень\n\n#8бит #8bitanim"))
+        self.assertEqual(self.go("v2")["caption"], "Последний уровень\n\n#8бит #8bitanim #WinDrop")
+        self.assertEqual(self.go(account="town")["caption"], "Последний уровень\n\n#8бит #mogglox")
+        self.assertEqual(self.go(account="нет такого")["acc"], "bit8")
+
     def test_panel_finds_banner_inside(self):
         """Выбрали «без баннера», а он уже в ролике: это реклама — пометка и #WinDrop остаются."""
         self.has_banner = True
@@ -283,6 +309,32 @@ class Zernio(unittest.TestCase):
         self.assertIs(self.settings["video_made_with_ai"], True)
         self.kind(ai=False)
         self.assertIs(self.settings["video_made_with_ai"], False)
+
+    def test_new_account_is_found_by_name(self):
+        """id нового аккаунта в config пуст: ищем по нику во всех ключах Zernio; не подключён — понятная ошибка."""
+        ta = vp.describe.zernio_target.__globals__
+        have = {"k1": [{"platform": "tiktok", "_id": "1", "username": "shm_project"}], "k2": [{"platform": "instagram", "_id": "2", "username": "8bitanim"}]}
+
+        class R:
+            ok = True
+
+            def __init__(self, k):
+                self.k = k
+
+            def json(self):
+                return {"accounts": have[self.k]}
+        env = {"ZERNIO_API_KEY": "k1", "ZERNIO_API_KEY_2": "k2", "ZERNIO_API_KEY_3": "", "ZERNIO_ACCOUNT_ID": ""}
+        with mock.patch.dict(os.environ, env), mock.patch.object(ta["requests"], "get", lambda u, headers, timeout: R(headers["Authorization"][7:])):
+            self.assertEqual(vp.describe.zernio_target("town_e06"), ("k1", vp.describe.accounts()["town"]["id"]))
+            with self.assertRaisesRegex(RuntimeError, "@8bitanim ещё не подключён"):
+                vp.describe.zernio_target(acc="bit8")
+            have["k2"].append({"platform": "tiktok", "_id": "3", "username": "8BitAnim"})
+            self.assertEqual(vp.describe.zernio_target("tg_5", acc="bit8"), ("k2", "3"))
+
+    def test_account_key(self):
+        k = vp.describe.account_key
+        self.assertEqual([k("town_e06"), k("bit8_01"), k("gd_1"), k("", "8 бит рыцарь.mp4"), k("", "8-битные истории"), k("", "8bit_story"), k("", "18 бит"), k("", "8 битв")],
+                         ["town", "bit8", "main", "bit8", "bit8", "bit8", "main", "main"])
 
     def test_mark(self):
         self.assertEqual(self.kind(ad=False), "none")

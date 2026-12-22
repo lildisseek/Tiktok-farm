@@ -10,7 +10,8 @@ user.info.basic, user.info.stats, video.list (без них покажет то,
 комментарии, репосты, вовлечённость; прирост считается от прошлой такой таблицы (снимок в stats/videos.json).
 
 Аккаунты из config/tiktok-accounts.json, для которых своего токена нет (Mogg City), берутся без него: подписчики и лайки —
-из Zernio (секрет ZERNIO_API_KEY), видео — из открытого списка TikTok (yt-dlp), запасной путь — аналитика Zernio."""
+из Zernio (секреты ZERNIO_API_KEY, _2, _3), видео — из открытого списка TikTok (yt-dlp), запасной путь — аналитика Zernio.
+Аккаунт, который ещё не подключён в Zernio, в таблицу не попадает и появится в ней сам."""
 import datetime as dt
 import json
 import os
@@ -21,10 +22,10 @@ import requests
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import tg  # noqa: E402
+import tt_accounts  # noqa: E402
 
 API = "https://open.tiktokapis.com/v2"
 ZERNIO = "https://zernio.com/api/v1"
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SLOTS = ["TT_REFRESH_TOKEN"] + [f"TT_REFRESH_TOKEN_{i}" for i in range(2, 6)]
 HIST = "stats/history.json"
 VSNAP = "stats/videos.json"
@@ -83,8 +84,8 @@ def videos(at, pages=3):
     return out
 
 
-def zernio(path, **params):
-    key = (os.environ.get("ZERNIO_API_KEY") or "").strip()
+def zernio(path, api_key="", **params):
+    key = api_key or (os.environ.get("ZERNIO_API_KEY") or "").strip()
     if not key:
         raise RuntimeError("нет секрета ZERNIO_API_KEY")
     r = requests.get(f"{ZERNIO}/{path}", params=params, headers={"Authorization": f"Bearer {key}"}, timeout=40)
@@ -110,7 +111,7 @@ def public_videos(username):
 
 def zernio_videos(acc):
     out = []
-    for q in zernio("analytics", platform="tiktok", accountId=acc["id"], limit=30).get("posts") or []:
+    for q in zernio("analytics", api_key=acc.get("api_key", ""), platform="tiktok", accountId=acc["id"], limit=30).get("posts") or []:
         a = q.get("analytics") or {}
         url = q.get("platformPostUrl") or next((x.get("platformPostUrl") for x in q.get("platforms") or [] if x.get("platformPostUrl")), "") or ""
         vid = url.rstrip("/").split("/")[-1]
@@ -124,11 +125,11 @@ def zernio_videos(acc):
 def account_public(acc, today, problems):
     """Аккаунт без своего токена: счётчики — Zernio, видео — открытый список."""
     names = "follower_count,likes_count,video_count"
-    now_ = zernio("analytics/tiktok/account-insights", accountId=acc["id"], metrics=names).get("metrics") or {}
+    now_ = zernio("analytics/tiktok/account-insights", api_key=acc.get("api_key", ""), accountId=acc["id"], metrics=names).get("metrics") or {}
     total = {k: (now_.get(k) or {}).get("total") for k in names.split(",")}
     before = {}
     try:                            # вчерашние счётчики: пока своей истории нет, прирост считаем от ежедневного снимка Zernio
-        ser = zernio("analytics/tiktok/account-insights", accountId=acc["id"], metrics=names, metricType="time_series").get("metrics") or {}
+        ser = zernio("analytics/tiktok/account-insights", api_key=acc.get("api_key", ""), accountId=acc["id"], metrics=names, metricType="time_series").get("metrics") or {}
         for k in names.split(","):
             old = [v for v in (ser.get(k) or {}).get("values") or [] if v["date"] < today]
             if old:
@@ -151,7 +152,7 @@ def account_public(acc, today, problems):
 
 def accounts(today, problems, pages=3):
     """Все каналы: сначала со своим токеном TikTok, потом остальные из config/tiktok-accounts.json."""
-    cfg = [a for a in json.load(open(os.path.join(ROOT, "config", "tiktok-accounts.json"), encoding="utf-8")).values() if isinstance(a, dict)]
+    cfg = list(tt_accounts.accounts().values())
     out = []
     for slot in SLOTS:
         rt = (os.environ.get(slot) or "").strip()
@@ -176,8 +177,15 @@ def accounts(today, problems, pages=3):
                     "has_stats": has_stats, "followers": u.get("follower_count"), "likes": u.get("likes_count"), "videos": u.get("video_count"),
                     "vids": vids, "before": None})
     done = {a["name"].lower() for a in out}
-    for a in cfg:
+    for k, a in tt_accounts.accounts().items():
         if a["name"].lower() not in done:
+            if not a.get("id"):                 # новый аккаунт: id узнаём по нику, пока не подключён — молча пропускаем
+                try:
+                    key, zid = tt_accounts.zernio_target(acc=k)
+                    a = {**a, "id": zid, "api_key": key}
+                except Exception as e:  # noqa: BLE001
+                    print(f"{a['name']}: {e}")
+                    continue
             try:
                 out.append(account_public(a, today, problems))
             except Exception as e:  # noqa: BLE001 — второй канал не должен ронять статистику первого

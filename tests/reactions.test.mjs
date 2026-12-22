@@ -87,7 +87,7 @@ async function press(data, o = {}) {
 }
 const btn = (kb, re) => kb.find((x) => re.test(x.text));
 
-test("👍 ничего не публикует, а присылает панель с баннером и субтитрами", async () => {
+test("👍 ничего не публикует, а присылает панель с тремя баннерами и субтитрами", async () => {
   const p = await panel();
   assert.equal(p.sent.length, 0);
   assert.equal(p.body.reply_parameters.message_id, 121);
@@ -95,11 +95,15 @@ test("👍 ничего не публикует, а присылает пане�
   assert.match(p.text, /[Ее]щё не опубликована/);
   assert.match(p.text, /без баннера, с субтитрами/);
   assert.match(p.text, /без пометки «рекламный контент»/);
-  assert.ok(btn(p.kb, /Баннер: ВЫКЛ/) && btn(p.kb, /Субтитры: ВКЛ/) && btn(p.kb, /Опубликовать/) && btn(p.kb, /Отмена/));
+  assert.deepEqual(p.kb.map((b) => b.text).filter((t) => /аннер/.test(t)), ["⬜️ Новый баннер V2: ВЫКЛ", "⬜️ Новый баннер: ВЫКЛ", "⬜️ Старый баннер: ВЫКЛ"]);
+  assert.ok(btn(p.kb, /Субтитры: ВКЛ/) && btn(p.kb, /Аккаунт: Mogg City/) && btn(p.kb, /Опубликовать/) && btn(p.kb, /Отмена/));
   for (const b of p.kb) assert.ok(new TextEncoder().encode(b.callback_data).length <= 64);
 });
 test("в панели — свой аккаунт и свой хештег: Mogg City без упоминаний SHM и наоборот", async () => {
   const cfg = JSON.parse(readFileSync(new URL("../config/tiktok-accounts.json", import.meta.url), "utf8"));
+  const src = readFileSync(new URL("../bot/worker.js", import.meta.url), "utf8");
+  const PANEL_ACC = new Function("return " + src.match(/const PANEL_ACC = (\[[\s\S]*?\n\]);/)[1])();
+  assert.deepEqual(PANEL_ACC.map((a) => [a.key, a.name, a.tag, a.clean, a.ai === "1"]), Object.entries(cfg).filter(([, v]) => v.username).map(([k, v]) => [k, v.name, "#" + v.username, v.clean, v.ai]));
   const town = (await panel()).text, main = (await panel({ card: { id: "gd_1", title: "Свидетель", has_banner: false } })).text;
   assert.ok(town.includes(cfg.town.name) && town.includes("#" + cfg.town.username) && town.includes("без #WinDrop"));
   assert.doesNotMatch(town, /shm/i);
@@ -107,32 +111,59 @@ test("в панели — свой аккаунт и свой хештег: Mogg
   assert.doesNotMatch(main, /mogg/i);
 });
 test("кнопки переключают баннер и субтитры туда и обратно, не публикуя", async () => {
-  let kb = (await panel()).kb, r = await press(btn(kb, /Баннер/).callback_data);
-  assert.ok(btn(r.kb, /Баннер: ВКЛ/) && btn(r.kb, /Субтитры: ВКЛ/));
-  assert.match(r.text, /с баннером WinDrop, с субтитрами, без пометки «создано ИИ»\. Хештеги #mogglox #WinDrop, с пометкой «рекламный контент»/);
+  let kb = (await panel()).kb, r = await press(btn(kb, /Старый баннер/).callback_data);
+  assert.ok(btn(r.kb, /Старый баннер: ВКЛ/) && btn(r.kb, /Субтитры: ВКЛ/));
+  assert.match(r.text, /старый баннер в середине, с субтитрами, без пометки «создано ИИ»\. Хештеги #mogglox #WinDrop, с пометкой «рекламный контент»/);
   assert.match(r.text, /Ворота — серия 6/);
   r = await press(btn(r.kb, /Субтитры/).callback_data);
-  assert.ok(btn(r.kb, /Баннер: ВКЛ/) && btn(r.kb, /Субтитры: ВЫКЛ/));
-  r = await press(btn(r.kb, /Баннер/).callback_data);
-  assert.ok(btn(r.kb, /Баннер: ВЫКЛ/) && btn(r.kb, /Субтитры: ВЫКЛ/));
+  assert.ok(btn(r.kb, /Старый баннер: ВКЛ/) && btn(r.kb, /Субтитры: ВЫКЛ/));
+  r = await press(btn(r.kb, /Старый баннер/).callback_data);
+  assert.ok(btn(r.kb, /Старый баннер: ВЫКЛ/) && btn(r.kb, /Субтитры: ВЫКЛ/));
   assert.match(r.text, /без баннера, без субтитров/);
   assert.equal(r.sent.length, 0);
+});
+test("баннер включён только один: второй выключает первый; в публикацию уходит выбранный", async () => {
+  const { kb } = await panel();
+  for (const [re, kind, words] of [[/Новый баннер V2/, "v2", /новый баннер V2 в середине/], [/Новый баннер:/, "new", /новый баннер в середине/], [/Старый баннер/, "old", /старый баннер в середине/]]) {
+    let r = await press(btn(kb, re).callback_data);
+    assert.match(r.text, words);
+    assert.equal((await press(btn(r.kb, /Опубликовать/).callback_data)).sent[0].client_payload.banner, kind);
+    for (const other of [/Новый баннер V2/, /Новый баннер:/, /Старый баннер/]) {
+      const q = await press(btn(r.kb, other).callback_data);
+      assert.equal(q.kb.filter((b) => /аннер.*: ВКЛ/.test(b.text)).length, String(other) === String(re) ? 0 : 1);
+    }
+  }
+  // панель, присланная до трёх баннеров: её кнопка включает старый
+  assert.match((await press("pn:b:121:0110")).text, /старый баннер в середине/);
+});
+test("аккаунт меняется кнопкой по кругу вместе с хештегом и пометками и уходит в публикацию", async () => {
+  let r = await press(btn((await panel()).kb, /Аккаунт: Mogg City/).callback_data);
+  assert.match(r.text, /Выйдет в <b>8bitanim<\/b>.*Хештег #8bitanim, без #WinDrop/s);
+  assert.equal((await press(btn(r.kb, /Опубликовать/).callback_data)).sent[0].client_payload.account, "bit8");
+  r = await press(btn(r.kb, /Аккаунт/).callback_data);
+  assert.match(r.text, /Выйдет в <b>SHM_PROJECT<\/b>.*с пометкой «создано ИИ»\. Хештеги #shm_project #WinDrop/s);
+  r = await press(btn(r.kb, /Аккаунт/).callback_data);
+  assert.match(r.text, /Mogg City/);
+  const p = await panel({ card: { id: "tg_77", title: "Последний уровень", account: "bit8", has_banner: false } });
+  assert.match(p.text, /8bitanim/);
+  assert.match(p.text, /без пометки «создано ИИ»/);
 });
 test("«Опубликовать» отправляет выбранное и убирает кнопки", async () => {
   let kb = (await panel()).kb;
   kb = (await press(btn(kb, /Субтитры/).callback_data)).kb;
   const r = await press(btn(kb, /Опубликовать/).callback_data);
-  assert.deepEqual(r.sent, [{ event_type: "tg_voice_post", client_payload: { panel: true, chat_id: -100, thread_id: 4, reply_to_id: 121, ack_id: 500, banner: "skip", subs: false, ai_label: false, from_reaction: true } }]);
+  assert.deepEqual(r.sent, [{ event_type: "tg_voice_post", client_payload: { panel: true, chat_id: -100, thread_id: 4, reply_to_id: 121, ack_id: 500, banner: "skip", subs: false, ai_label: false, account: "town", from_reaction: true } }]);
   assert.equal(r.kb.length, 0);
   assert.match(r.text, /Публикую/);
-  const on = await press(btn((await press(btn((await panel()).kb, /Баннер/).callback_data)).kb, /Опубликовать/).callback_data);
-  assert.deepEqual([on.sent[0].client_payload.banner, on.sent[0].client_payload.subs], ["add", true]);
+  const on = await press(btn((await press(btn((await panel()).kb, /Старый баннер/).callback_data)).kb, /Опубликовать/).callback_data);
+  assert.deepEqual([on.sent[0].client_payload.banner, on.sent[0].client_payload.subs], ["old", true]);
+  assert.ok(Object.keys(on.sent[0].client_payload).length <= 10);
 });
 test("пометка «создано ИИ»: у «В этом городе» снята, у остальных стоит, переключается и уходит в публикацию", async () => {
   let p = await panel(), r;
   assert.match(p.text, /без пометки «создано ИИ»/);
   r = await press(btn(p.kb, /Пометка ИИ: ВЫКЛ/).callback_data);
-  assert.ok(btn(r.kb, /Пометка ИИ: ВКЛ/) && btn(r.kb, /Баннер: ВЫКЛ/) && btn(r.kb, /Субтитры: ВКЛ/));
+  assert.ok(btn(r.kb, /Пометка ИИ: ВКЛ/) && btn(r.kb, /Старый баннер: ВЫКЛ/) && btn(r.kb, /Субтитры: ВКЛ/));
   assert.match(r.text, /с пометкой «создано ИИ»/);
   assert.equal((await press(btn(r.kb, /Опубликовать/).callback_data)).sent[0].client_payload.ai_label, true);
   p = await panel({ card: { id: "gd_1", title: "Свидетель", has_banner: false } });

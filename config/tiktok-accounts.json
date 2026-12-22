@@ -1,5 +1,5 @@
 {
-  "_": "Аккаунты TikTok в Zernio. main — ферма и всё остальное (SHM_PROJECT); town — серии «В этом городе» (файлы и id с town_). tags — обязательные хештеги аккаунта; хештег и упоминание другого аккаунта из подписи убираются (describe.retag).",
+  "_": "Аккаунты TikTok в Zernio. main — ферма и всё остальное (SHM_PROJECT); town — серии «В этом городе» (файлы и id с town_); bit8 — 8-бит истории (id с bit8_ или «8 бит» / «8bit» в имени файла и подписи к видео). На панели публикации аккаунт можно сменить кнопкой. tags — обязательные хештеги аккаунта; хештег и упоминание другого аккаунта из подписи убираются (describe.retag). clean — без баннера выходит без #WinDrop и без пометки «рекламный контент». ai — ставить ли пометку «создано ИИ», если её не выбрали на панели. id можно не писать: пока он пустой, аккаунт ищется по username во всех ключах Zernio (ZERNIO_API_KEY, ZERNIO_API_KEY_2, ZERNIO_API_KEY_3).",
   "main": {
     "id": "6b24717f6b4c3442c4c836c6",
     "username": "shm_project",
@@ -7,7 +7,9 @@
     "tags": [
       "#shm_project",
       "#WinDrop"
-    ]
+    ],
+    "clean": false,
+    "ai": true
   },
   "town": {
     "id": "6b281db513d4a69a9d26d46c",
@@ -16,6 +18,19 @@
     "tags": [
       "#mogglox",
       "#WinDrop"
-    ]
+    ],
+    "clean": true,
+    "ai": false
+  },
+  "bit8": {
+    "id": "",
+    "username": "8bitanim",
+    "name": "8bitanim",
+    "tags": [
+      "#8bitanim",
+      "#WinDrop"
+    ],
+    "clean": true,
+    "ai": false
   }
 }

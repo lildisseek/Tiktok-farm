@@ -62,14 +62,15 @@ def probe_media(path: str) -> dict:
     return {"width": vw, "height": vh, "fps": fps, "has_audio": has_audio, "duration": dur}
 
 
-def ensure_required_tags(caption: str, brand: bool = True, item_id: str = "") -> str:
-    """Хештеги своего аккаунта (config/tiktok-accounts.json): SHM_PROJECT — #shm_project, Mogg City — #mogglox.
+def ensure_required_tags(caption: str, brand: bool = True, item_id: str = "", acc: str | None = None) -> str:
+    """Хештеги своего аккаунта (config/tiktok-accounts.json): SHM_PROJECT — #shm_project, Mogg City — #mogglox, 8bitanim — #8bitanim.
     Общие теги фермы (переменная HASHTAGS) идут только в основной аккаунт. brand=False — без #WinDrop: серия выходит без рекламы."""
-    extra = [] if is_town(item_id) else [t for t in (os.environ.get("HASHTAGS") or "").split() if t.startswith("#")]
-    base = describe.retag(caption, item_id).strip()
+    acc = acc or describe.account_key(item_id)
+    extra = [] if acc != "main" else [t for t in (os.environ.get("HASHTAGS") or "").split() if t.startswith("#")]
+    base = describe.retag(caption, item_id, acc).strip()
     lower = base.lower()
     missing = []
-    for t in [*describe.account(item_id)["tags"], *extra]:
+    for t in [*describe.account(item_id, acc)["tags"], *extra]:
         if not brand and "windrop" in t.lower():
             continue
         if t.lower() not in lower and not any(x.lower() == t.lower() for x in missing):
@@ -192,15 +193,17 @@ def mark_original_uploaded(chat, target_msg_id: int, orig_html: str, title: str,
     tg.react(chat, target_msg_id)
 
 
-def ask_banner(chat, thread, reply_to_id: int, ack, title: str, town: bool = False) -> int:
+def ask_banner(chat, thread, reply_to_id: int, ack, title: str, clean: bool = False) -> int:
     """Вопрос «с баннером / без». Всегда новым сообщением: правка старого приходит без уведомления, и вопрос не замечают."""
-    kb = {"inline_keyboard": [[{"text": "1 — добавить баннер", "callback_data": "bn:add"},
-                               {"text": "2 — без баннера, опубликовать", "callback_data": "bn:skip"}]]}
+    kb = {"inline_keyboard": [[{"text": "1 — новый баннер V2", "callback_data": "bn:v2"}],
+                              [{"text": "2 — новый баннер", "callback_data": "bn:new"}],
+                              [{"text": "3 — старый баннер", "callback_data": "bn:old"}],
+                              [{"text": "4 — без баннера, опубликовать", "callback_data": "bn:skip"}]]}
     q_id = tg.call("sendMessage", chat_id=chat, message_thread_id=thread, parse_mode="HTML", reply_markup=kb,
                    text=(f"❗️ Серия <b>{tg.esc(title)}</b> ещё не опубликована: в ней нет баннера WinDrop. Выбери кнопкой:\n"
-                         "1 — вставить баннер в середину (в паузу между фразами) и опубликовать с пометкой «рекламный контент»\n"
-                         + ("2 — опубликовать без баннера, без #WinDrop в подписи и без пометки «рекламный контент»" if town else
-                            "2 — опубликовать как есть")),
+                         "1–3 — вставить баннер в середину (в паузу между фразами) и опубликовать с пометкой «рекламный контент»\n"
+                         + ("4 — опубликовать без баннера, без #WinDrop в подписи и без пометки «рекламный контент»" if clean else
+                            "4 — опубликовать как есть")),
                    reply_parameters={"message_id": reply_to_id, "allow_sending_without_reply": True}
                    if reply_to_id else None)["message_id"]
     if ack:
@@ -218,8 +221,7 @@ def run_telegram_voice(payload_json: str):
         saved = voice_stage.load_json(f"bnq_{p['banner_q']}.json")
         if not saved:
             raise RuntimeError("не нашёл запрос, к которому относится кнопка баннера")
-        choice = p.get("banner")
-        p = {**saved, "banner": choice, "ack_id": p["banner_q"]}
+        p = {**saved, "banner": p.get("banner"), "ack_id": p["banner_q"]}
     chat, src_thread = p.get("chat_id"), p.get("thread_id")
     want_chat = (os.environ.get("TG_CHAT_ID") or "").strip()
     if want_chat and str(chat) != want_chat:
@@ -269,6 +271,9 @@ def run_telegram_voice(payload_json: str):
         if not cover or not os.path.exists(cover):
             cover = describe.make_cover(describe.frame_at(video, 1.0), "", os.path.join(work, "fallback.cover.jpg"))
 
+        # Аккаунт: выбранный на панели, записанный в карточке или по id серии
+        acc = next((k for k in (p.get("account"), (staged or {}).get("account")) if k in describe.accounts()), None) or describe.account_key(item_id)
+        clean = bool(describe.accounts()[acc].get("clean"))        # без баннера — без #WinDrop и пометки «рекламный контент»
         raw_note = (p.get("note") or "").strip()
         custom_note = re.sub(r"^(/post|пост|опубликовать)\b[\s:—-]*", "", raw_note, flags=re.I).strip()
         audio_id = p.get("audio_file_id")
@@ -289,30 +294,31 @@ def run_telegram_voice(payload_json: str):
             inside = bool(bc["banner"])
             log(f"баннер: {bc}")
         if choice is None and not inside:
-            q_id = ask_banner(chat, out_thread, reply_to_id, ack, title, is_town(item_id))
+            q_id = ask_banner(chat, out_thread, reply_to_id, ack, title, clean)
             voice_stage.save_json(f"bnq_{q_id}.json", {k: v for k, v in p.items() if k not in ("banner", "banner_q", "ack_id")})
             return
-        insert = choice == "add" and not inside
+        kind = "old" if choice == "add" else choice               # add — кнопки, присланные до появления трёх баннеров
+        insert = kind in banner.SETS and not inside
         if insert:
             with_b = os.path.join(work, f"{item_id or 'final'}.banner.mp4")
-            bi = banner.insert(final_video, with_b, key=item_id or "")
+            bi = banner.insert(final_video, with_b, key=item_id or "", kind=kind)
             log(f"баннер вставлен: {bi}")
             final_video = with_b
 
-        # Серия «В этом городе» без баннера — не реклама: убираем и #WinDrop из подписи. Текст, который написал сам владелец, не режем.
-        no_brand = choice == "skip" and not inside and is_town(item_id)
+        # Серия «В этом городе» или 8-бит история без баннера — не реклама: убираем и #WinDrop из подписи. Текст, который написал сам владелец, не режем.
+        no_brand = choice == "skip" and not inside and clean
         if no_brand and not custom_note:
             base_caption = re.sub(r"[ \t]*#windrop\b", "", base_caption, flags=re.I)
-        caption = ensure_required_tags(custom_note if custom_note else base_caption, brand=not no_brand, item_id=item_id or "")
+        caption = ensure_required_tags(custom_note if custom_note else base_caption, brand=not no_brand, item_id=item_id or "", acc=acc)
         ad = not no_brand or "windrop" in caption.lower()
 
         # Кадр на 100 мс у склеенного ролика — это сама обложка (двойная гарантия вместе с cover.jpg)
-        # Пометка «создано ИИ» — как выбрано на панели; без панели: у «В этом городе» снята, у остальных стоит
-        ai = p["ai_label"] is not False if p.get("ai_label") is not None else not is_town(item_id)
-        zr = describe.zernio_publish(final_video, cover, caption, cover_ms=100 if audio_id else 1500, item_id=item_id or "", ad=ad, ai=ai)
+        # Пометка «создано ИИ» — как выбрано на панели; без панели — по аккаунту (config/tiktok-accounts.json)
+        ai = p["ai_label"] is not False if p.get("ai_label") is not None else describe.accounts()[acc].get("ai") is not False
+        zr = describe.zernio_publish(final_video, cover, caption, cover_ms=100 if audio_id else 1500, item_id=item_id or "", ad=ad, ai=ai, acc=acc)
         link = f' (<a href="{tg.esc(zr["postUrl"])}">открыть пост</a>)' if zr.get("postUrl") else ""
         badge = f"🎙 Озвученная обложка: {intro_sec} с" if audio_id else "📥 Без озвучки обложки"
-        how = [x for x in ("🟩 баннер WinDrop вставлен" if insert else "баннер уже был в ролике" if inside and p.get("panel") else "",
+        how = [x for x in (f"👤 {describe.accounts()[acc]['name']}", f"🟩 {banner.NAMES[kind]} вставлен" if insert else "баннер уже был в ролике" if inside and p.get("panel") else "",
                            "" if subs else "без субтитров", "" if ad else "без #WinDrop и пометки «рекламный контент»",
                            "🤖 с пометкой «создано ИИ»" if ai else "без пометки «создано ИИ»") if x]
         badge = " · ".join([badge, *how])

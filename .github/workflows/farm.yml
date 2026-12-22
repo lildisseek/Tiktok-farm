@@ -70,6 +70,8 @@ jobs:
           TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
           TT_REFRESH_TOKEN: ${{ secrets.TT_REFRESH_TOKEN }}
           ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
+          ZERNIO_API_KEY_2: ${{ secrets.ZERNIO_API_KEY_2 }}
+          ZERNIO_API_KEY_3: ${{ secrets.ZERNIO_API_KEY_3 }}
           ZERNIO_ACCOUNT_ID: ${{ vars.ZERNIO_ACCOUNT_ID }}
           TT_MODE: ${{ inputs.mode || vars.TT_DEFAULT_MODE || 'telegram' }}  # сначала видео+обложка в Telegram; публикация в Zernio — после ответа голосовым
           TT_PRIVACY: ${{ vars.TT_PRIVACY || 'SELF_ONLY' }}

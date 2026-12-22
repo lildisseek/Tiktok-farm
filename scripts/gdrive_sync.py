@@ -274,6 +274,10 @@ def sync_folder(folder_ref: str, max_items: int = 3, payload_json: str = ""):
             cover = describe.make_cover(frame, str(data.get("title") or ""), os.path.join(work, "cover.jpg"))
 
             title_clean = str(data.get("title") or fname).replace("|", " ").strip()
+            # Папка 8BitStories (или «8 бит» в имени и рубрике) — аккаунт 8bitanim, остальное — основной
+            acc = describe.account_key("", f"{ffolder} {fname} {data.get('series') or ''}")
+            if acc != "main":
+                data["tiktok_text"] = describe.retag(data["tiktok_text"], acc=acc)
             head = [f"🎬 <b>{tg.esc(title_clean)}</b>"]
             if item.get("replaced"):
                 head.insert(0, "🔁 <b>Новая версия</b> — файл заменён на Диске")
@@ -281,6 +285,8 @@ def sync_folder(folder_ref: str, max_items: int = 3, payload_json: str = ""):
                 head.insert(0, "🔁 <b>Перепроверено</b> по команде /recheck")
             if data.get("series"):
                 head.append(f"📺 <b>Рубрика / Серия:</b> {tg.esc(data['series'])}")
+            if acc != "main":
+                head.append(f"👤 Аккаунт: {tg.esc(describe.accounts()[acc]['name'])}")
             head.append(f'📁 <b>Google Диск:</b> <a href="{tg.esc(file_url)}">{tg.esc(rel_label)}</a>')
             if data.get("who"):
                 head.append(f"👥 {tg.esc(data['who'])}")
@@ -301,6 +307,7 @@ def sync_folder(folder_ref: str, max_items: int = 3, payload_json: str = ""):
                     title_clean,
                     caption_msg_id=sent["message_id"],
                     sent_caption=sent.get("_sent_caption") or "",
+                    account=acc,
                 )
             except Exception as se:  # noqa: BLE001
                 log(f"voice_stage warning: {se}")

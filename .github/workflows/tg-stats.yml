@@ -41,6 +41,8 @@ jobs:
           TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
           TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
           ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}      # второй канал (Mogg City): подписчики и лайки
+          ZERNIO_API_KEY_2: ${{ secrets.ZERNIO_API_KEY_2 }}
+          ZERNIO_API_KEY_3: ${{ secrets.ZERNIO_API_KEY_3 }}
           TT_REFRESH_TOKEN: ${{ secrets.TT_REFRESH_TOKEN }}
           TT_REFRESH_TOKEN_2: ${{ secrets.TT_REFRESH_TOKEN_2 }}
           TT_REFRESH_TOKEN_3: ${{ secrets.TT_REFRESH_TOKEN_3 }}

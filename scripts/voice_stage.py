@@ -72,9 +72,9 @@ def _upload_asset(repo: str, token: str, release: dict, name: str, data: bytes, 
 
 def save_staged(msg_ids: list[int], item_id: str, video_path: str, cover_path: str, caption: str,
                 title: str = "", caption_msg_id: int | None = None, sent_caption: str = "", drive_ids: list | None = None,
-                nosub_path: str = "", has_banner: bool | None = None):
+                nosub_path: str = "", has_banner: bool | None = None, account: str = ""):
     """nosub_path — тот же ролик без субтитров (переключатель в панели публикации); has_banner — вшит ли баннер WinDrop,
-    None — посмотреть в самом ролике."""
+    None — посмотреть в самом ролике; account — ключ аккаунта из config/tiktok-accounts.json, если по id его не понять."""
     repo = (os.environ.get("GITHUB_REPOSITORY") or "").strip()
     token = (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_PAT") or "").strip()
     if not repo or not token or not msg_ids:
@@ -114,6 +114,7 @@ def save_staged(msg_ids: list[int], item_id: str, video_path: str, cover_path: s
             "sent_caption": sent_caption,
             **({"nosub_asset": n_name} if n_name else {}),
             **({"has_banner": has_banner} if has_banner is not None else {}),
+            **({"account": account} if account else {}),
             **({"drive_ids": drive_ids} if drive_ids else {}),  # видео лежит на Диске не под нашим именем — для 👎
             "saved_at": datetime.now(timezone.utc).isoformat(),
         },
@@ -241,6 +242,7 @@ def fetch_staged(reply_to_id: int, work_dir: str, subs: bool = True) -> dict | N
         "caption_msg_id": meta.get("caption_msg_id"),
         "sent_caption": meta.get("sent_caption") or "",
         "has_banner": meta.get("has_banner"),
+        "account": meta.get("account") or "",
         "raw_meta": meta,
     }
 

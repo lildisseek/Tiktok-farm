@@ -14,3 +14,5 @@ D_RYZ=dim(src=D_MON0,shx=1.62,ua=1.45,fa=1.42,hipz=2.36,th=1.08,sh=.98,hipw=.80,
 D_BOB=dim(src=D_MON0,shx=1.50,ua=1.62,fa=1.58,hipz=2.55,th=1.17,sh=1.08,hipw=.74,shz=2.15,neck=2.35,waist=.78)
 # серия 11
 D_MOR=dim(shx=1.30,hipw=.62,ua=1.05,fa=1.10)
+# серия 12
+D_ROB=dim(shx=1.46,hipw=.70,ua=1.10,fa=1.12)

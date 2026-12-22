@@ -31,6 +31,9 @@ class ChannelPost(unittest.TestCase):
                          "https://t.me/windrop_game?startapp=go-case__cs-major", "https://windrop.pro/?go=/case/cs-major"])
         self.assertIn("Bark &amp; Roll", h)
         self.assertNotIn("#", h)
+        self.assertNotIn("18+", h)
+        self.assertEqual(h.count("<tg-button-row>"), 2)
+        self.assertEqual(cp.build({"title": "x", "quote": "x", "game": "📦 Кейс «Зуб тигра»", "path": "/case/a"}).count("<tg-button-row>"), 3)
         self.assertEqual(json.loads((self.ch / "sent.json").read_text()), ["01-a", "02-b"])
         self.assertEqual(list((self.ch / "queue").iterdir()), [])
 

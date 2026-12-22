@@ -2,7 +2,7 @@
 
 Пост — Rich Message (Bot API 10.3): картинка, текст и кнопки внутри самого сообщения, как в канале WinDrop Live.
 post.json: {"title", "quote" (можно <b>), "note" (необязательно),
-            "game" — подпись второй кнопки с эмодзи, "path" — раздел сайта: "/slot", "/case/cs-tigertooth"}
+            "game" — вторая кнопка: игра («🎰 Конвейер») или кейс («📦 Кейс «Зуб тигра»»), не название приза, "path" — раздел сайта: "/slot", "/case/cs-tigertooth"}
 """
 import html, json, os, re, shutil, sys, time
 from pathlib import Path
@@ -45,12 +45,14 @@ def build(p):
     # раздел в мини-приложении: /case/cs-major → go-case__cs-major (так устроены ссылки самого канала)
     app = "go-" + p["path"][1:].replace("/", "__")
     note = f"<p>{p['note']}</p>" if p.get("note") else ""
+    play = button("🚀 Играть", BOT + "?start=post", "success")
+    where = button(p["game"], BOT + "?startapp=" + app, "primary")
+    # длинное название в половину ширины телефона не влезает — тогда вторая кнопка идёт отдельной строкой
+    between = "</tg-button-row><tg-button-row>" if len(p["game"]) > 16 else ""
     return (
         '<img src="tg://photo?id=card"/>'
         f"<h3>{p['title']}</h3><blockquote>{p['quote']}</blockquote>{note}"
-        "<footer>18+. Выигрыш не гарантирован.</footer>"
-        f"<tg-button-row>{button('🚀 Играть', BOT + '?start=post', 'success')}"
-        f"{button(p['game'], BOT + '?startapp=' + app, 'primary')}</tg-button-row>"
+        f"<tg-button-row>{play}{between}{where}</tg-button-row>"
         f"<tg-button-row>{button('🛡 Играть на сайте', SITE + '/?go=' + p['path'])}</tg-button-row>"
     )
 
@@ -66,7 +68,7 @@ def send(folder, chat):
             {"card": (image.name, image.read_bytes())})
     # что Телеграм реально сохранил: видно в журнале, дошли ли картинка и кнопки
     kinds = re.findall(r'"type": "(photo|button_row|buttons|button|url|blockquote|heading|footer)"', json.dumps(m))
-    print("  блоки:", ", ".join(kinds) or list(m))
+    print("  message_id:", m.get("message_id"), "блоки:", ", ".join(kinds) or list(m))
 
 
 def run(root=ROOT, owner=None):

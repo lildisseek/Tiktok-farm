@@ -2,6 +2,7 @@
 
 Куда что идёт (подпапки внутри «TikTok»):
   «Что если…» (id wi_*, ферма)         → Что если/<ГГГГ-ММ>/
+  «Свидетель» (svid_ в id, «свидетель») → Вася/Свидетель/
   «Вася» (в имени vasya / вася)        → Вася/
   «Туман» (tuman / туман / fog)         → Туман/
   «911» (911 / n911 в имени или id)      → 911/
@@ -56,6 +57,8 @@ def route(name: str, item_id: str = "", when: dt.date | None = None) -> str:
         return "911"
     if re.search(r"\bwi_\d+", s) or "что если" in s or "whatif" in s:
         return f"Что если/{month}"
+    if re.search(r"\bsvid_\d+", s) or "свидетел" in s:
+        return "Вася/Свидетель"
     if "vasya" in s or "вася" in s:
         return "Вася"
     if "tuman" in s or "туман" in s or re.search(r"(^|[^a-z])fog([^a-z]|$)", s):

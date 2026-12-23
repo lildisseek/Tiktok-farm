@@ -25,7 +25,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: scripts
+          sparse-checkout: |
+            scripts
+            config
       - run: pip install requests
       - env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

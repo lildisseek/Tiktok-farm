@@ -260,8 +260,6 @@ def run(job):
 
 def main():
     job = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text("utf-8")).get("client_payload") or {}
-    if job.get("win"):  # прежний вид события, пока бот не обновлён
-        job = {"act": "new", "spec": {"t": "win", **job["win"]}}
     if not job.get("spec"):
         return print("Пустое задание.")
     try:

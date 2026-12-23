@@ -4,7 +4,7 @@ name: tg-make
 # Задание скрипт читает сам из файла события. В env и в run его не выносить: журнал публичный, а в задании бывает промокод.
 on:
   repository_dispatch:
-    types: [tg_make, tg_win] # tg_win — прежний вид события, пока не обновлён бот
+    types: [tg_make]
 
 permissions:
   contents: read

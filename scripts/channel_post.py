@@ -101,7 +101,7 @@ def mark(post, chat, mid, pid=None, story=False, ctl=None):
     body = {"chat_id": chat, "text": "☝️ " + title, "reply_markup": json.dumps({"inline_keyboard": rows}, ensure_ascii=False)}
     try:
         m = api("editMessageText", {**body, "message_id": ctl}) if ctl else api("sendMessage", body)
-        print("  кнопки", m.get("message_id") if isinstance(m, dict) else ctl)
+        print("  кнопки", m.get("message_id") if isinstance(m, dict) else ctl, pid or "")
     except RuntimeError as e:  # пост уже ушёл: из-за кнопок не отправляем его повторно
         print("::warning::", e)
 

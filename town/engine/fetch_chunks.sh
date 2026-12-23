@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Скачивает куски рендера из запусков render-blend и склеивает их без перекодирования.
-# fetch_chunks.sh <папка> <run_id> [run_id ...]  (недостающий кусок: dispatch render-blend с first/frames этого куска)
+# fetch_chunks.sh <папка> <run_id> [run_id ...]
 set -euo pipefail
 DIR=$1; shift
 R=lildisseek/Tiktok-farm

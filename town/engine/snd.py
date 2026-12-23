@@ -25,12 +25,15 @@ def lu(x):
 lpf=lambda x,f,o=4:sosfiltfilt(butter(o//2,f,"lowpass",fs=S,output="sos"),x,axis=0)
 hpf=lambda x,f,o=4:sosfiltfilt(butter(o//2,f,"highpass",fs=S,output="sos"),x,axis=0)
 CH="aresample=48000,asetrate=54300,aresample=48000,atempo=%.5f,highpass=f=89,equalizer=f=315:t=q:w=1.3:g=-2.3,equalizer=f=1900:t=q:w=1.6:g=1.7,equalizer=f=6800:t=q:w=1.7:g=-2.4,acompressor=threshold=0.096:ratio=2.5:attack=5:release=85"
-def voice(fx=None):
-    """fx: {файл: функция(звук)} — обработка отдельных фраз"""
+def voice(fx=None,even=0.):
+    """fx: {файл: функция(звук)} — обработка отдельных фраз; even 0…1 — насколько подтянуть тихие (шёпот) и громкие фразы к общему уровню"""
     E=k_.E;SP=E["sp"];src={f:read(f"{k_.vo}/{f}.mp3",CH%(.883978*SP),1) for f in{v["file"] for v in E["voice"]}};al=np.concatenate(list(src.values()));vg=db(-17.4)/np.sqrt(np.mean(al[np.abs(al)>.004]**2))
     for v in E["voice"]:
         x=fade(src[v["file"]][ix(v["s"]/SP):ix(v["e"]/SP)],.008,.03)
         if fx and v["file"] in fx:x=fx[v["file"]](x)
+        if even:
+            q=x[np.abs(x)>.004]
+            if len(q)>ix(.12):x=x*db(float(np.clip(even*(20*np.log10(.1)-20*np.log10(np.sqrt(np.mean((q*vg)**2))) +(-17.4+20)),-4,7)))
         put(k_.V,v["at"]-.04/SP,x,vg)
     k_.vl=met.integrated_loudness(k_.V);a=np.convolve(np.abs(k_.V[:,0]),np.ones(ix(.22))/ix(.22),"same");k_.act=np.clip(a/(np.percentile(a[a>1e-3],60)),0,1)
 def mus(n,a,d):

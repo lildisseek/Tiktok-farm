@@ -44,7 +44,7 @@ def _ensure_release(repo: str, token: str) -> dict:
     return cr.json()
 
 
-def _cleanup_old_assets(repo: str, token: str, assets: list, days: int = 14):
+def _cleanup_old_assets(repo: str, token: str, assets: list, days: int = 60):  # серий в запасе бывает на месяц вперёд
     cutoff = datetime.now(timezone.utc) - timedelta(days=days)
     hdr = _headers(token)
     for a in assets:

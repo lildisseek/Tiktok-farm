@@ -166,3 +166,19 @@ def ex_sea(B,q):
     for i in range(6):x=sx*(.62+.10*i);B.cone((x,-.55-.06*i,zt-.05-.10*i),(x+r.uniform(-.1,.1),-.98-.05*i,zt-1.5-.12*(i%3)),.11,.03,r.choice(['2f8a4a','3fa85a','257a3e']),{"chest":.6,"chest.lag":.4},k=5)
     for s_ in(-1,1):B.ball((s_*1.12,.05,cz-.02),(.20,.16,.30),C["md"],H,2)
 SEA=dict(col=dict(dk='1c66ac',md='2f92d8',lt='56b8ee',hi='aee8ff',hand='56b8ee',claw=None,head='3d9fe2',jaw='2c80c4',teeth='ffffff',foot='2f92d8'),torso=[(0,1.24),(.2,1.60),(.45,1.70),(.70,1.50),(.90,1.10),(1.,.54)],skin="smooth",asp=.88,sq=.98,head=(1.18,1.04,.94),head_sq=.96,face_up=1.02,eyes=[(.44,.34,.42)],eyec='fffdf6',iris='1f8a6e',brow='ffffff',rim='1f6cb2',ey=-.94,arm=(.52,.46),hand_size=.60,fingers=4,leg=(.70,.60),foot=(1.40,1.85,.60),mouth="square",nt=3,tspan=.34,tl=.7,low=0,mw=.84,my=-.14,mz=-.14,extra=ex_sea,seed=71)
+
+# ================================================================ вежливый курьер: фуражка, бабочка, лямки и короб на спине
+def ex_cour(B,q):
+    """кепка с козырьком, ушки, бабочка, лямки, большой термокороб за спиной, веснушки"""
+    cz,zt,z,r=q["cz"],q["zt"],q["z"],q["r"];C=q["C"];H="head";t=cz+.46;P1,P2='6a3fc0','ff8a2a'
+    B.ball((0,.02,t+.10),(1.08,.98,.56),P1,H,4);B.cone((0,.02,t-.06),(0,.02,t+.10),1.10,1.10,'55309e',H,k=28);B.box((0,-1.12,t+.02),(1.50,.80,.12),P2,H,(.16,0,0),b=.05);B.ball((0,.02,t+.68),(.16,.16,.12),P2,H,2)
+    B.box((0,-.92,t+.34),(.62,.12,.44),'ffffff',H,(-.30,0,0),b=.06);[B.cone((sx*.16,-1.02,t+.28),(sx*.16,-1.03,t+.10),.11,.02,'ffffff',H,k=6) for sx in(-1,1)]
+    for sx in(-1,1):
+        X_.ear_(B,sx,cz,[(sx*.92,.10,cz+.26),(sx*1.32,.10,cz+.40),(sx*1.62,.02,cz+.20),(sx*1.74,-.04,cz-.16)],(.22,.27,.24,.10),C["md"],'f4f0b8')
+        [B.ball((sx*(.60+.13*(i%2)),-.90+.02*i,cz-.16-.10*i),(.05,.03,.05),'6f8a24',H,1) for i in range(3)]
+        y0=-q["ry"](zt-.6);P=[(sx*.62,.55,zt+.10),(sx*.70,-.55,zt+.12),(sx*.74,y0-.10,zt-.55),(sx*.80,-q["ry"](z+1.0)-.10,z+1.0),(sx*1.05,.2,z+.55)];W=["chest","chest","chest",{"chest":.5,"hips":.5},{"hips":.8,"chest":.2}];[B.cone(P[i],P[i+1],.15,.15,P1,W[i],k=8,sm=True) for i in range(4)]
+        B.ball((sx*.34,-q["ry"](zt-.2)-.14,zt-.22),(.36,.15,.24),P2,"chest",2,r=(0,sx*.3,0))
+    B.ball((0,-q["ry"](zt-.2)-.18,zt-.22),(.14,.13,.14),'d86a14',"chest",2)
+    W={"chest":.92,"chest.lag":.08};B.box((0,2.02,zt-1.05),(3.5,2.3,3.7),P1,W,b=.16);B.box((0,2.02,zt+.92),(3.7,2.5,.42),P2,W,b=.12);B.box((0,3.20,zt-1.05),(2.5,.10,2.3),'ffffff',W,b=.05);B.ball((0,3.28,zt-1.0),(.70,.06,.62),P2,W,3);[B.box((sx*1.78,2.02,zt-1.05),(.10,1.7,.5),'ffd23f',W,b=.03) for sx in(-1,1)]
+    B.ball((0,-1.02,cz-.02),(.20,.16,.15),'e8603a',H,3)
+COUR=dict(X_.NASH,col=dict(dk='6f9a24',md='98c43a',lt='c0e268',hi='e4f8a4',belly=None,hand='f0f0c0',claw=None,head='a6d048',jaw='88b434',teeth='ffffff'),iris='7a4a2a',brow='45620f',rim='5f8420',extra=ex_cour,seed=63,nt=4,tl=.6,mw=.82,arm=(.42,.36),hand_size=.50,foot=(1.15,1.8,.50))

@@ -375,7 +375,7 @@ def roll(extra=None,base=None):
         see={o.name for k in on for o in GR.get(k,())};done=set()
         for k in GR:
             for o in GR[k]:
-                if o.name not in done:done.add(o.name);vis([o],f0,o.name in see)          # предмет может входить в несколько наборов
+                if o.name not in done:done.add(o.name);vis([o],f0,o.name in see and o.get("who",None) in(None,*x.pres))          # предмет может входить в несколько наборов; вещь без хозяина в кадре не видна
         for n_ in EM:
             if EK[n_]&on:move(n_,mv.get(n_),f0,fr)
             elif n_ in mv:print("  ! двигаю невидимое:",q["name"],n_)
@@ -397,7 +397,7 @@ def roll(extra=None,base=None):
     play(hook)
 def on_(k,w,o,b="head"):
     """вещь на кости актёра; группа a_<кто> видна сама, другие имена — через on"""
-    bonechild(o,ACT_()[w][0],b);o.visible_shadow=False;put(k,o);return o
+    bonechild(o,ACT_()[w][0],b);o.visible_shadow=False;o["who"]=w;put(k,o);return o
 ACT_=lambda:G.ACT
 def beats(*ids,**alias):
     """ритм для «толчка» камеры и прыжков толпы: beats(toc="toctoc")"""

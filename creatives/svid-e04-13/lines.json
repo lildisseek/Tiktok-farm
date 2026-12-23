@@ -160,5 +160,59 @@
   ],
   "model": "eleven_v3",
   "text": "[childlike tone][whispers] Вась… а почему он сухой?"
+ },
+ {
+  "file": "t-n1",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v3",
+  "text": "Полицейский молчит. Улыбается — и молчит."
+ },
+ {
+  "file": "t-n2",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v3",
+  "text": "[tense] Полицейский молчит. Улыбается — и молчит."
+ },
+ {
+  "file": "t-n3",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "Полицейский молчит. Улыбается — и молчит."
+ },
+ {
+  "file": "t-n4",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v3",
+  "text": "За окном ливень. С самого вечера. А на нём — ни капли."
+ },
+ {
+  "file": "t-n5",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v3",
+  "text": "[suspenseful] За окном ливень. С самого вечера. А на нём — ни капли."
+ },
+ {
+  "file": "t-m4",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v3",
+  "text": "[childlike tone][whispers] А пароль?"
  }
 ]

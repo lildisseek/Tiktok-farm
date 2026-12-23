@@ -44,19 +44,28 @@
   },
   {
    "date": "2026-12-23",
-   "followers": 2788,
-   "likes": 118158,
+   "followers": 2791,
+   "likes": 118292,
    "videos": 74,
-   "views": 143935
+   "views": 143279
   }
  ],
  "zernio:6b281db513d4a69a9d26d46c": [
   {
    "date": "2026-12-23",
-   "followers": 3,
-   "likes": 65,
+   "followers": 5,
+   "likes": 134,
    "videos": 2,
-   "views": null
+   "views": 2854
+  }
+ ],
+ "zernio:6b2b0803442c6f9eb96f4718": [
+  {
+   "date": "2026-12-23",
+   "followers": 0,
+   "likes": 0,
+   "videos": 1,
+   "views": 0
   }
  ]
 }

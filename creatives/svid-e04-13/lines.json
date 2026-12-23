@@ -1,0 +1,164 @@
+[
+ {
+  "file": "04-01",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[shouting] Маша! Стой!"
+ },
+ {
+  "file": "04-02",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Она замирает. Рука полицейского — в сантиметре от неё."
+ },
+ {
+  "file": "04-03",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[warm, calm] Вася, всё хорошо. Я отведу вас к папе."
+ },
+ {
+  "file": "04-04",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] А папа сидит у тебя за спиной. Связанный."
+ },
+ {
+  "file": "04-05",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] У вас с Машей есть пароль. Папа придумал его вчера. На случай, если за вами придёт чужой."
+ },
+ {
+  "file": "04-06",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[whispers] А пароль?"
+ },
+ {
+  "file": "04-07",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Полицейский молчит. Улыбается — и молчит."
+ },
+ {
+  "file": "04-08",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[whispers] Вась… а почему он сухой?"
+ },
+ {
+  "file": "04-09",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] За окном ливень. С самого вечера. А на нём — ни капли."
+ },
+ {
+  "file": "04-10",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[serious] Он не приехал. Он всё это время был в доме."
+ },
+ {
+  "file": "04-11",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Он хватает Машу за рукав. Ты светишь ему прямо в глаза!"
+ },
+ {
+  "file": "04-12",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[hoarse, shouting] Бегите! Ему нужен не я! Ему нужна Маша!"
+ },
+ {
+  "file": "04-13",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Вы летите наверх. Девятый этаж. Лифт уже стоит. Двери открыты."
+ },
+ {
+  "file": "04-14",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] И кнопка «пять» уже нажата. Это ваш этаж."
+ },
+ {
+  "file": "04-15",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[serious] Поедешь? Или спрячешься на балконе?"
+ },
+ {
+  "file": "t-m1",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[little girl, whispers] Вась… а почему он сухой?"
+ },
+ {
+  "file": "t-m2",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v3",
+  "text": "[whispers] Вась… а почему он сухой?"
+ },
+ {
+  "file": "t-m3",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v3",
+  "text": "[childlike tone][whispers] Вась… а почему он сухой?"
+ }
+]

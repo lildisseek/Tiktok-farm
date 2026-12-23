@@ -94,5 +94,9 @@ def D_(name,k,t0,dur,who,cam,face=None,loc=(0,0,0),rz=0,mates=(),extra=(),sc=Non
 def W_(who,k,t0,loc=(0,0,0),rz=0,face=None,sc=None,main=None,**o):
     """танцор внутри обычного плана (под словами): main — главный танец, чтобы попасть с ним в такт"""
     t1=t0 if not main or main==k else lib.same(MUS[main],t0,MUS[k]);return A(who,mc=mc(k,t1,**o),loc=loc,rz=rz,face=face or DF[1],sc=sc,**({"jaw":JW(.08,.12,6.)} if who in st.dims else {}))
+def still(**k):
+    """застывшие позы массовки: still(kos=(D_KOS,[поза,…])) → frozen.pkl, в сцене — frozen("kos",паспорт,размеры)"""
+    import pickle;pickle.dump({n:[acted(p if callable(p) else (lambda t,q=full(p):dict(q)),D,np.array([0.]))[0] for p in P] for n,(D,P) in k.items()},open(st.ep+"/frozen.pkl","wb"))
+    pickle.dump({n:D for n,(D,P) in k.items()},open(st.ep+"/frozen_dims.pkl","wb"))
 def shots(keys=(),v=None):
     K=["set","on","light","sky","amb","hop","song","dance","drop","quake","tag",*keys];export([k for k in K if k not in("set","dance","song","drop","quake")],"-v" in sys.argv if v is None else v)

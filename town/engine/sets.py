@@ -41,6 +41,32 @@ def row(k,xs,y,look=None,seed=1,up=.4,z=0,sc=1.,jit=.25):
     U,D=people();q=random.Random(seed);L=[]
     for x in xs:me=q.choice(U if q.random()<up else D);X=x+q.uniform(-jit,jit);Y=y+q.uniform(-jit,jit);lk=look(X,Y) if callable(look) else look or (X*.8,Y-30);o=inst(me,(X,Y,z),math.atan2(lk[1]-Y,lk[0]-X)+pi/2+q.uniform(-.2,.2),sc*q.uniform(.92,1.05),"Толпа","Житель");o.parent=hops(k);L.append(o)
     put(k,L);return L
+def frozen(n,S,D,faces=None):
+    """монстр массовки: позы из frozen.pkl (tl.still) → [[меш тела, меш лица], …] — ставить через stand_"""
+    import pickle;P=pickle.load(open(G.ep+"/frozen.pkl","rb"))[n];arm,ob=X_.beast("Массовка "+n,coll("Город"),D,S);F_=list(range(1,len(P)+1));A.bake(arm,F_,P,jaw=[.12+.2*(i%2) for i in F_]);an=arm.animation_data
+    if an.action and an.action_slot is None:an.action_slot=an.action.slots[0]
+    kb=ob[1].data.shape_keys;R_=[]
+    for f in F_:
+        for k,v in dict(dict(smile=.9,up=.5) if not faces else faces[(f-1)%len(faces)]).items():
+            if k in kb.key_blocks:kb.key_blocks[k].value=v
+        G.s.frame_set(f);bpy.context.view_layer.update();dg=bpy.context.evaluated_depsgraph_get();R_.append([bpy.data.meshes.new_from_object(o.evaluated_get(dg)) for o in ob])
+    for o in list(ob)+[arm]:bpy.data.objects.remove(o)
+    G.s.frame_set(1);return R_
+def stand_(k,fig,x,y,z=0.,look=(0,0),sc=1.,jump=True):
+    """поставить застывшую фигуру лицом к точке look; прыгает вместе с толпой набора"""
+    rz=math.atan2(look[1]-y,look[0]-x)+pi/2;L=[inst(m,(x,y,z),rz,sc,"Толпа","Монстр в толпе") for m in fig]
+    if jump:
+        for o in L:o.parent=hops(k)
+    put(k,L);return L
+def leash(k,n,c='e8463c',r=.07,N=22,m=8):
+    """поводок: труба от нуля вверх на 1, провисает в +X; тянуть между точками — leashmv"""
+    B=MB();V_=[(4*(i/N)*(1-i/N)+r*1.2*cos(2*pi*j/m),r*sin(2*pi*j/m),i/N) for i in range(N+1) for j in range(m)];B.add(V_,[(i*m+j,i*m+(j+1)%m,(i+1)*m+(j+1)%m,(i+1)*m+j) for i in range(N) for j in range(m)],c,sm=True);return pr(k,n,B,shadow=False)
+def leashmv(mv,n,P,Q,sag=.8):
+    """натянуть поводок n от точек P к точкам Q ([кадры,3])"""
+    d=np.asarray(Q,float)-np.asarray(P,float);L_=np.linalg.norm(d,axis=1)+1e-6;b=np.arccos(np.clip(d[:,2]/L_,-1,1));c=np.unwrap(np.arctan2(d[:,1],d[:,0]));mv[n]=dict(x=P[:,0],y=P[:,1],z=P[:,2],ry=np.degrees(b),rz=np.degrees(c),sx=arr(sag,len(L_)),sy=np.ones(len(L_)),sz=L_)
+def ring3(B,r0,r1,z,w,c,n=30,y0=0.,m=0):
+    """обод: эллипс r0×r1 на высоте z, толщина w (ошейник, венок, пояс)"""
+    [B.cone((r0*cos(2*pi*i/n),y0+r1*sin(2*pi*i/n),z),(r0*cos(2*pi*(i+1)/n),y0+r1*sin(2*pi*(i+1)/n),z),w,w,c if isinstance(c,str) else c[i%len(c)],k=8,sm=True,m=m) for i in range(n)]
 # ================================================================ материалы
 def liquid(n,ramp,scale=.22,e=1.6,det=2.4,rough=.35,base=.22):
     """живая жидкость: шум по мировым координатам, время — LQ[n](кадры, время); второй вход — «застыла» 0…1"""

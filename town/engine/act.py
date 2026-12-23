@@ -125,10 +125,10 @@ def export(keys=(),verbose=False):
                 else:m=int(-w*FPS);B=mc_seq(clip,D,key,t1,n,{});po=[blendp(B[i],p,sm(i/m)) for i,p in enumerate(po)]             # начинает танцем и выходит из него
             f=a["loc"];loc=[tuple(f(x,s["dur"])) if callable(f) else tuple(f) for x in t];rzv=[a["rzf"](x,s["dur"]) if "rzf" in a else a["rz"]+a.get("spin",0)*x for x in t]
             if a.get("grip"):          # кисть согнута: когти/пальцы вниз
-                hb=a.get("griphand","hdR")
-                for i,x in enumerate(t):
-                    w=a["grip"](x)
-                    if w>0:P_,R_,k_=po[i][hb];po[i][hb]=(P_,orth((1-w)*R_+w*np.eye(3)),k_)
+                for hb in a.get("griphand","hdR").split():
+                    for i,x in enumerate(t):
+                        w=a["grip"](x)
+                        if w>0:P_,R_,k_=po[i][hb];po[i][hb]=(P_,orth((1-w)*R_+w*np.eye(3)),k_)
             h=a.get("hang")            # висит в лапе: hang=dict(by=кто, off=(x,y,z) в мире, neck=высота воротника, until=с)
             if h:
                 pb,lb,rb,sb=done[h["by"]];hb=h.get("hand","hdR");L2=[]

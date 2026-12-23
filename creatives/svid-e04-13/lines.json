@@ -1397,5 +1397,13 @@
   ],
   "model": "eleven_v4",
   "text": "[serious] Отдашь пуговицу Орловой? Или сделаешь вид, что ничего не понял?"
+ },
+ {
+  "file": "05-02",
+  "voice": [
+   "EXAVITQu4vr4xnSDxMaL"
+  ],
+  "model": "eleven_v4",
+  "text": "[flat, robotic announcement] Пятый этаж."
  }
 ]

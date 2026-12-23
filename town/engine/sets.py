@@ -41,17 +41,53 @@ def row(k,xs,y,look=None,seed=1,up=.4,z=0,sc=1.,jit=.25):
     U,D=people();q=random.Random(seed);L=[]
     for x in xs:me=q.choice(U if q.random()<up else D);X=x+q.uniform(-jit,jit);Y=y+q.uniform(-jit,jit);lk=look(X,Y) if callable(look) else look or (X*.8,Y-30);o=inst(me,(X,Y,z),math.atan2(lk[1]-Y,lk[0]-X)+pi/2+q.uniform(-.2,.2),sc*q.uniform(.92,1.05),"Толпа","Житель");o.parent=hops(k);L.append(o)
     put(k,L);return L
-def frozen(n,S,D,faces=None):
-    """монстр массовки: позы из frozen.pkl (tl.still) → [[меш тела, меш лица], …] — ставить через stand_"""
-    import pickle;P=pickle.load(open(G.ep+"/frozen.pkl","rb"))[n];arm,ob=X_.beast("Массовка "+n,coll("Город"),D,S);F_=list(range(1,len(P)+1));A.bake(arm,F_,P,jaw=[.12+.2*(i%2) for i in F_]);an=arm.animation_data
+def frozen(n,S,D,faces=None,hat=None):
+    """монстр массовки: позы из frozen.pkl (tl.still) → [[меш тела, меш лица(, шапка)], …] — ставить через stand_"""
+    import pickle;P=pickle.load(open(G.ep+"/frozen.pkl","rb"))[n];arm,ob=X_.beast("Массовка "+n,coll("Город"),D,S);fit=headfit(None,ob[0],D) if hat else None;F_=list(range(1,len(P)+1));A.bake(arm,F_,P,jaw=[.12+.2*(i%2) for i in F_]);an=arm.animation_data
     if an.action and an.action_slot is None:an.action_slot=an.action.slots[0]
     kb=ob[1].data.shape_keys;R_=[]
     for f in F_:
         for k,v in dict(dict(smile=.9,up=.5) if not faces else faces[(f-1)%len(faces)]).items():
             if k in kb.key_blocks:kb.key_blocks[k].value=v
         G.s.frame_set(f);bpy.context.view_layer.update();dg=bpy.context.evaluated_depsgraph_get();R_.append([bpy.data.meshes.new_from_object(o.evaluated_get(dg)) for o in ob])
+        if hat:
+            B=MB();khat(B,fit,*hat[(f-1)%len(hat)]);m=mesh(B,"Шапка массовки");h_=P[f-1]["head"];T_=Matrix(np.asarray(h_[1]).tolist()).to_4x4();T_.translation=Vector(np.asarray(h_[0]).tolist());m.transform(T_);R_[-1].append(m)
     for o in list(ob)+[arm]:bpy.data.objects.remove(o)
     G.s.frame_set(1);return R_
+def recolor(me,n,f):
+    """копия меша с перекрашенными вершинами: f([k,3] линейных цветов) → [k,3]"""
+    m=me.copy();m.name=n;ca=m.color_attributes["Col"];a_=np.zeros(len(ca.data)*4,np.float32);ca.data.foreach_get("color",a_);a_=a_.reshape(-1,4);a_[:,:3]=np.clip(f(a_[:,:3]),0,1);ca.data.foreach_set("color",a_.ravel());return m
+def autumn(me,n,c=(1.25,.42,.06)):
+    """зелёное — в рыжее, кора остаётся"""
+    def f(a):g=(a[:,1]>a[:,0]*1.05)[:,None];L=a[:,1:2];return np.where(g,L*np.array([c])*1.5,a)
+    return recolor(me,n,f)
+def headfit(who=None,ob=None,D=None):
+    """макушка и ширина головы в покое, от основания шеи: (высота, полуширина x, полуширина y)"""
+    if who and who not in G.DIM:return (2.36,.74,.72) if who=="mayor" else (1.36,.76,.74)          # человек: голова-коробка; у мэра шапка поверх цилиндра
+    if who:ob=G.ACT[who][1][0];D=G.DIM.get(who,G.DIM["human"])
+    n0=D["hipz"]+D["neck"];V_=np.array([v.co[:] for v in ob.data.vertices])*1.;z=V_[:,2]-n0;m=(np.abs(V_[:,0])<.30)&(np.abs(V_[:,1])<.40)&(z>0);top=float(np.percentile(z[m],97));m=(np.abs(z-(top-.42))<.14)&(np.abs(V_[:,0])<1.75)&(np.abs(V_[:,1])<1.5);return top,float(np.percentile(np.abs(V_[m,0]),86)),float(np.percentile(np.abs(V_[m,1]),86))
+def khat(B,fit,c='e8463c',c2='fff6e6',n0=0.,big=1.,ears=False,tilt=0.,lift=0.):
+    """вязаная шапка с помпоном под голову fit=headfit(…); n0 — высота шеи"""
+    top,rx,ry=fit;rx,ry=rx*1.10*big,ry*1.10*big;z0=n0+top-.40+lift;h=.36+.62*min(rx,1.2)*big;m=26;K=7
+    for j in range(K):
+        a0,a1=.5*pi*j/K,.5*pi*(j+1)/K
+        for i in range(m):
+            P=lambda i_,a:(rx*cos(a)**.8*(1+.025*(i_%2))*cos(2*pi*i_/m)+tilt*h*sin(a),ry*cos(a)**.8*(1+.025*(i_%2))*sin(2*pi*i_/m),z0+h*sin(a));B.add([P(i,a0),P(i+1,a0),P(i+1,min(a1,1.56)),P(i,min(a1,1.56))],[(0,1,2,3)],[c,c2][1 if j in(2,4) else 0],sm=True)
+    for i in range(m):
+        a,b=2*pi*i/m,2*pi*(i+1)/m;B.cone((rx*1.03*cos(a),ry*1.03*sin(a),z0+.02),(rx*1.03*cos(b),ry*1.03*sin(b),z0+.02),.17*max(.8,rx),.17*max(.8,rx),c2 if i%2 else 'ffffff' if c2!='ffffff' else 'e8ecf4',k=8,sm=True)
+    r=.27*max(.85,rx);q_=random.Random(3);p=(tilt*h,0,z0+h+r*.55);B.ball(p,(r*.8,)*3,c2,sub=2)
+    for i in range(20):a=q_.uniform(0,2*pi);u=q_.uniform(-1,1);k=math.sqrt(1-u*u);B.ball((p[0]+r*.7*k*cos(a),p[1]+r*.7*k*sin(a),p[2]+r*.7*u),(r*.36,)*3,c2,sub=1)
+    if ears:
+        for sx in(-1,1):B.box((sx*rx*1.02,.0,z0-.42),(.16,.62,.80),c,b=.07);[B.cone((sx*rx*1.04,0,z0-.8),(sx*rx*(1.08+.04*i),-.1*i,z0-1.7),.06,.05,c2,k=6) for i in range(2)]
+def hat_on(k,who,c='e8463c',c2='fff6e6',**kw):
+    """надеть вязаную шапку на актёра (группа k)"""
+    D=G.DIM.get(who,G.DIM["human"]);B=MB();khat(B,headfit(who),c,c2,D["hipz"]+D["neck"],**kw);return on_(k,who,obj(B,"Шапка "+who,"Реквизит"),"head")
+def follow(x,who,b="head",off=(0,0,0),up=0.):
+    """канал mv: предмет едет за костью вместе с её поворотом (off — в осях кости, up — прибавка по высоте)"""
+    a=x.pres[who];n=x.n;P=bpos(x,who,b,off);sc=np.asarray(a["sc"],float)*np.ones(n);E=[];last=None
+    for i in range(n):
+        R=Matrix(np.asarray(a["poses"][i][b][1]).tolist()).to_4x4();q_=(Matrix.Rotation(rad(a["rz"][i]),4,'Z')@R).to_3x3();e=q_.to_euler('XYZ',last) if last else q_.to_euler('XYZ');last=e;E.append(e[:])
+    E=np.degrees(np.array(E));return dict(x=P[:,0],y=P[:,1],z=P[:,2]+up,rx=E[:,0],ry=E[:,1],rz=E[:,2],s=sc)
 def stand_(k,fig,x,y,z=0.,look=(0,0),sc=1.,jump=True):
     """поставить застывшую фигуру лицом к точке look; прыгает вместе с толпой набора"""
     rz=math.atan2(look[1]-y,look[0]-x)+pi/2;L=[inst(m,(x,y,z),rz,sc,"Толпа","Монстр в толпе") for m in fig]

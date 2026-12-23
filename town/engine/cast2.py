@@ -44,6 +44,17 @@ SPEC.update(
  vova=dict(skin='e2a67c',top='3f7fd0',pants='e2a67c',leg2='e2a67c',sock='f4f0e4',short=.0,shoe='b8403a',sole='f4efe4',brow='6f5338',extra=ex_vova),
  uchi=dict(skin='eab690',top='fbf8f0',pants='e8b898',shoe='c8303a',sole='8a1a24',brow='5a3424',face=dict(lip='c8303a',blush='ff9a9a'),extra=ex_uchi))
 SPEC["vova"].update(pants='2f4fa0',short=1.86,leg2='e2a67c',belt='2f4fa0')
+def ex_heron(B,q):
+    """герой без кепки: вихры, красные уши"""
+    t=q["top"];hw,hd=q["hw"],q["hd"];c='5a3020';r=random.Random(3);B.box((0,.05,t-.03),(hw+.12,hd+.08,.34),c,"head",b=.12);B.box((0,hd/2,q["c"].z+.10),(hw+.1,.2,q["hh"]*.76),c,"head",b=.08)
+    for x in(-1,1):B.box((x*(hw/2+.02),.16,t-.36),(.12,hd*.62,.46),c,"head",b=.05);B.ball((x*(hw/2+.10),.0,q["c"].z-.02),(.14,.20,.26),'f0644a',"head",3);B.ball((x*(hw/2+.16),-.05,q["c"].z-.02),(.09,.12,.16),'c83a30',"head",2)
+    for i in range(30):
+        x,y=r.uniform(-.60,.60),r.uniform(-.62,.55);a=r.uniform(-.5,.5);B.cone((x,y,t+.02),(x*1.25+a*.5,y*1.1-.12,t+.42+r.uniform(0,.34)-.18*abs(x)),.21,.015,r.choice([c,'6b3a26','4a2618']),{"head":.45,"head.lag":.55},k=5)
+    for i in range(8):
+        x=-hw/2+.06+i*(hw-.12)/7;B.cone((x,-hd/2+.06,t-.06),(x+r.uniform(-.09,.09),-hd/2-.10,t-.32-r.uniform(0,.12)),.14,.02,c,"head",k=5)
+    z=q["hz"];y=-q["td"]/2;B.box((0,.36,z+.02),(1.5,.62,.34),'f0a51e',"chest",b=.14);B.box((0,y-.02,z-1.45),(1.1,.10,.52),'e8981a',{"chest":.6,"hips":.4},b=.05)
+    for x in(-1,1):B.box((x*.22,y-.05,z-.42),(.06,.05,.62),'fff6e2',"chest");B.box((x*.22,y-.05,z-.76),(.09,.07,.09),'d8d2c4',"chest")
+SPEC["heron"]=dict(SPEC["hero"],extra=ex_heron)
 # ---------------------------------------------------------------- горожане с настоящим скелетом: j1…j12
 _SK=['e8b08a','d99a70','b9764a','8a5636','eab690','c98a5c'];_TP=['e0483e','3d6fc0','f2c14b','4f9f5a','8f5ac0','f08a4a','30b0a8','ff7fb8','5f8fe0','c8d84a','e86aa0','7a8aa8'];_PT=['27375e','3a3a44','5a4636','6a2f3a','2f5a4a','44507a'];_HR=['2c1c14','17110f','7a4a2c','d8a850','d6d8de','b3472f','4a2a5a','1f3a5a']
 def _city(i):

@@ -245,7 +245,8 @@ def run(job):
         m = channel_post.api("sendPhoto", {"chat_id": chat, "caption": "📱 Для истории: сохрани картинку и выложи.",
                                            "reply_markup": json.dumps({"inline_keyboard": [[{"text": "🗑 Убрать", "callback_data": "p:del"}]]}, ensure_ascii=False)},
                              {"photo": ("story.png", picture(made, channel_card.story))})
-        return print("сторис:", spec["t"], m.get("message_id"))
+        size = max(((p["width"], p["height"]) for p in m.get("photo") or []), default="")
+        return print("сторис:", spec["t"], m.get("message_id"), size)
     post, image = made["post"], picture(made)
     if act == "alt":
         channel_post.edit_post(post, image, chat, job["mid"])

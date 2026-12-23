@@ -1,5 +1,6 @@
 import re, sys, unittest
 from pathlib import Path
+from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import channel_post, channel_win as cw
 W = {"key": "g1", "kind": "game", "player": "Bot<1>", "is_bot": True, "game": "Bark & Roll", "game_key": "bark", "link": "/bark", "title": "Bark & Roll", "amount": 7939, "multiplier": 793.9, "stake": 10}
@@ -22,6 +23,12 @@ class Win(unittest.TestCase):
         notes = {cw.make({**W, "key": f"g{i}", "is_bot": b})[0]["note"] for i in range(200) for b in (True, False)}
         self.assertEqual(len(notes), len(cw.NOTE_REAL) + len(cw.NOTE_DEMO))
         self.assertTrue(all(channel_post.emoji(n) and re.match(r"[«A-ZА-Я]", n) for n in notes))
+
+    def test_below_min_never_sent(self):
+        with mock.patch.object(channel_post, "send") as send:
+            for w in ({**W, "multiplier": 49.99}, None):
+                cw.main(w)
+        send.assert_not_called()
 
     def test_case(self):
         post, card = cw.make({**W, "kind": "case", "game": "Зуб тигра", "link": "/case/cs-tigertooth", "title": "龍王 (Dragon King)", "stake": 1290})

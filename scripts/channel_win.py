@@ -10,6 +10,7 @@ from PIL import Image
 import channel_card, channel_post
 
 SITE = channel_post.SITE
+MIN = 50  # ниже x50 не шлём никогда, даже при ручном запуске (решение пользователя); в боте то же — WIN_MIN
 ICON = {"/slot": "🎰", "/jelly": "🍭", "/bark": "🎸", "/portgold": "⚓", "/wheel": "🎡", "/crash": "🚀", "/mines": "💣", "/upgrade": "⬆️",
         "/icefish": "🐟", "/plinko": "🔻", "/flight": "✈️", "/blackjack": "🃏", "/road": "🐸", "/merge": "🧩", "/kirka": "⛏️", "/arena": "⚔️", "/tower": "🗼"}
 HEAD = ["{x} В {g}!", "ЗАНОС НА {a}!", "{g} РАЗДАЁТ: {x}!", "{x} И {a} СРАЗУ!"]
@@ -66,6 +67,8 @@ def art(w):
 
 
 def main(w):
+    if not w or float(w.get("multiplier") or 0) < MIN:
+        return print(f"Заносов от x{MIN} нет, ничего не шлю.")
     if channel_post.load(channel_post.ROOT / "channel/state.json", {}).get("on") is not True:
         return print("Пересылка отключена, пропускаю.")
     post, c = make(w)
@@ -80,7 +83,7 @@ def main(w):
 if __name__ == "__main__":
     ev = os.environ.get("WIN", "").strip()
     if ev in ("", "null"):  # ручной запуск — проба на самом большом иксе из текущей ленты
-        w = max((x for x in fetch("/api/live").json() if x.get("multiplier") and x.get("stake") and x.get("link")), key=lambda x: x["multiplier"])
+        w = max((x for x in fetch("/api/live").json() if x.get("multiplier") and x.get("stake") and x.get("link")), key=lambda x: x["multiplier"], default=None)
     else:
         w = json.loads(ev)
     sys.exit(main(w))

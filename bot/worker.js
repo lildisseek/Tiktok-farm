@@ -291,8 +291,9 @@ async function postMark(cq, env) {
 }
 
 // Лента выигрышей сайта: каждую минуту берём свою минуту по полю at, поэтому хранить состояние не нужно.
-// В ответе только 20 последних записей, отсюда опрос каждые step мс. x50 и выше → воркфлоу tg-win.
-const WIN_MIN = 50;
+// В ответе только 20 последних записей, отсюда опрос каждые step мс. Живые от x25, боты от x50 → воркфлоу tg-win.
+const WIN_MIN = 50;       // выигрыши ботов (демо-посты)
+const WIN_MIN_REAL = 25;  // живые игроки: is_bot === false
 export async function watchWins(start, env, { step = 8000, span = 76000, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   const hits = new Map();
   for (;;) {
@@ -300,7 +301,7 @@ export async function watchWins(start, env, { step = 8000, span = 76000, now = D
       const r = await fetch("https://windrop.pro/api/live", { headers: { "user-agent": "windrop-farm" } });
       if (r.ok) for (const w of await r.json()) {
         const at = Date.parse(w.at);
-        if (w.multiplier >= WIN_MIN && w.stake > 0 && w.link && at >= start && at < start + 60000) hits.set(w.key, w);
+        if (w.multiplier >= (w.is_bot === false ? WIN_MIN_REAL : WIN_MIN) && w.stake > 0 && w.link && at >= start && at < start + 60000) hits.set(w.key, w);
       } else console.log("лента", r.status);
     } catch (e) { console.log("лента", e.name); }
     if (now() + step > start + span) break;

@@ -26,9 +26,19 @@ class Win(unittest.TestCase):
 
     def test_below_min_never_sent(self):
         with mock.patch.object(channel_post, "send") as send:
-            for w in ({**W, "multiplier": 49.99}, None):
+            for w in ({**W, "multiplier": 49.99}, {**W, "is_bot": None, "multiplier": 30}, {**W, "is_bot": False, "multiplier": 24.99}, None):
                 cw.main(w)
         send.assert_not_called()
+        self.assertTrue(cw.passes({**W, "is_bot": False, "multiplier": 25}))
+        self.assertTrue(cw.passes({**W, "multiplier": 50}))
+
+    def test_real_nick_everywhere(self):
+        """Ник живого игрока — в тексте любого варианта; странные символы не ломают пост."""
+        for i in range(40):
+            for kind in ("game", "case"):
+                post, card = cw.make({**W, "key": f"g{i}", "kind": kind, "is_bot": False, "player": ":x100: {a} <Лёха>", "title": "A:win:B"})
+                h = channel_post.build(post)
+                self.assertIn("&#58;x100&#58; {a} &lt;Лёха&gt;", h); self.assertNotIn("демо", h); self.assertIn("Лёха", card[2])
 
     def test_case(self):
         post, card = cw.make({**W, "kind": "case", "game": "Зуб тигра", "link": "/case/cs-tigertooth", "title": "龍王 (Dragon King)", "stake": 1290})

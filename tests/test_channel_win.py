@@ -1,4 +1,4 @@
-import sys, unittest
+import re, sys, unittest
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import channel_post, channel_win as cw
@@ -17,6 +17,11 @@ class Win(unittest.TestCase):
         h = channel_post.build(post)
         self.assertIn("QveR 🍀", h); self.assertNotIn("демо", h); self.assertEqual(card[2], "QveR")
         self.assertEqual(card[3:], ("×793,9", "СТАВКА 10 ₽", "+7 939 ₽"))
+
+    def test_note_has_text(self):
+        notes = {cw.make({**W, "key": f"g{i}", "is_bot": b})[0]["note"] for i in range(200) for b in (True, False)}
+        self.assertEqual(len(notes), len(cw.NOTE_REAL) + len(cw.NOTE_DEMO))
+        self.assertTrue(all(channel_post.emoji(n) and re.match(r"[«A-ZА-Я]", n) for n in notes))
 
     def test_case(self):
         post, card = cw.make({**W, "kind": "case", "game": "Зуб тигра", "link": "/case/cs-tigertooth", "title": "龍王 (Dragon King)", "stake": 1290})

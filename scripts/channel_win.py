@@ -11,8 +11,12 @@ import channel_card, channel_post
 
 SITE = channel_post.SITE
 ICON = {"/slot": "🎰", "/jelly": "🍭", "/bark": "🎸", "/portgold": "⚓", "/wheel": "🎡", "/crash": "🚀", "/mines": "💣", "/upgrade": "⬆️",
-        "/icefish": "🐟", "/plinko": "🔻", "/flight": "✈️", "/blackjack": "🃏", "/road": "🐸", "/merge": "🧩", "/kirka": "⛏", "/arena": "⚔️", "/tower": "🗼"}
+        "/icefish": "🐟", "/plinko": "🔻", "/flight": "✈️", "/blackjack": "🃏", "/road": "🐸", "/merge": "🧩", "/kirka": "⛏️", "/arena": "⚔️", "/tower": "🗼"}
 HEAD = ["{x} В {g}!", "ЗАНОС НА {a}!", "{g} РАЗДАЁТ: {x}!", "{x} И {a} СРАЗУ!"]
+NOTE_REAL = ["Поздравляем с таким результатом! :rocket::fire:", "Красавчик, так держать! :crown::fire:", "Вот это занос, поздравляем! :moneybag::rocket:",
+             "GG, забираем и радуемся! :gg::fire:", "Залетело как надо, поздравляем! :diamond_star::rocket:"]
+NOTE_DEMO = ["Вот так выглядит жирный икс в {g} :rocket::fire:", "{g} умеет и так :diamond_star::fire:", "Такие иксы бывают в {g} :moneybag::rocket:",
+             "Заглянуть в {g} можно по кнопке ниже :down::fire:", "Редкий икс, {g} сегодня жжёт :fire::gg:"]
 DEMO = "🧪 Это демо-пост: выигрыш бота, а не реального игрока."
 
 
@@ -29,14 +33,15 @@ def make(w):
     real, case = w.get("is_bot") is False, w["kind"] == "case"
     x, a, st, esc = mult(w["multiplier"]), num(w["amount"]), num(w["stake"]), html.escape
     game = f"«{w['game']}»"
-    title = HEAD[sum(map(ord, w["key"])) % len(HEAD)].format(x="x" + x, a=a, g=esc(game.upper()))
+    n = sum(map(ord, w["key"])) + int("".join(filter(str.isdigit, w["key"])) or 0)  # текст меняется от поста к посту
+    title = HEAD[n % len(HEAD)].format(x="x" + x, a=a, g=esc(game.upper()))
     emo = ":x100:" if float(w["multiplier"]) >= 100 else ":win:"
     prize = f" (<b>{esc(w['title'])}</b>)" if case and w.get("title") else ""
     lead = f"Наш игрок <b>{esc(w['player'])}</b> поймал сочный икс :diamond_star:" if real else DEMO
     quote = f"{emo} <b>x{x}</b> — " + (f"кейс за {st}, выигрыш <b>{a}</b>{prize}" if case else f"ставка {st}, выигрыш <b>{a}</b>")
     icon = "📦" if case else ICON.get(w["link"], "🎮")
     post = {"title": title, "lead": lead, "quote": quote, "game": f"{icon} {w['game']}", "path": w["link"],
-            "note": "Поздравляем с таким результатом! :rocket::fire:" if real else ":rocket::fire:"}
+            "note": NOTE_REAL[n // 4 % len(NOTE_REAL)] if real else NOTE_DEMO[n // 4 % len(NOTE_DEMO)].format(g=esc(game))}
     name = channel_card.clean(w["player"]) if real else None
     return post, ("ЗАНОС", channel_card.clean(w["game"].upper()), name, "×" + x, ("КЕЙС " if case else "СТАВКА ") + st, ("" if case else "+") + a)
 

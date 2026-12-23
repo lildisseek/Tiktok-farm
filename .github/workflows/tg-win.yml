@@ -1,0 +1,30 @@
+name: tg-win
+
+# Занос от x50 из ленты сайта → пост владельцу в личку (scripts/channel_win.py). Событие шлёт бот.
+# Запуск руками — проба: самый большой икс из текущей ленты.
+on:
+  repository_dispatch:
+    types: [tg_win]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          sparse-checkout: |
+            scripts
+            channel
+            config
+            bot
+      - run: pip install -q requests==2.32.5 pillow fonttools
+      - run: python3 scripts/channel_win.py
+        env:
+          WIN: ${{ toJSON(github.event.client_payload.win) }}
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}

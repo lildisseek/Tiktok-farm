@@ -94,12 +94,16 @@ def send(folder, chat):
     print("  message_id:", m.get("message_id"), "блоки:", ", ".join(kinds) or list(m))
 
 
+def owner_id(root=ROOT):
+    return re.search(r'^OWNER_ID\s*=\s*"(\d+)"', (root / "bot/wrangler.toml").read_text("utf-8"), re.M)[1]
+
+
 def run(root=ROOT, owner=None):
     base = root / "channel"
     if load(base / "state.json", {}).get("on") is not True:
         print("Пересылка отключена, посты остаются в очереди.")
         return 0
-    owner = owner or re.search(r'^OWNER_ID\s*=\s*"(\d+)"', (root / "bot/wrangler.toml").read_text("utf-8"), re.M)[1]
+    owner = owner or owner_id(root)
     sent, bad = load(base / "sent.json", []), 0
     queue = base / "queue"
     for folder in sorted(p for p in queue.iterdir() if p.is_dir()) if queue.exists() else []:

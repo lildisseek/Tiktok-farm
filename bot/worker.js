@@ -290,6 +290,31 @@ async function postMark(cq, env) {
   return new Response("ok");
 }
 
+// Лента выигрышей сайта: каждую минуту берём свою минуту по полю at, поэтому хранить состояние не нужно.
+// В ответе только 20 последних записей, отсюда опрос каждые step мс. x50 и выше → воркфлоу tg-win.
+const WIN_MIN = 50;
+export async function watchWins(start, env, { step = 8000, span = 76000, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+  const hits = new Map();
+  for (;;) {
+    try {
+      const r = await fetch("https://windrop.pro/api/live", { headers: { "user-agent": "windrop-farm" } });
+      if (r.ok) for (const w of await r.json()) {
+        const at = Date.parse(w.at);
+        if (w.multiplier >= WIN_MIN && w.stake > 0 && w.link && at >= start && at < start + 60000) hits.set(w.key, w);
+      } else console.log("лента", r.status);
+    } catch (e) { console.log("лента", e.name); }
+    if (now() + step > start + span) break;
+    await sleep(step);
+  }
+  if (!hits.size || !(await readForward(env))?.on) return;
+  for (const w of hits.values()) {
+    const { key, kind, player, is_bot, game, game_key, link, title, amount, multiplier, stake } = w;
+    const r = await fetch(`https://api.github.com/repos/${env.GH_REPO}/dispatches`, { method: "POST", headers: ghHeaders(env),
+      body: JSON.stringify({ event_type: "tg_win", client_payload: { win: { key, kind, player, is_bot, game, game_key, link, title, amount, multiplier, stake } } }) });
+    if (!r.ok) console.log("tg_win", r.status);
+  }
+}
+
 const PAGES_ORIGIN = "https://lildisseek.github.io";
 const cors = { "access-control-allow-origin": PAGES_ORIGIN, "access-control-allow-methods": "POST, OPTIONS", "access-control-allow-headers": "content-type" };
 
@@ -317,6 +342,7 @@ export default {
   // Таймер (bot/wrangler.toml → [triggers]): плановая проверка папки Google Диска.
   // + в 00:00 МСК (21:00 UTC) — ежедневная таблица статистики по видео в тему «Статистика».
   async scheduled(event, env, ctx) {
+    if (event.cron === "* * * * *") return ctx.waitUntil(watchWins(event.scheduledTime, env));
     const dispatch = (event_type, client_payload) =>
       fetch(`https://api.github.com/repos/${env.GH_REPO}/dispatches`, {
         method: "POST",

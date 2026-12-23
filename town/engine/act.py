@@ -123,6 +123,7 @@ def export(keys=(),verbose=False):
                 clip,t1,w=a["blend"]
                 if w>0:m=int(w*FPS);B=mc_seq(clip,D,key,t1,1,{})[0];po=[blendp(p,B,sm((i-(n-m))/m)) for i,p in enumerate(po)]      # в конце перетекает в танец
                 else:m=int(-w*FPS);B=mc_seq(clip,D,key,t1,n,{});po=[blendp(B[i],p,sm(i/m)) for i,p in enumerate(po)]             # начинает танцем и выходит из него
+            if a.get("frz") is not None:k_=int(round(a["frz"]*FPS));po=[po[min(i,k_)] for i in range(n)]      # «морская фигура, замри»: с этого кадра поза не меняется
             f=a["loc"];loc=[tuple(f(x,s["dur"])) if callable(f) else tuple(f) for x in t];rzv=[a["rzf"](x,s["dur"]) if "rzf" in a else a["rz"]+a.get("spin",0)*x for x in t]
             if a.get("grip"):          # кисть согнута: когти/пальцы вниз
                 for hb in a.get("griphand","hdR").split():

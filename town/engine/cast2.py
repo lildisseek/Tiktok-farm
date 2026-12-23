@@ -146,3 +146,23 @@ def ex_nmom(B,q):
     B.ball((0,-.62,cz+1.32),(.15,.14,.15),'e8a010',H,2);B.ball((0,-1.06,cz-.02),(.20,.16,.14),'e8708a',H,3)
     for i in range(17):a=-pi/2+(i-8)*.19;B.ball((1.22*cos(a),1.08*sin(a),zt-.10-.30*cos((i-8)*.19)),(.17,.17,.17),'ffffff',"chest",2)
 NMOM=dict(NVK,col=dict(dk='5a3a9a',md='8458c8',lt='a884e8',hi='d4bcff',hand='f0d4c4',claw='ff5a8a',head='9468d4',jaw='c8305a',teeth='ffffff'),brow='3a1f6a',rim='5f3ca4',iris='3f8a5a',claw_len=.45,extra=ex_nmom,lip='d8305a',seed=99)
+
+# ================================================================ море: водяной великан с волной вместо причёски
+def ex_sea(B,q):
+    """волна-чуб с пеной, пенный воротник и пояс, рыбка в животе, морская звезда на щеке, водоросли на плече"""
+    cz,zt,z,r=q["cz"],q["zt"],q["z"],q["r"];C=q["C"];H="head";rx,ry=q["rx"],q["ry"]
+    B.ball((0,-.84,z+.85),(1.20,.76,1.26),'9fe2fa',q["cw"],4)
+    y=-1.56;W=q["cw"]((0,0,z+.8));B.ball((-.10,y,z+.86),(.40,.10,.24),'ff9a2a',W,3);B.cone((.24,y,z+.86),(.62,y,z+.86),.03,.26,'ff7a1a',W,k=8);B.ball((-.30,y-.09,z+.92),(.07,.05,.07),'ffffff',W,2);B.ball((-.32,y-.13,z+.92),(.035,.03,.035),'14141c',W,1);[B.ball((x,y-.02,zz),(k,.05,k),'e4f8ff',W,1) for x,zz,k in((.05,z+1.35,.08),(.20,z+1.55,.06),(-.45,z+1.30,.06))]
+    P=[(-1.12,cz+.18,.40),(-1.22,cz+.72,.50),(-.92,cz+1.26,.58),(-.34,cz+1.62,.60),(.36,cz+1.70,.54),(.94,cz+1.46,.44),(1.22,cz+1.04,.32),(1.10,cz+.74,.20),(.86,cz+.72,.10)]
+    for i in range(len(P)-1):
+        (x0,z0,a),(x1,z1,b)=P[i],P[i+1];w={H:max(.35,1-.09*i),"head.lag":min(.65,.09*i)}
+        for yy,k in((.32,1.),(-.12,.96)):B.cone((x0,yy,z0),(x1,yy,z1),a*k,b*k,[C["md"],C["lt"],C["lt"],C["hi"]][min(3,i//2)],w,k=14,sm=True);B.ball((x1,yy,z1),(b*k,)*3,[C["md"],C["lt"],C["lt"],C["hi"]][min(3,i//2)],w,2)
+    for i in range(34):
+        u=i/33*7.6;j=min(7,int(u));f=u-j;(x0,z0,a),(x1,z1,b)=P[j],P[j+1];X=x0+(x1-x0)*f;Z=z0+(z1-z0)*f;k=a+(b-a)*f;nx,nz=X*.55,Z-(cz+.75);l=math.hypot(nx,nz) or 1;w={H:max(.35,1-.09*j),"head.lag":min(.65,.09*j)};s_=r.uniform(.17,.30);B.ball((X+nx/l*k*.86,r.uniform(-.45,.55),Z+nz/l*k*.86),(s_,s_,s_*.85),r.choice(['ffffff','f0faff','ffffff']),w,2)
+    for zz,k,n in((zt-.02,.30,24),(z-.35,.32,28)):
+        for i in range(n):a=2*pi*i/n;kk=k*r.uniform(.8,1.2);B.ball((rx(zz)*1.04*cos(a),ry(zz)*1.04*sin(a),zz+r.uniform(-.06,.08)),(kk,kk*.9,kk*.85),r.choice(['ffffff','eaf8ff']),q["cw"]((0,0,zz)),2)
+    X_.star5(B,(-.98,-.98,cz-.30),.30,'ff7a5a',H,.07,.3);X_.star5(B,(.62,-1.30,zt-.95),.26,'ffcf45',q["cw"]((0,0,zt-.9)),.07,.1)
+    sx=q["D"]["shx"]
+    for i in range(6):x=sx*(.62+.10*i);B.cone((x,-.55-.06*i,zt-.05-.10*i),(x+r.uniform(-.1,.1),-.98-.05*i,zt-1.5-.12*(i%3)),.11,.03,r.choice(['2f8a4a','3fa85a','257a3e']),{"chest":.6,"chest.lag":.4},k=5)
+    for s_ in(-1,1):B.ball((s_*1.12,.05,cz-.02),(.20,.16,.30),C["md"],H,2)
+SEA=dict(col=dict(dk='1c66ac',md='2f92d8',lt='56b8ee',hi='aee8ff',hand='56b8ee',claw=None,head='3d9fe2',jaw='2c80c4',teeth='ffffff',foot='2f92d8'),torso=[(0,1.24),(.2,1.60),(.45,1.70),(.70,1.50),(.90,1.10),(1.,.54)],skin="smooth",asp=.88,sq=.98,head=(1.18,1.04,.94),head_sq=.96,face_up=1.02,eyes=[(.44,.34,.42)],eyec='fffdf6',iris='1f8a6e',brow='ffffff',rim='1f6cb2',ey=-.94,arm=(.52,.46),hand_size=.60,fingers=4,leg=(.70,.60),foot=(1.40,1.85,.60),mouth="square",nt=3,tspan=.34,tl=.7,low=0,mw=.84,my=-.14,mz=-.14,extra=ex_sea,seed=71)

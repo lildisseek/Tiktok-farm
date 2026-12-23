@@ -32,5 +32,5 @@ D_HOM=dim(src=D_MON0,shx=1.10,ua=.92,fa=.88,hipz=1.50,th=.64,sh=.60,hipw=.54,shz
 D_BOR=dim(src=D_MON0,shx=1.62,ua=1.62,fa=1.56,hipz=2.62,th=1.20,sh=1.11,hipw=.82,shz=2.25,neck=2.45,waist=.80)   # Борька: большой и старый
 # серии 19+: снеговик, пар, лавёнок, лифт, новенький
 D_SNOW=dim(src=D_MON0,shx=1.06,ua=1.0,fa=.98,hipz=1.62,th=.70,sh=.62,hipw=.48,shz=1.72,neck=2.05,waist=.62)
-D_LAV=D_HOM; D_LIFT=D_BOR
+D_LAV=D_HOM; D_LIFT=D_BOR; D_SEA=D_BOR
 D_NVK=dim(src=D_MON0,shx=1.42,ua=1.36,fa=1.32,hipz=2.30,th=1.04,sh=.96,hipw=.72,shz=2.05,neck=2.25,waist=.74)

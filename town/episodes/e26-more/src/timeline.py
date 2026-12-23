@@ -66,7 +66,17 @@ add("И море замерло",[("12",0,2)],post=.55,frost=1,actors=[SE(STP,FZ
 # ================================================================ 7. Сто лет водило
 add("Сто лет оно водило",[("13",0,3)],post=.04,frost=1,tear=1,actors=[SE(STP,dict(wide=.6,up=.9,sad=.5,smile=.7,lookz=-.2),y=SY-3.,jaw=lambda t:.12)],cam=cv((SX+.1,10,10.2),21,-8,-.4,(SX+.1,10,10.2),16.6,-3,-.4,f=30),**DW)
 add("Никто не дал поиграть",[("13",4,11)],post=.10,lone=1,actors=[A("sea",breath(dict(CHIN,np=12),.02,.35),(SX+2.4,SY-6,-13.0),-12,None,lambda t:dict(sad=1.2,squint=.35,lookz=-.9+.5*sm((t-1.6)/.5),lookx=-.3))],cam=cv((SX,4,4.6),26,-9,1.4,(SX+.6,4,4.8),21,-4,.8,f=29),**NI)
-add("Три дня катались на санках",[("14",0,7)],post=.05,frost=1,slide=1,actors=[SE(STP,dict(wide=.5,up=.8,smile=.6,lookx=.5,lookz=-.3),y=SY-3.,jaw=lambda t:.12),A("timka",dict(SIT,hz=-1.5,Rx=-1.3,Ry=-.6,Rz=5.6,Lx=1.3,Ly=-.6,Lz=5.6,pit=-10),(0,0,0),0,None,dict(smile=1.5,op=1.,up=.8)),A("sister",dict(SIT,hz=-1.5,Rx=-1.3,Ry=-.6,Rz=5.6,Lx=1.3,Ly=-.6,Lz=5.6,pit=-10),(0,0,0),0,.72,dict(smile=1.5,op=1.,up=.8)),A("mayor",dict(SIT,hz=-1.5,Rx=-1.3,Ry=-.6,Rz=5.4,Lx=1.3,Ly=-.6,Lz=5.4,pit=-14),(0,0,0),0,None,SCR)],cam=cv((-1.6,2,6.6),30,6,-1.0,(-1.6,1,6.2),25,-2,-1.4,f=27),**DAY)
+def SLD(t0):
+    """спуск с замёрзшей волны: (точка, наклон, виден ли) — та же дорожка, что в build.py"""
+    N=26;P=np.array([(-9.4+7.6*(i/N)**1.15,15.5-20.5*i/N,12.6*(1-i/N)**1.55+.35*(1-i/N)) for i in range(N+1)])
+    def at(t):
+        u=min(1.45,max(0.,(t-t0)/1.12));k=min(1.,u)*N;p=[float(np.interp(k,range(N+1),P[:,j])) for j in range(3)];p[1]-=max(0,u-1)*14;p[0]+=max(0,u-1)*5;return p,u
+    def loc(t,D=0):p,u=at(t);return (p[0],p[1]+.35,p[2]+.62)
+    def tilt(t):a,_=at(t-1/30);b,_=at(t+1/30);return float(np.degrees(np.arctan2(-(b[2]-a[2]),max(.02,-(b[1]-a[1])))))
+    def seen(sc):return lambda t:(sc if (t>t0 or t0<0) and at(t)[1]<1.45 else .0001)
+    return loc,tilt,seen
+SL1,SL2,SL3=SLD(-.15),SLD(.42),SLD(1.02)
+add("Три дня катались на санках",[("14",0,7)],post=.05,frost=1,slide=1,actors=[SE(STP,dict(wide=.5,up=.8,smile=.6,lookx=.5,lookz=-.3),y=SY-3.,jaw=lambda t:.12),A("timka",dict(SIT,hz=-1.5,Rx=-1.3,Ry=-.6,Rz=5.6,Lx=1.3,Ly=-.6,Lz=5.6,pit=-10),SL1[0],0,None,dict(smile=1.5,op=1.,up=.8),rxf=SL1[1],scf=SL1[2](.86)),A("sister",dict(SIT,hz=-1.5,Rx=-1.3,Ry=-.6,Rz=5.6,Lx=1.3,Ly=-.6,Lz=5.6,pit=-10),SL2[0],0,None,dict(smile=1.5,op=1.,up=.8),rxf=SL2[1],scf=SL2[2](.72)),A("mayor",dict(SIT,hz=-1.5,Rx=-1.3,Ry=-.6,Rz=5.4,Lx=1.3,Ly=-.6,Lz=5.4,pit=-14),SL3[0],0,None,SCR,rxf=SL3[1],scf=SL3[2](1.))],cam=cv((-1.6,2,6.6),30,6,-1.0,(-1.6,1,6.2),25,-2,-1.4,f=27),**DAY)
 c0,cd=cut("toc",8,4.6)
 D_("вокруг моря","toc",c0,cd,"hero",cv((0,0,7.2),29,-9,2.4,(0,0,7.0),22.5,7,1.4,f=27),DF[0],loc=(0,-6.8,0),mates=[("sister","toc_b",(-3.7,-4.6,0),6,DF[2],.72),("timka","toc_d",(3.6,-4.6,0),-6,DF[0],.86),("mama","toc_g",(-6.8,-1.6,0),10,DF[1]),("gran","toc_f",(6.9,-1.6,0),-10,DF[3])],extra=[SE(STP,lambda t:dict(wide=.5,up=.8,smile=.8,lookx=.8*sin(t*8.6),lookz=-.6),y=SY-3.,jaw=lambda t:.12)],frost=1,**DAY)
 # ================================================================ 8. Отомри
@@ -75,4 +85,6 @@ add("Я сказал отомри",[("15",0,4)],post=.12,frost=1,deco=1,actors=[
 add("Оно стоит и не дышит",[("15",5,10)],post=.10,frost=1,deco=1,stick=1,actors=[SE(STP,dict(wide=.4,up=.7,smile=.5,lookz=-.3),y=SY-3.,jaw=lambda t:.12),P_("hero",lambda t:full(dict(DN,np=-10,Lx=.6,Ly=-2.0-.35*max(0,sin(t*7)),Lz=4.9,pit=4)),SX+3.9,2.6,190,{})],cam=cv((SX-.2,8,8.6),29,-6,-1.0,(SX-.2,8,8.8),24,-1,-1.6,f=28),**DW)
 LKT=.78
 add("Очень хочет выиграть",[("16",0,2)],post=1.75,frost=1,deco=1,sweat2=.7,actors=[SE(STP,fx((0,dict(wide=.4,up=.7,smile=.5,lookz=-.3)),(wdur("16",0,2)+.35,dict(wide=.4,up=.7,smile=.5,lookx=.15,lookz=.0)),(wdur("16",0,2)+.70,dict(smile=1.5,up=.9,winkL=1)),(wdur("16",0,2)+1.10,dict(smile=1.5,up=.9,winkL=0)),(wdur("16",0,2)+1.25,dict(wide=.4,up=.7,smile=.5,lookz=-.3))),y=SY-3.,jaw=lambda t:.12)],cam=cv((SX+.1,10,9.8),23,-5,-.6,(SX+.1,10,10.3),14.4,0,-.3,f=30),**DW)
+for q_ in st.shots:
+    if q_.get("frost"):q_["noblink"]=1          # замершее море не моргает
 if __name__=="__main__":shots(("rise","fly","tow","boxs","wade","press","btn","stopm","shp","anch","crz","ped","gulls","glare","crab","sweat","sweat2","suns","hic","shad","streak","frost","tear","lone","slide","deco","stick","thump"))

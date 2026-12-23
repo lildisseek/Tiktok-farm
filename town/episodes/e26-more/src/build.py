@@ -160,7 +160,7 @@ def more(q_,x,on,mv):
         for w,t0,off,sc_ in(("timka",-.15,-.0,.9),("sister",.42,.0,.8),("mayor",1.02,.0,1.)):
             u=np.clip((t-t0)/1.12,0,1.45);i_=np.clip(u,0,1)*N;P=np.stack([np.interp(i_,range(N+1),[p[k] for p in PTH]) for k in range(3)],1);P[:,1]-=np.maximum(0,u-1)*14;P[:,0]+=np.maximum(0,u-1)*5;D_=np.gradient(P,axis=0);pt=np.degrees(np.arctan2(-D_[:,2],np.maximum(.02,-D_[:,1])))
             vis_=(t>t0)&(u<1.45) if t0>0 else(u<1.45);mv["санки "+w]=dict(at=P+np.array([0,0,.12]),rx=pt,rz=-14*0,s=np.where(vis_,1.45,.0001))
-            arm=G.ACT[w][0];ca=cos(0);SEAT=1.02*sc_;off_=np.stack([0*t,-np.sin(np.radians(pt))*.0,0*t],1);key3(arm,"location",fr,P+np.array([0,.35,.62])-np.array([0,0,.0]));key(arm,"rotation_euler",0,fr,np.radians(pt));[key(arm,"scale",k,fr,np.where(vis_,(.86 if w=="timka" else .72 if w=="sister" else 1.),.0001)) for k in range(3)]
+            pass
     if q_.get("deco"):
         on.add("deco");H=bpos(x,"sea","hdR",(0,-.2,-.35));mv["табличка"]=dict(at=H+np.array([0,-.8,-.2]),s=np.full(n,1.35),ry=3*np.sin(T*1.6))
         for i,P in enumerate((bpos(x,"sea","head",(.3,-.1,2.95)),bpos(x,"sea","hdL",(0,0,.55)),bpos(x,"sea","chest",(-1.6,-.1,2.2)))):mv["чайка д%d"%i]=dict(at=P,rx=5*np.sin(T*3+i))

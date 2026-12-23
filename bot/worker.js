@@ -292,7 +292,7 @@ async function postMark(cq, env) {
 
 // Лента выигрышей сайта: каждую минуту берём свою минуту по полю at, поэтому хранить состояние не нужно.
 // В ответе только 20 последних записей, отсюда опрос каждые step мс. x50 и выше → воркфлоу tg-win.
-const WIN_MIN = 8;
+const WIN_MIN = 50;
 export async function watchWins(start, env, { step = 8000, span = 76000, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   const hits = new Map();
   for (;;) {

@@ -42,13 +42,13 @@ def row(k,xs,y,look=None,seed=1,up=.4,z=0,sc=1.,jit=.25):
     for x in xs:me=q.choice(U if q.random()<up else D);X=x+q.uniform(-jit,jit);Y=y+q.uniform(-jit,jit);lk=look(X,Y) if callable(look) else look or (X*.8,Y-30);o=inst(me,(X,Y,z),math.atan2(lk[1]-Y,lk[0]-X)+pi/2+q.uniform(-.2,.2),sc*q.uniform(.92,1.05),"Толпа","Житель");o.parent=hops(k);L.append(o)
     put(k,L);return L
 # ================================================================ материалы
-def liquid(n,ramp,scale=.22,e=1.6,det=2.4,rough=.35):
+def liquid(n,ramp,scale=.22,e=1.6,det=2.4,rough=.35,base=.22):
     """живая жидкость: шум по мировым координатам, время — LQ[n](кадры, время); второй вход — «застыла» 0…1"""
     m=bpy.data.materials.new("Жидкость "+n);m.use_nodes=True;nt=m.node_tree;N=nt.nodes.new;K=nt.links.new;b=nt.nodes["Principled BSDF"];g=N("ShaderNodeNewGeometry");t=N("ShaderNodeTexNoise");t.noise_dimensions='4D';t.inputs["Scale"].default_value=scale;t.inputs["Detail"].default_value=det;t.inputs["Distortion"].default_value=.8;K(g.outputs["Position"],t.inputs["Vector"])
     w=N("ShaderNodeValue");w.name="Время";K(w.outputs[0],t.inputs["W"]);h=N("ShaderNodeValue");h.name="Корка";h.outputs[0].default_value=0.
     def rp(cs):
         q=N("ShaderNodeValToRGB");K(t.outputs[0],q.inputs[0]);el=q.color_ramp.elements;el[0].position=cs[0][0];el[0].color=lin(cs[0][1]);el[1].position=cs[-1][0];el[1].color=lin(cs[-1][1]);[setattr(el.new(p),"color",lin(c)) for p,c in cs[1:-1]];return q
-    a,c=rp(ramp[0]),rp(ramp[1]);x=N("ShaderNodeMix");x.data_type='RGBA';K(h.outputs[0],x.inputs[0]);K(a.outputs[0],x.inputs[6]);K(c.outputs[0],x.inputs[7]);K(x.outputs[2],b.inputs["Base Color"]);K(x.outputs[2],b.inputs["Emission Color"]);b.inputs["Emission Strength"].default_value=e;b.inputs["Roughness"].default_value=rough;return m
+    a,c=rp(ramp[0]),rp(ramp[1]);x=N("ShaderNodeMix");x.data_type='RGBA';K(h.outputs[0],x.inputs[0]);K(a.outputs[0],x.inputs[6]);K(c.outputs[0],x.inputs[7]);hv_=N("ShaderNodeHueSaturation");hv_.inputs["Value"].default_value=base;K(x.outputs[2],hv_.inputs["Color"]);K(hv_.outputs[0],b.inputs["Base Color"]);K(x.outputs[2],b.inputs["Emission Color"]);b.inputs["Emission Strength"].default_value=e;b.inputs["Roughness"].default_value=rough;return m
 def liqanim(m,fr,T,crust=0.,sp=.35):
     s=m.node_tree.nodes["Время"].outputs[0]
     for f,v in((fr[0],T*sp),(fr[-1],(T+len(fr)/30)*sp)):s.default_value=v;s.keyframe_insert("default_value",frame=f)
@@ -167,13 +167,14 @@ def me(n,f,*a,**k):
     """меш вещи один раз: me("диван красный",sofa,"e8463c")"""
     if n not in _ME:B=f(*a,**k);_ME[n]=mesh(B,n)
     return _ME[n]
-def sofa(c='e8604a',w=7.2,c2=None,leg='6a4526'):
+def sofa(c='e8604a',w=7.2,c2=None,leg='6a4526',back=True):
     """диван: сиденье на z=1.75, спинка сзади"""
     B=MB();c2=c2 or c
     for sx in(-1,1):
         for sy in(-1,1):B.cone((sx*(w/2-.6),sy*1.1,0),(sx*(w/2-.5),sy*1.1,.5),.12,.18,leg,k=8)
-    B.box((0,0,.85),(w,3.1,.9),c,b=.18);B.box((0,1.25,2.5),(w,.95,2.9),c,b=.30);n=max(1,int(round((w-1.6)/2.7)));u=(w-1.7)/n
-    for i in range(n):x=-(w-1.7)/2+(i+.5)*u;B.box((x,-.30,1.48),(u-.08,2.5,.62),c2,b=.20);B.box((x,.72,2.65),(u-.10,.55,1.7),c2,b=.22)
+    B.box((0,0,.85),(w,3.1,.9),c,b=.18);n=max(1,int(round((w-1.6)/2.7)));u=(w-1.7)/n
+    for i in range(n):x=-(w-1.7)/2+(i+.5)*u;B.box((x,-.30 if back else 0,1.48),(u-.08,2.5 if back else 2.9,.62),c2,b=.20);(B.box((x,.72,2.65),(u-.10,.55,1.7),c2,b=.22) if back else None)
+    if back:B.box((0,1.25,2.5),(w,.95,2.9),c,b=.30)
     for sx in(-1,1):B.box((sx*(w/2-.42),-.1,1.55),(.86,3.0,1.6),c,b=.28)
     return B
 def wardrobe(c='a8683c',c2='c08450',w=5.2,h=8.6):
@@ -251,6 +252,31 @@ def dropanim(L,fr,t,src,per=.8,g=14.,spread=.7,on=1.,seed=3,z0=0.,v0=0.,sc=1.,vs
     q=np.random.default_rng(seed);S_=np.asarray(src,float);S_=S_ if S_.ndim==2 else np.tile(S_,(len(t),1));on=np.asarray(on,float)*np.ones(len(t))
     for i,o in enumerate(L):
         ph=i/len(L);dx,dy=q.uniform(-1,1,2)*spread;p=((t/per+ph)%1.);w=p*per;ix_=np.clip(np.arange(len(t))-(w*30).astype(int),0,len(t)-1);P=S_[ix_].copy();P[:,0]+=dx*(1+vs*w);P[:,1]+=dy*(1+vs*w);P[:,2]+=v0*w-.5*g*w*w;k=np.where((P[:,2]>z0)&(on>.02),sc*np.clip(w*20,0,1)*on,.0001);key3(o,"location",fr,P);[key(o,"scale",j,fr,k) for j in range(3)]
+def burst(L,fr,t,t0,src,up=9.,sp=4.,g=18.,life=1.3,sc=1.,seed=5,z0=None,on=True):
+    """брызги/искры веером из точки src в момент t0 (t0 — число или список: капли делятся поровну)"""
+    q=np.random.default_rng(seed);T0=list(t0) if isinstance(t0,(list,tuple)) else [t0];S_=np.asarray(src,float);S_=S_ if S_.ndim==2 else np.tile(S_,(len(T0),1))
+    for i,o in enumerate(L):
+        j=i%len(T0);a=q.uniform(0,2*pi);v=q.uniform(.35,1.)*sp;u=q.uniform(.45,1.)*up;w=t-T0[j];k_=(w>=0)&(w<life);z=S_[j][2]+u*w-.5*g*w*w;P=np.stack([S_[j][0]+cos(a)*v*w,S_[j][1]+sin(a)*v*w*.7,z],1);k_&=(z>(S_[j][2]-3 if z0 is None else z0));k=np.where(k_&bool(on),sc*q.uniform(.6,1.3)*np.clip(1.15-w/life,0,1),.0001);key3(o,"location",fr,P);[key(o,"scale",m,fr,k) for m in range(3)]
+def balls(k,N=26,c='ffa024',s=.16,m=1,n="Брызги"):
+    """набор светящихся шариков для burst/dropanim"""
+    B=MB();B.ball((0,0,0),(s,)*3,c,sub=2,m=m);me_=mesh(B,n+k);L=[inst(me_,(0,0,-30),0,.0001,"Реквизит",n) for _ in range(N)]
+    for o in L:o.visible_shadow=False
+    put(k,L);return L
+def puffs(k,N=12,c='8a8490',s=1.,n="Клуб"):
+    """клубы дыма/пара: двигать puffanim"""
+    B=MB();q=random.Random(3);[B.ball((q.uniform(-.5,.5),q.uniform(-.4,.4),q.uniform(-.4,.4)),(q.uniform(.45,.75),)*3,c,sub=2) for _ in range(5)];me_=mesh(B,n+k);L=[inst(me_,(0,0,-30),q.uniform(0,6),.0001,"Реквизит",n) for _ in range(N)]
+    for o in L:o.visible_shadow=False;o["s"]=s
+    put(k,L);return L
+def puffanim(L,fr,t,src,t0=-9.,per=1.1,vz=2.6,spread=.6,sc=1.,seed=4,wind=(0,0),t1=99.):
+    """дым идёт из src с момента t0 до t1; src — точка или [n,3]"""
+    q=np.random.default_rng(seed);S_=np.asarray(src,float);S_=S_ if S_.ndim==2 else np.tile(S_,(len(t),1))
+    for i,o in enumerate(L):
+        a,b=q.uniform(-1,1,2);p=((t/per+i/len(L))%1.);born=t-p*per;ix_=np.clip(np.arange(len(t))-(p*per*30).astype(int),0,len(t)-1);P=S_[ix_].copy();P[:,0]+=(a*spread+wind[0])*p*per*1.2;P[:,1]+=(b*spread+wind[1])*p*per*1.2;P[:,2]+=vz*p*per;k=np.where((born>=t0)&(born<t1),o["s"]*sc*(.30+1.0*p)*np.clip((1-p)*2.8,0,1),.0001);key3(o,"location",fr,P);[key(o,"scale",m,fr,np.maximum(k,.0001)) for m in range(3)]
+def sparks(k,box,N=26,K=3,s=.09,c=('ffb02a','ffe27a','ff7a1a'),n="Искры"):
+    """облачка светящихся точек; двигать flakesanim (v<0 — вверх)"""
+    L=[];x0,x1,y0,y1,z0,z1=box
+    for j in range(K):B=MB();q=random.Random(40+j);[B.ball((q.uniform(x0,x1),q.uniform(y0,y1),q.uniform(z0,z1)),(s*q.uniform(.6,1.5),)*3,q.choice(c),sub=1,m=1) for _ in range(N)];o=obj(B,n+str(j),"Реквизит");o.visible_shadow=False;L.append(o)
+    put(k,L);return L
 def zzz(k,n,loc,s=1.):
     """«Z» спящего: три буквы на пустышке"""
     return pr(k,n,[text("Z",(i*.9*s,0,i*1.15*s),(.8+.35*i)*s,'ffffff',"Реквизит",ex=.03,emit=.6) for i in range(3)],loc,shadow=False)
@@ -284,7 +310,10 @@ def roll(extra=None,base=None):
             if "a_"+w in GR:on.add("a_"+w)
         on-=set(q.get("off") or ())
         if extra:extra(q,x,on,mv)
-        for k in GR:vis(GR[k],f0,k in on)
+        see={o.name for k in on for o in GR.get(k,())};done=set()
+        for k in GR:
+            for o in GR[k]:
+                if o.name not in done:done.add(o.name);vis([o],f0,o.name in see)          # предмет может входить в несколько наборов
         for n_ in EM:
             if EK[n_]&on:move(n_,mv.get(n_),f0,fr)
             elif n_ in mv:print("  ! двигаю невидимое:",q["name"],n_)

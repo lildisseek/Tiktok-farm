@@ -65,7 +65,7 @@ def joy(t,P=.86,ph=.30):
     return full(dict(HU,hz=1.8*u-.60*c,rz=1.8*u+.16*v*w,lz=1.8*u+.16*v*w,rx=-.55-.75*v*w,lx=.55+.75*v*w,ry=.45*v*w,ly=.45*v*w,Rx=-1.6-.75*v,Lx=1.6+.75*v,Ry=-.5+.2*v,Ly=-.5+.2*v,Rz=3.2+3.0*v+1.4*u-.5*c,Lz=3.2+3.0*v+1.4*u-.5*c,np=-10*v+8*c,pit=14*c-4*v,ko=.25+.9*c,rol=5*sin(t*7)))
 laugh=lambda ph=0:(lambda t:full(dict(EDGE,hz=-1.2+.06*abs(sin(t*11+ph)),pit=4+7*sin(t*11+ph),np=-10+8*sin(t*11+ph),nr=7*sin(t*3+ph),Rx=-.6,Ry=-1.15,Rz=3.0+.10*sin(t*11),Lx=.7,Ly=-1.1,Lz=2.9,rol=5*sin(t*3.3+ph))))
 LAUGH=lambda t:dict(blink=.92,smile=1.3,op=.75+.35*sin(t*22),up=.5)
-def A(who,p=None,loc=(0,0,0),rz=0,sc=None,face=None,**k):return dict(who=who,pose=p,loc=loc,rz=rz,sc=st.scale.get(who,1.) if sc is None else sc,face=face or {},**k)
+def A(who,p=None,loc=(0,0,0),rz=0,sc=None,face=None,**k):return dict(who=who,pose=breath(p,.02,1.) if isinstance(p,dict) else p,loc=loc,rz=rz,sc=st.scale.get(who,1.) if sc is None else sc,face=face or {},**k)
 C=lambda p0,l0,p1,l1,f0=35,f1=None,**k:dict(p0=p0,l0=l0,p1=p1,l1=l1,f0=f0,f1=f1 or f0,**k)
 def orb(c,phi,d0,z0,tz0,d1,z1,tz1,f,f1=None,dphi=.88):
     """камера вокруг точки c: phi — угол от −Y"""

@@ -1405,5 +1405,41 @@
   ],
   "model": "eleven_v4",
   "text": "[flat, robotic announcement] Пятый этаж."
+ },
+ {
+  "file": "08-10b",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense, narrating] Дверь хлопает... И тишина."
+ },
+ {
+  "file": "08-10c",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v3",
+  "text": "[tense] Дверь хлопает. Тишина."
+ },
+ {
+  "file": "09-10b",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense, narrating] Динамик щёлкает. А он всё ещё слушает."
+ },
+ {
+  "file": "09-10c",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v3",
+  "text": "[tense] Динамик щёлкает. Он всё ещё слушает."
  }
 ]

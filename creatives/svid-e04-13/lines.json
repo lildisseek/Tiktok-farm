@@ -214,5 +214,1188 @@
   ],
   "model": "eleven_v3",
   "text": "[childlike tone][whispers] А пароль?"
+ },
+ {
+  "file": "05-01",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Двери закрываются. В щель лезут пальцы. И не успевают."
+ },
+ {
+  "file": "05-03",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Вы полночи ждали папу под этой дверью. Потому что ключи только у него."
+ },
+ {
+  "file": "05-04",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] А теперь они торчат в замке. Снаружи."
+ },
+ {
+  "file": "05-05",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Внутри темно. Папину комнату не тронули. Твою — тоже. Перевернули только Машину."
+ },
+ {
+  "file": "05-06",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Её шкаф. Её игрушки. Её куртки."
+ },
+ {
+  "file": "05-07",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[curious] На полу блестит золотая пуговица."
+ },
+ {
+  "file": "05-08",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v3",
+  "text": "[childlike tone][whispers] Папина."
+ },
+ {
+  "file": "05-09",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Маша прячет её в карман. Вы пятитесь в прихожую. И Маша застывает у зеркала."
+ },
+ {
+  "file": "05-10",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v3",
+  "text": "[childlike tone][whispers] Вась… в зеркале же всё наоборот?"
+ },
+ {
+  "file": "05-11",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Ты открываешь фото из лифта. Маска — в зеркале. Значит, полоса должна идти в другую сторону."
+ },
+ {
+  "file": "05-12",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[serious] А она идёт так же, как у того, во дворе."
+ },
+ {
+  "file": "05-13",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v3",
+  "text": "[childlike tone][whispers] Значит, масок две."
+ },
+ {
+  "file": "05-14",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[serious] И их — тоже двое."
+ },
+ {
+  "file": "05-15",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Ты поднимаешь глаза. В зеркале, прямо у вас за спиной, стоит второй."
+ },
+ {
+  "file": "05-16",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[serious] Обернёшься? Или сделаешь вид, что не заметил?"
+ },
+ {
+  "file": "06-01",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[whispers] Не оборачивайся."
+ },
+ {
+  "file": "06-02",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Он стоит у вас за спиной. И думает, что вы его не видите."
+ },
+ {
+  "file": "06-03",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[loud, casual] Пойдём, Маш. Тут никого."
+ },
+ {
+  "file": "06-04",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Голос почти не дрожит. Вы идёте к двери. Медленно. А сзади…"
+ },
+ {
+  "file": "06-05",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Шлёп. Шлёп. Шлёп."
+ },
+ {
+  "file": "06-06",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v3",
+  "text": "[childlike tone][whispers] Вась… а почему он в тапочках?"
+ },
+ {
+  "file": "06-07",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[deadpan] В розовых. С ушами."
+ },
+ {
+  "file": "06-08",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] И вдруг шлёпанье стихает. Он их снял. Чтобы вы не слышали."
+ },
+ {
+  "file": "06-09",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[shouting] Бегом!"
+ },
+ {
+  "file": "06-10",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Ты захлопываешь дверь и поворачиваешь папин ключ. Ручка дёргается. Раз. Другой. А потом из-за двери — женский голос."
+ },
+ {
+  "file": "06-11",
+  "voice": [
+   "vl6McGGto7gi2uK9kIvT",
+   "ZgfahluxUmUzBjjL81NN"
+  ],
+  "model": "eleven_v4",
+  "text": "[sweetly] Васенька, открой. Я же вам чай наливала."
+ },
+ {
+  "file": "06-12",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[serious] Это она. Соседка, которая вас впустила. И сказала, что вызвала полицию."
+ },
+ {
+  "file": "06-13",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v3",
+  "text": "[childlike tone][whispers] Вась… а сирена тогда откуда?"
+ },
+ {
+  "file": "06-14",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[serious] Оттуда же, откуда папин голос. Из телефона. Настоящую полицию никто не вызывал. Ты набираешь сам."
+ },
+ {
+  "file": "06-15",
+  "voice": [
+   "EXAVITQu4vr4xnSDxMaL"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Сто двенадцать. Машина будет через двадцать минут."
+ },
+ {
+  "file": "06-16",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] И тут звонит папа. Только голос — не его."
+ },
+ {
+  "file": "06-17",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[cold, calm] Мне не нужна девочка. Мне нужна её куртка."
+ },
+ {
+  "file": "06-18",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[serious] Отдашь куртку? Или сначала проверишь, что в ней?"
+ },
+ {
+  "file": "07-01",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] В карманах — фантик, билет на трамвай и пуговица. Больше ничего."
+ },
+ {
+  "file": "07-02",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[curious] Зачем бандитам детская куртка? Ответ может быть только у неё дома. Пока она заперта у вас."
+ },
+ {
+  "file": "07-03",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Сорок седьмая. Дверь нараспашку. На полу всё ещё говорит телефон."
+ },
+ {
+  "file": "07-04",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Вась, вы в ванной?"
+ },
+ {
+  "file": "07-05",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Ты выключаешь его. И кладёшь в карман. Пригодится."
+ },
+ {
+  "file": "07-06",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Последняя комната. Здесь вы ещё не были. Ты светишь на стену."
+ },
+ {
+  "file": "07-07",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] А со стены на вас смотрите… вы."
+ },
+ {
+  "file": "07-08",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Папа у лифта. Папа с консьержем. Ты у школы. Маша. Маша. Маша."
+ },
+ {
+  "file": "07-09",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v3",
+  "text": "[childlike tone][whispers] Вась… тут две одинаковые. Найди отличие."
+ },
+ {
+  "file": "07-10",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[serious] У тебя три секунды."
+ },
+ {
+  "file": "07-11",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[excited] Цветок! На куртке. Вчера его не было."
+ },
+ {
+  "file": "07-12",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Папа пришил его утром. Сам. Криво."
+ },
+ {
+  "file": "07-13",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Ты тянешь за нитку. А под цветком — карта памяти."
+ },
+ {
+  "file": "07-14",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] И тут в прихожей скрипит пол."
+ },
+ {
+  "file": "07-15",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[serious] Под кровать? Или на балкон?"
+ },
+ {
+  "file": "08-01",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[whispers] Под кроватью вы не одни."
+ },
+ {
+  "file": "08-02",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Из темноты смотрят два зелёных глаза."
+ },
+ {
+  "file": "08-03",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[deadpan] Кот. Рыжий. Толстый. И очень рад гостям."
+ },
+ {
+  "file": "08-04",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] А в комнату входят ботинки. Те самые, что стояли за папой под дверью."
+ },
+ {
+  "file": "08-05",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[deadpan] Кот мурчит. Громко. Как трактор."
+ },
+ {
+  "file": "08-06",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Ботинки разворачиваются к кровати."
+ },
+ {
+  "file": "08-07",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[irritated] Лида, сиди тихо! Сначала карта, потом ты."
+ },
+ {
+  "file": "08-08",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] И сразу — второй звонок. Он встаёт ровно. И голос другой."
+ },
+ {
+  "file": "08-09",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[nervous, respectful] Да, шеф… Нет, шеф… Найдём, шеф."
+ },
+ {
+  "file": "08-10",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Дверь хлопает. Тишина."
+ },
+ {
+  "file": "08-11",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v3",
+  "text": "[childlike tone][whispers] Вась… она заперта. Он ушёл. А шеф тогда кто?"
+ },
+ {
+  "file": "08-12",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[serious] Их не двое. Их трое."
+ },
+ {
+  "file": "08-13",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Маша прячет карту в бант. Ты выглядываешь во двор."
+ },
+ {
+  "file": "08-14",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Фонарь. Скамейка. Красный зонт. А под ним — никого."
+ },
+ {
+  "file": "08-15",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[serious] Только мокрые следы. К вашему подъезду."
+ },
+ {
+  "file": "08-16",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[serious] Вниз на лифте? Или по лестнице?"
+ },
+ {
+  "file": "09-01",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Между седьмым и шестым лифт дёргается. И гаснет свет."
+ },
+ {
+  "file": "09-02",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Вы висите в темноте. Ты жмёшь кнопку вызова. Гудок. Ещё гудок."
+ },
+ {
+  "file": "09-03",
+  "voice": [
+   "AcvYIdxAokX5Ipfbi2t0"
+  ],
+  "model": "eleven_v4",
+  "text": "[warm] Диспетчер. Что у вас?"
+ },
+ {
+  "file": "09-04",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[nervous] Лифт застрял…"
+ },
+ {
+  "file": "09-05",
+  "voice": [
+   "AcvYIdxAokX5Ipfbi2t0"
+  ],
+  "model": "eleven_v4",
+  "text": "[warm, soothing] Не бойтесь, ребятки. Сидите тихо. Сейчас к вам поднимутся."
+ },
+ {
+  "file": "09-06",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Голос добрый. Знакомый. Ты выдыхаешь. А Маша дёргает тебя за рукав."
+ },
+ {
+  "file": "09-07",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v3",
+  "text": "[childlike tone][whispers] Вась… а откуда он знает, что нас двое?"
+ },
+ {
+  "file": "09-08",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[serious] Ты сказал только «лифт застрял»."
+ },
+ {
+  "file": "09-09",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Камера? Ты светишь в угол. Там торчат провода. Папа — лифтёр. Он снял её ещё вчера."
+ },
+ {
+  "file": "09-10",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Динамик щёлкает. Он всё ещё слушает."
+ },
+ {
+  "file": "09-11",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] И тут снаружи стучат. Раз. Два. Три."
+ },
+ {
+  "file": "09-12",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Двери раздвигаются. На палец. На ладонь. В щель лезет рука. Мокрая. И тянется к Маше."
+ },
+ {
+  "file": "09-13",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[serious] Схватишься за неё? Или зажмёшь двери?"
+ },
+ {
+  "file": "10-01",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Рука ледяная. Она вытаскивает Машу. Потом тебя."
+ },
+ {
+  "file": "10-02",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Светлое пальто. Мокрые волосы. Ты её уже видел. Полчаса назад. Во дворе."
+ },
+ {
+  "file": "10-03",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[serious] Её убили у тебя на глазах."
+ },
+ {
+  "file": "10-04",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v3",
+  "text": "[childlike tone][firm] Пароль."
+ },
+ {
+  "file": "10-05",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Женщина еле стоит. И тихо отвечает."
+ },
+ {
+  "file": "10-06",
+  "voice": [
+   "nkvv6waLzFah2jTNUZGT",
+   "deqzqEZ3ngCdcOl0jF1F"
+  ],
+  "model": "eleven_v4",
+  "text": "[weakly, quietly] Красный зонт."
+ },
+ {
+  "file": "10-07",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[serious] Пароль верный. Это она должна была прийти за вами."
+ },
+ {
+  "file": "10-08",
+  "voice": [
+   "nkvv6waLzFah2jTNUZGT",
+   "deqzqEZ3ngCdcOl0jF1F"
+  ],
+  "model": "eleven_v4",
+  "text": "[breathless, quiet] Капитан Орлова. Меня спас бронежилет. Где карта?"
+ },
+ {
+  "file": "10-09",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Маша вынимает её из банта. На карте — запись с камеры лифта."
+ },
+ {
+  "file": "10-10",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Двое заходят с сумкой. Снимают маски. Он — «полицейский». Она — соседка."
+ },
+ {
+  "file": "10-11",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Двери открываются. И сумку забирает третий. Лица не видно. Только рукав. С золотыми пуговицами."
+ },
+ {
+  "file": "10-12",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Маша разжимает кулак. На ладони — та самая."
+ },
+ {
+  "file": "10-13",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v3",
+  "text": "[childlike tone][whispers] Вась… у папы такие же."
+ },
+ {
+  "file": "10-14",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[serious] Скажешь Орловой? Или промолчишь?"
+ },
+ {
+  "file": "11-01",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Ты молчишь. И всю дорогу думаешь: сколько пуговиц на папиной куртке?"
+ },
+ {
+  "file": "11-02",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Восьмой этаж. Папа там же, на ступеньках. Живой. Орлова режет верёвки. А ты светишь ему на куртку."
+ },
+ {
+  "file": "11-03",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Раз… Два… Три… Четыре. Все на месте."
+ },
+ {
+  "file": "11-04",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v3",
+  "text": "[childlike tone][relieved] Это не папа!"
+ },
+ {
+  "file": "11-05",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[curious] А чья тогда?"
+ },
+ {
+  "file": "11-06",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Папа вдруг бледнеет."
+ },
+ {
+  "file": "11-07",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[hoarse whisper] О ней знал только один человек. Я сам попросил его открыть ей дверь…"
+ },
+ {
+  "file": "11-08",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Щёлкает датчик. Вспыхивает свет. На стене — ваши тени."
+ },
+ {
+  "file": "11-09",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v3",
+  "text": "[childlike tone][whispers] Вась… нас четверо. А теней пять."
+ },
+ {
+  "file": "11-10",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Пятая поднимает руку."
+ },
+ {
+  "file": "11-11",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Он стоит на лестнице. Путь только наверх. Но у тебя в кармане — их телефон."
+ },
+ {
+  "file": "11-12",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[serious] Побежишь? Или включишь папин голос?"
+ },
+ {
+  "file": "12-01",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Ты жмёшь «плей» и бросаешь телефон в мусоропровод."
+ },
+ {
+  "file": "12-02",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Папин голос летит вниз. Этаж за этажом. И он бежит за ним."
+ },
+ {
+  "file": "12-03",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Чердак. Крыша. Ливень. Дальше — только небо."
+ },
+ {
+  "file": "12-04",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Дверь распахивается. Их уже двое."
+ },
+ {
+  "file": "12-05",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[shouting] Куртку!"
+ },
+ {
+  "file": "12-06",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Маша снимает её. Подходит к перилам."
+ },
+ {
+  "file": "12-07",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v3",
+  "text": "[childlike tone][calm] Ловите."
+ },
+ {
+  "file": "12-08",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] И жёлтая куртка летит вниз. Девять этажей. Они смотрят друг на друга. И бросаются к лифту."
+ },
+ {
+  "file": "12-09",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[deadpan] А папа — лифтёр. Щёлк. Лифт встал между этажами."
+ },
+ {
+  "file": "12-10",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v3",
+  "text": "[childlike tone][giggling] А карта — в банте."
+ },
+ {
+  "file": "12-11",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Внизу воет сирена. Маша слушает."
+ },
+ {
+  "file": "12-12",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v3",
+  "text": "[childlike tone][quiet] Настоящая. Она приближается."
+ },
+ {
+  "file": "12-13",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Всё? Почти. В машинном отделении оживает динамик."
+ },
+ {
+  "file": "12-14",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[panicked, shouting] Шеф! Шеф, вытащи нас!"
+ },
+ {
+  "file": "12-15",
+  "voice": [
+   "AcvYIdxAokX5Ipfbi2t0"
+  ],
+  "model": "eleven_v4",
+  "text": "[cold, calm] Тише. Дети слышат."
+ },
+ {
+  "file": "12-16",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[serious] Спустишься к полиции? Или дождёшься шефа?"
+ },
+ {
+  "file": "13-01",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Двор. Синие огни. Настоящие."
+ },
+ {
+  "file": "13-02",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Его выводят в наручниках. За ним — её. Розовыми тапочками по лужам."
+ },
+ {
+  "file": "13-03",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[warm] Папа обнимает вас обоих. Орлова поднимает красный зонт. И раскрывает над Машей."
+ },
+ {
+  "file": "13-04",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[serious] А шеф? Шефа никто не видел."
+ },
+ {
+  "file": "13-05",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[storytelling] Из подъезда выходит дядя Гриша, консьерж. Сонный. Говорит, всё проспал."
+ },
+ {
+  "file": "13-06",
+  "voice": [
+   "AcvYIdxAokX5Ipfbi2t0"
+  ],
+  "model": "eleven_v4",
+  "text": "[warm, yawning] Натерпелись, ребятки? Вдвоём, в лифте, в темноте… Пейте чай."
+ },
+ {
+  "file": "13-07",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Маша берёт кружку. И замирает."
+ },
+ {
+  "file": "13-08",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v3",
+  "text": "[childlike tone][whispers] Вась… он же спал."
+ },
+ {
+  "file": "13-09",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[serious] Откуда он знает про лифт?"
+ },
+ {
+  "file": "13-10",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Ты вспоминаешь голос из динамика. «Не бойтесь, ребятки»."
+ },
+ {
+  "file": "13-11",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Маша разжимает кулак. Золотая пуговица. А на его рукаве — две. И обрывок нитки."
+ },
+ {
+  "file": "13-12",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[tense] Дядя Гриша смотрит на её ладонь. И перестаёт улыбаться."
+ },
+ {
+  "file": "13-13",
+  "voice": [
+   "M1CSR3PJBsfWU6ZquG3C",
+   "vpUqfpCIn34tjFW4KHjt"
+  ],
+  "model": "eleven_v4",
+  "text": "[serious] Отдашь пуговицу Орловой? Или сделаешь вид, что ничего не понял?"
  }
 ]

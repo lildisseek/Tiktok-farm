@@ -64,34 +64,59 @@ def build(p):
     )
 
 
+def rich(post):
+    return json.dumps({"html": build(post), "skip_entity_detection": True,
+                       "media": [{"id": "card", "media": {"type": "photo", "media": "attach://card"}}]}, ensure_ascii=False)
+
+
+def report(post, m):
+    """В журнал: дошли ли картинка, кнопки и фирменные эмодзи. Текст поста не печатаем: журнал публичный."""
+    want, got = build(post).count("<tg-emoji"), json.dumps(m).count('"custom_emoji_id"')
+    kinds = re.findall(r'"type": "(photo|buttons|blockquote)"', json.dumps(m))
+    print(f"  пост {m.get('message_id')}: {', '.join(kinds) or list(m)}; фирменные эмодзи {got} из {want}")
+    if got < want:
+        print("::warning::Телеграм не принял фирменные эмодзи: нужен Premium у владельца бота")
+
+
+def send_post(post, image, chat):
+    m = api("sendRichMessage", {"chat_id": chat, "rich_message": rich(post)}, {"card": ("card.png", image)})
+    report(post, m)
+    return m.get("message_id")
+
+
+def edit_post(post, image, chat, mid):
+    report(post, api("editMessageText", {"chat_id": chat, "message_id": mid, "rich_message": rich(post)}, {"card": ("card.png", image)}))
+
+
+def mark(post, chat, mid, pid=None, story=False, ctl=None):
+    """Строка с кнопками под постом. Отдельным сообщением: кнопки в самом посте ушли бы в канал при пересылке.
+
+    pid — где бот хранит данные поста (без него нет «Другой текст» и «Сторис»); ctl — уже отправленная строка, её правим."""
+    def key(act, text):
+        return {"text": text, "callback_data": f"p:{act}:{mid}" + (f":{pid}" if pid else "")}
+    rows = [[key("ok", "✅ Опубликовал"), key("no", "🗑 Не нужен")]]
+    if pid:
+        rows.append([key("alt", "🔁 Другой текст")] + ([key("sto", "📱 Сторис")] if story else []))
+    title = html.unescape(re.sub(r"<[^>]+>|:[a-z][a-z0-9_]*:", "", post["title"])).strip()
+    body = {"chat_id": chat, "text": "☝️ " + title, "reply_markup": json.dumps({"inline_keyboard": rows}, ensure_ascii=False)}
+    try:
+        m = api("editMessageText", {**body, "message_id": ctl}) if ctl else api("sendMessage", body)
+        print("  кнопки", m.get("message_id") if isinstance(m, dict) else ctl)
+    except RuntimeError as e:  # пост уже ушёл: из-за кнопок не отправляем его повторно
+        print("::warning::", e)
+
+
 def send(folder, chat):
     post = load(folder / "post.json", {})
     if post.get("raw"):  # служебное сообщение владельцу (варианты на выбор): готовый HTML без картинки и кнопок
         api("sendRichMessage", {"chat_id": chat, "rich_message": json.dumps({"html": emoji(post["raw"]), "skip_entity_detection": True}, ensure_ascii=False)})
         return
-    content = build(post)
     image = next((folder / n for n in ("image.png", "image.jpg") if (folder / n).exists()), None)
     if not image:
         raise RuntimeError("нет image.png или image.jpg")
-    rich = {"html": content, "skip_entity_detection": True,
-            "media": [{"id": "card", "media": {"type": "photo", "media": "attach://card"}}]}
-    m = api("sendRichMessage", {"chat_id": chat, "rich_message": json.dumps(rich, ensure_ascii=False)},
-            {"card": (image.name, image.read_bytes())})
-    mid = m.get("message_id")
-    if mid:  # отдельным сообщением: кнопки в самом посте ушли бы в канал при пересылке
-        title = html.unescape(re.sub(r"<[^>]+>|:[a-z][a-z0-9_]*:", "", post["title"])).strip()
-        try:
-            api("sendMessage", {"chat_id": chat, "text": "☝️ " + title, "reply_markup": json.dumps({"inline_keyboard": [[
-                {"text": "✅ Опубликовал", "callback_data": f"fwd:ok:{mid}"}, {"text": "🗑 Не нужен", "callback_data": f"fwd:no:{mid}"}]]}, ensure_ascii=False)})
-        except RuntimeError as e:  # пост уже ушёл: из-за отметки не отправляем его повторно
-            print("::warning::", e)
-    want, got = content.count("<tg-emoji"), json.dumps(m).count('"custom_emoji_id"')
-    print(f"  фирменные эмодзи: {got} из {want}")
-    if got < want:
-        print("::warning::Телеграм не принял фирменные эмодзи: нужен Premium у владельца бота")
-    # что Телеграм реально сохранил: видно в журнале, дошли ли картинка и кнопки
-    kinds = re.findall(r'"type": "(photo|button_row|buttons|button|url|blockquote|heading|footer)"', json.dumps(m))
-    print("  message_id:", m.get("message_id"), "блоки:", ", ".join(kinds) or list(m))
+    mid = send_post(post, image.read_bytes(), chat)
+    if mid:
+        mark(post, chat, mid)
 
 
 def owner_id(root=ROOT):

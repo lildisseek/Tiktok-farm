@@ -1,0 +1,42 @@
+name: bot-poke
+
+# Временная проверка бота: шлёт воркеру такое же обновление, какое прислал бы Телеграм от владельца.
+on:
+  workflow_dispatch:
+    inputs:
+      text: { description: "сообщение боту", required: false }
+      data: { description: "нажатие кнопки", required: false }
+      message_id: { description: "под каким сообщением кнопка", required: false }
+      title: { description: "текст этого сообщения", required: false }
+
+permissions:
+  contents: read
+
+jobs:
+  poke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: bot }
+      - run: |
+          python3 - <<'PY'
+          import hashlib, json, os, re, urllib.request
+          token = os.environ["TG_BOT_TOKEN"].strip()
+          owner = int(re.search(r'^OWNER_ID\s*=\s*"(\d+)"', open("bot/wrangler.toml").read(), re.M)[1])
+          url = json.load(urllib.request.urlopen(f"https://api.telegram.org/bot{token}/getWebhookInfo"))["result"]["url"]
+          who, chat = {"id": owner}, {"id": owner, "type": "private"}
+          e = os.environ
+          up = ({"callback_query": {"id": "0", "from": who, "data": e["DATA"], "message": {"message_id": int(e["MID"] or 0), "chat": chat, "text": e["TITLE"]}}}
+                if e["DATA"] else {"message": {"message_id": 1, "from": who, "chat": chat, "text": e["TEXT"]}})
+          req = urllib.request.Request(url, json.dumps(up).encode(), {"content-type": "application/json", "user-agent": "bot-poke",
+                "X-Telegram-Bot-Api-Secret-Token": hashlib.sha256((token + ":webhook").encode()).hexdigest()[:48]})
+          r = urllib.request.urlopen(req)
+          print(r.status, r.read()[:200])
+          PY
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TEXT: ${{ inputs.text }}
+          DATA: ${{ inputs.data }}
+          MID: ${{ inputs.message_id }}
+          TITLE: ${{ inputs.title }}

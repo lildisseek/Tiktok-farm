@@ -7,6 +7,9 @@
 // Переменные: GH_REPO ("owner/repo"), TG_CHAT_ID ("none", пока группа не привязана),
 //   BIG_FILES ("1", если в GitHub есть TG_API_ID/TG_API_HASH — тогда файлы >20 МБ качаются через MTProto)
 
+import { ownerChat, ownerButton, OWNER_DATA, watchWins, schedule, health } from "./windrop.js";
+export { Store } from "./windrop.js";
+
 const MAX_BYTES = 2000 * 1024 * 1024;
 const BOT_API_LIMIT = 20 * 1024 * 1024; // больше — только через MTProto (BIG_FILES=1) или по ссылке
 
@@ -224,98 +227,6 @@ async function removeByReaction(mr, env) {
   return new Response("ok");
 }
 
-// Личка владельца: кнопки пересылки готовых постов канала WinDrop.
-// Состояние — channel/state.json ({on}), сами посты — channel/queue/, отправляет воркфлоу tg-channel.
-const FWD_ON = "🟢 Включить пересылку";
-const FWD_OFF = "🔴 Отключить пересылку";
-const FWD_KEYBOARD = { keyboard: [[{ text: FWD_ON }], [{ text: FWD_OFF }]], resize_keyboard: true, is_persistent: true };
-const FWD_STATE = "channel/state.json";
-async function readForward(env) {
-  const r = await fetch(`https://api.github.com/repos/${env.GH_REPO}/contents/${FWD_STATE}`, { headers: ghHeaders(env) });
-  if (r.status === 404) return { on: false, sha: null };
-  if (!r.ok) return null;
-  const j = await r.json();
-  try { return { on: JSON.parse(atob(String(j.content || "").replace(/\n/g, ""))).on === true, sha: j.sha }; } catch { return { on: false, sha: j.sha }; }
-}
-async function writeForward(env, on) {
-  for (let i = 0; i < 3; i++) { // 409 — файл успели поменять, перечитываем
-    const cur = await readForward(env);
-    if (!cur) return false;
-    if (cur.on === on && cur.sha) return true;
-    const r = await fetch(`https://api.github.com/repos/${env.GH_REPO}/contents/${FWD_STATE}`, {
-      method: "PUT", headers: ghHeaders(env),
-      body: JSON.stringify({ message: `bot: пересылка постов ${on ? "включена" : "отключена"}`, content: btoa(JSON.stringify({ on }) + "\n"), ...(cur.sha ? { sha: cur.sha } : {}) }),
-    });
-    if (r.ok) return true;
-    if (r.status !== 409) return false;
-  }
-  return false;
-}
-// true — сообщение обработано
-async function ownerChat(m, text, cmd, env, tg) {
-  if (m.chat.type !== "private" || !env.OWNER_ID || String(m.from?.id) !== String(env.OWNER_ID)) return false;
-  const say = (t) => tg("sendMessage", { chat_id: m.chat.id, text: t, reply_markup: FWD_KEYBOARD });
-  if (cmd === "/start") {
-    const st = await readForward(env);
-    await say("Сюда приходят готовые посты для канала WinDrop: картинка, текст и кнопки. Их можно переслать в канал.\n\n" +
-      (!st ? "⚠️ Не смог узнать состояние пересылки, GitHub не ответил." : st.on ? "Сейчас пересылка включена 🟢" : "Сейчас пересылка отключена 🔴"));
-    return true;
-  }
-  if (text !== FWD_ON && text !== FWD_OFF) return false;
-  const on = text === FWD_ON;
-  if (!(await writeForward(env, on))) { await say("❌ Не смог сохранить настройку (GitHub). Нажми ещё раз."); return true; }
-  if (!on) { await say("🔴 Пересылка отключена. Новые посты копятся и придут, когда включишь."); return true; }
-  const gh = await fetch(`https://api.github.com/repos/${env.GH_REPO}/dispatches`, {
-    method: "POST", headers: ghHeaders(env), body: JSON.stringify({ event_type: "tg_channel" }),
-  });
-  await say(gh.ok ? "🟢 Пересылка включена. Если есть готовые посты, пришлю их в течение пары минут." : `🟢 Пересылка включена, но GitHub не запустил отправку (${gh.status}). Нажми ещё раз.`);
-  return true;
-}
-
-// Кнопки под готовым постом: «Опубликовал» / «Не нужен» — пост удаляется из лички, остаётся строка-отметка
-async function postMark(cq, env) {
-  const tg = (method, body) => fetch(`https://api.telegram.org/bot${env.TG_BOT_TOKEN}/${method}`, {
-    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
-  }).then((r) => r.json()).catch(() => ({}));
-  const pm = cq.message, d = /^fwd:(ok|no):(\d+)$/.exec(cq.data);
-  if (!d || pm?.chat?.type !== "private" || !env.OWNER_ID || String(cq.from?.id) !== String(env.OWNER_ID)) {
-    await tg("answerCallbackQuery", { callback_query_id: cq.id });
-    return new Response("ok");
-  }
-  const gone = await tg("deleteMessage", { chat_id: pm.chat.id, message_id: Number(d[2]) }); // старше 48 часов Телеграм не удаляет
-  const title = String(pm.text || "").replace(/^☝️\s*/u, "");
-  await tg("editMessageText", { chat_id: pm.chat.id, message_id: pm.message_id,
-    text: `${d[1] === "ok" ? "✅ Опубликован" : "🗑 Не нужен"}: ${title}${gone.ok ? "" : "\n(сам пост удалить не смог, удали вручную)"}` });
-  await tg("answerCallbackQuery", { callback_query_id: cq.id });
-  return new Response("ok");
-}
-
-// Лента выигрышей сайта: каждую минуту берём свою минуту по полю at, поэтому хранить состояние не нужно.
-// В ответе только 20 последних записей, отсюда опрос каждые step мс. Живые от x25, боты от x50 → воркфлоу tg-win.
-const WIN_MIN = 50;       // выигрыши ботов (демо-посты)
-const WIN_MIN_REAL = 25;  // живые игроки: is_bot === false
-export async function watchWins(start, env, { step = 8000, span = 76000, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
-  const hits = new Map();
-  for (;;) {
-    try {
-      const r = await fetch("https://windrop.pro/api/live", { headers: { "user-agent": "windrop-farm" } });
-      if (r.ok) for (const w of await r.json()) {
-        const at = Date.parse(w.at);
-        if (w.multiplier >= (w.is_bot === false ? WIN_MIN_REAL : WIN_MIN) && w.stake > 0 && w.link && at >= start && at < start + 60000) hits.set(w.key, w);
-      } else console.log("лента", r.status);
-    } catch (e) { console.log("лента", e.name); }
-    if (now() + step > start + span) break;
-    await sleep(step);
-  }
-  if (!hits.size || !(await readForward(env))?.on) return;
-  for (const w of hits.values()) {
-    const { key, kind, player, is_bot, game, game_key, link, title, amount, multiplier, stake } = w;
-    const r = await fetch(`https://api.github.com/repos/${env.GH_REPO}/dispatches`, { method: "POST", headers: ghHeaders(env),
-      body: JSON.stringify({ event_type: "tg_win", client_payload: { win: { key, kind, player, is_bot, game, game_key, link, title, amount, multiplier, stake } } }) });
-    if (!r.ok) console.log("tg_win", r.status);
-  }
-}
-
 const PAGES_ORIGIN = "https://lildisseek.github.io";
 const cors = { "access-control-allow-origin": PAGES_ORIGIN, "access-control-allow-methods": "POST, OPTIONS", "access-control-allow-headers": "content-type" };
 
@@ -343,7 +254,11 @@ export default {
   // Таймер (bot/wrangler.toml → [triggers]): плановая проверка папки Google Диска.
   // + в 00:00 МСК (21:00 UTC) — ежедневная таблица статистики по видео в тему «Статистика».
   async scheduled(event, env, ctx) {
-    if (event.cron === "* * * * *") return ctx.waitUntil(watchWins(event.scheduledTime, env));
+    if (event.cron === "* * * * *") { // канал WinDrop: bot/windrop.js
+      ctx.waitUntil(watchWins(event.scheduledTime, env));
+      ctx.waitUntil(schedule(event.scheduledTime, env));
+      return;
+    }
     const dispatch = (event_type, client_payload) =>
       fetch(`https://api.github.com/repos/${env.GH_REPO}/dispatches`, {
         method: "POST",
@@ -361,6 +276,7 @@ export default {
 
   async fetch(req, env) {
     if (new URL(req.url).pathname === "/tiktok-code") return tiktokCode(req, env);
+    if (new URL(req.url).pathname === "/windrop-health") return health(env);
     if (req.method !== "POST") return new Response("tiktok-farm bot relay: ok");
     if (req.headers.get("X-Telegram-Bot-Api-Secret-Token") !== env.TG_WEBHOOK_SECRET) {
       return new Response("forbidden", { status: 403 });
@@ -390,7 +306,7 @@ export default {
 
     // Кнопки «В ферму / Не надо» под видео из внешней темы
     const cq = update.callback_query;
-    if (cq && String(cq.data || "").startsWith("fwd:")) return postMark(cq, env);
+    if (cq && OWNER_DATA.test(String(cq.data || ""))) { await ownerButton(cq, env); return new Response("ok"); }
     if (cq) {
       const tgc = (method, body) =>
         fetch(`https://api.telegram.org/bot${env.TG_BOT_TOKEN}/${method}`, {

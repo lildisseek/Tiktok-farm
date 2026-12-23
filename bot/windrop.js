@@ -1,0 +1,306 @@
+// Канал WinDrop: личка владельца, слежка за сайтом, расписание, хранилище.
+// Тексты и картинки делает GitHub Actions: событие tg_make → .github/workflows/tg-make.yml → scripts/channel_make.py.
+const SITE = "https://windrop.pro";
+const UA = { headers: { "user-agent": "windrop-farm" } };
+const MSK = 3 * 3600e3, MIN = 60e3, DAY = 86400e3;
+
+export const KEY = {
+  on: "🟢 Включить пересылку", off: "🔴 Отключить пересылку", stat: "📊 Статус", lim: "⚙️ Пороги",
+  pay: "💸 Выплата", promo: "🎟 Промокод", raf: "🎁 Розыгрыш",
+};
+const KEYBOARD = {
+  keyboard: [[KEY.on], [KEY.off], [KEY.stat, KEY.lim], [KEY.pay, KEY.promo, KEY.raf]].map((r) => r.map((text) => ({ text }))),
+  resize_keyboard: true, is_persistent: true,
+};
+
+// ── Хранилище (Durable Object): пороги, счётчики по часам, данные постов.
+// Репозиторий публичный, поэтому промокоды и посты лежат здесь, а не в файлах.
+export class Store {
+  constructor(state) { this.s = state.storage; }
+  async fetch(req) {
+    const { op, key, value } = await req.json();
+    const run = {
+      get: () => this.s.get(key), put: () => this.s.put(key, value), del: () => this.s.delete(key),
+      once: () => this.once(key), tick: () => this.tick(value), stats: () => this.stats(value),
+    }[op];
+    return Response.json((await run()) ?? null);
+  }
+  // true — первый раз; повтор с тем же именем вернёт false
+  async once(key) {
+    if (await this.s.get(`once:${key}`)) return false;
+    await this.s.put(`once:${key}`, { at: Date.now() });
+    return true;
+  }
+  async tick({ t, ok, ...add }) {
+    const h = `h:${Math.floor(t / 3600e3)}`, c = (await this.s.get(h)) || { at: t };
+    for (const k in add) c[k] = (c[k] || 0) + add[k];
+    await this.s.put(h, c);
+    if (ok) await this.s.put("beat", t);
+    if (!(await this.s.get("since"))) await this.s.put("since", t);
+    if (t - ((await this.s.get("swept")) || 0) < DAY) return;
+    await this.s.put("swept", t);
+    for (const prefix of ["h:", "once:", "post:"]) {
+      for (const [k, v] of await this.s.list({ prefix })) if (t - (v?.at || 0) > 14 * DAY) await this.s.delete(k);
+    }
+  }
+  async stats(t) {
+    const sum = { n: 0, real: 0, hr: 0, hb: 0 }, from = Math.floor(t / 3600e3) - 24;
+    for (const [k, c] of await this.s.list({ prefix: "h:" })) if (+k.slice(2) > from) for (const f in sum) sum[f] += c[f] || 0;
+    return { ...sum, beat: await this.s.get("beat"), since: await this.s.get("since"), last: await this.s.get("last"), known: ((await this.s.get("seen")) || []).length };
+  }
+}
+const store = async (env, op, key, value) =>
+  (await env.STORE.get(env.STORE.idFromName("main")).fetch("https://store/", { method: "POST", body: JSON.stringify({ op, key, value }) })).json();
+
+// ── Настройки. bot: 0 — демо-посты выключены
+export const LIMITS = { real: 25, bot: 50 };
+const CHOICE = { real: [10, 25, 50, 100], bot: [25, 50, 100, 0] };
+const settings = async (env) => ({ ...LIMITS, ...(await store(env, "get", "cfg")) });
+
+// ── GitHub: включена ли пересылка (channel/state.json) и запуск задач
+const ghHeaders = (env) => ({
+  authorization: `Bearer ${env.GH_PAT}`, accept: "application/vnd.github+json", "user-agent": "tiktok-farm-bot", "content-type": "application/json",
+});
+const stateUrl = (env) => `https://api.github.com/repos/${env.GH_REPO}/contents/channel/state.json`;
+async function readForward(env) {
+  const r = await fetch(stateUrl(env), { headers: ghHeaders(env) });
+  if (r.status === 404) return { on: false, sha: null };
+  if (!r.ok) return null;
+  const j = await r.json();
+  try { return { on: JSON.parse(atob(String(j.content || "").replace(/\n/g, ""))).on === true, sha: j.sha }; } catch { return { on: false, sha: j.sha }; }
+}
+async function writeForward(env, on) {
+  for (let i = 0; i < 3; i++) { // 409 — файл успели поменять, перечитываем
+    const cur = await readForward(env);
+    if (!cur) return false;
+    if (cur.on === on && cur.sha) return true;
+    const r = await fetch(stateUrl(env), {
+      method: "PUT", headers: ghHeaders(env),
+      body: JSON.stringify({ message: `bot: пересылка постов ${on ? "включена" : "отключена"}`, content: btoa(JSON.stringify({ on }) + "\n"), ...(cur.sha ? { sha: cur.sha } : {}) }),
+    });
+    if (r.ok) return true;
+    if (r.status !== 409) return false;
+  }
+  return false;
+}
+const dispatch = (env, event_type, client_payload) => fetch(`https://api.github.com/repos/${env.GH_REPO}/dispatches`, {
+  method: "POST", headers: ghHeaders(env), body: JSON.stringify({ event_type, ...(client_payload ? { client_payload } : {}) }),
+});
+// Новый пост: данные — в хранилище (нужны кнопкам «Другой текст» и «Сторис») и в задачу
+async function make(env, spec, pid = Date.now().toString(36) + Math.random().toString(36).slice(2, 5)) {
+  await store(env, "put", `post:${pid}`, { ...spec, at: Date.now() });
+  return dispatch(env, "tg_make", { act: "new", pid, spec });
+}
+
+// ── Разбор сообщений
+const NUM = String.raw`\d{1,3}(?: \d{3})+(?!\d)|\d+(?:[.,]\d+)?`;
+const toNum = (x, k) => Math.round(parseFloat(x.replace(/ /g, "").replace(",", ".")) * (k ? 1000 : 1));
+// «выплата @ник 817 ₽ 9400 просмотров», «@ник 817 9400», строка из панели выплат
+export function parsePay(text) {
+  const s = String(text).replace(/\s+/g, " ");
+  const nick = s.match(/@[\w.]{2,24}/)?.[0];
+  let rub, views, rest = s.replace(/^\s*выплат\S*/i, " ").replace(/@[\w.]+/g, " ").replace(/№\s*\d+/g, " ").replace(/\d{1,2}:\d{2}/g, " ");
+  rest = rest.replace(new RegExp(`(${NUM})\\s*(?:₽|руб[а-я]*|р(?![а-яё]))`, "i"), (_, x) => { rub = toNum(x); return " | "; });
+  rest = rest.replace(new RegExp(`(${NUM})\\s*(к|k|тыс\\.?)?\\s*(?:просм\\S*|views?)`, "i"), (_, x, k) => { views = toNum(x, k); return " | "; });
+  const left = [...rest.matchAll(new RegExp(`(${NUM})\\s*(к|k|тыс)?(?![а-яёa-z])`, "gi"))].map(([, x, k]) => toNum(x, k));
+  rub ??= left.shift();
+  views ??= left.shift();
+  return nick && rub > 0 && rub <= 5e6 && views > 0 && views <= 1e9 ? { t: "pay", nick, rub, views } : null;
+}
+// «промокод NY2027 50 ₽ на баланс, до 2 января, первым 100»
+export function parsePromo(text) {
+  const s = String(text).replace(/^\s*промо[а-я]*\s*:?\s*/i, "").trim();
+  const [, code, rest] = s.match(/^([A-Za-zА-Яа-яЁё0-9_-]{3,24})[\s,:—-]+([\s\S]+)$/) || [];
+  const [what, ...cond] = (rest || "").split(/[,;\n]+/).map((x) => x.replace(/\s+/g, " ").trim()).filter(Boolean);
+  return code && what && what.length <= 40 ? { t: "promo", code, what, cond: cond.slice(0, 3).map((x) => x.slice(0, 60)) } : null;
+}
+
+// ── Личка владельца
+const HELP = {
+  pay: "Напиши одной строкой ник, сумму и просмотры:\n\n@ник 817 ₽ 9400 просмотров",
+  promo: "Напиши одной строкой код, что он даёт, а дальше условия через запятую:\n\nNY2027 50 ₽ на баланс, до 2 января, первым 100\n\nСначала заведи код на сайте: проверить его я не могу.",
+};
+const isOwner = (chat, from, env) => chat?.type === "private" && Boolean(env.OWNER_ID) && String(from?.id) === String(env.OWNER_ID);
+const fmt = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+const limitsMenu = (cfg) => ({
+  text: "⚙️ С какого икса присылать заносы\n\nВерхний ряд — живые игроки, пост с ником.\nНижний ряд — боты, демо-пост.",
+  reply_markup: { inline_keyboard: Object.entries(CHOICE).map(([who, xs]) => xs.map((x) => ({ text: (cfg[who] === x ? "✅ " : "") + (x ? `x${x}` : "выкл"), callback_data: `lim:${who}:${x}` }))) },
+});
+
+async function statusText(env, now = Date.now()) {
+  const [fw, st, cfg] = await Promise.all([readForward(env), store(env, "stats", null, now), settings(env)]);
+  const at = (t) => { const d = new Date(t + MSK).toISOString(); return (now - t > 12 * 3600e3 ? `${d.slice(8, 10)}.${d.slice(5, 7)} ` : "") + d.slice(11, 16); };
+  return [
+    !fw ? "⚠️ Не знаю, включена ли пересылка: GitHub не ответил" : fw.on ? "🟢 Пересылка включена" : "🔴 Пересылка отключена",
+    !st.beat ? "⏳ Слежка за лентой только запускается" : now - st.beat > 5 * MIN ? `⚠️ Лента сайта не отвечает, последняя проверка в ${at(st.beat)}` : `👀 Слежу за лентой, последняя проверка в ${at(st.beat)}`,
+    "",
+    !st.since || now - st.since > DAY ? "За сутки:" : `С ${at(st.since)}:`,
+    `• записей в ленте: ${fmt(st.n)}, из них живых игроков: ${fmt(st.real)}`,
+    `• прошли порог: живых ${st.hr}, ботов ${st.hb}`,
+    `• последний занос прислал: ${st.last ? at(st.last) : "ещё не было"}`,
+    "",
+    `Пороги: живые от x${cfg.real}, боты ${cfg.bot ? `от x${cfg.bot}` : "выключены"}`,
+  ].join("\n");
+}
+
+// true — сообщение обработано
+export async function ownerChat(m, text, cmd, env, tg) {
+  if (!isOwner(m.chat, m.from, env)) return false;
+  const say = async (t, reply_markup = KEYBOARD) => { await tg("sendMessage", { chat_id: m.chat.id, text: t, reply_markup }); return true; };
+  if (cmd === "/start" || cmd === "/help") {
+    const st = await readForward(env);
+    return say("Сюда приходят готовые посты для канала WinDrop. Перешли пост в канал и нажми под ним «✅ Опубликовал».\n\n" +
+      "🔁 Другой текст — заменю заголовок и подпись\n📱 Сторис — та же карточка для истории\n" +
+      "💸 Выплата, 🎟 Промокод, 🎁 Розыгрыш — сделаю пост по кнопке\n📊 Статус, ⚙️ Пороги — что происходит и с какого икса слать\n\n" +
+      "О розыгрышах и новых кейсах напишу сам.\n\n" +
+      (!st ? "⚠️ Не смог узнать состояние пересылки, GitHub не ответил." : st.on ? "Сейчас пересылка включена 🟢" : "Сейчас пересылка отключена 🔴"));
+  }
+  if (text === KEY.on || text === KEY.off) {
+    const on = text === KEY.on;
+    if (!(await writeForward(env, on))) return say("❌ Не смог сохранить настройку (GitHub). Нажми ещё раз.");
+    if (!on) return say("🔴 Пересылка отключена. Заносы, розыгрыши и новинки приходить не будут, пропущенное потом не пришлю. Посты по кнопкам делаю как обычно.");
+    const gh = await dispatch(env, "tg_channel"); // посты, которые ждали в channel/queue
+    return say(gh.ok ? "🟢 Пересылка включена. Новые посты придут сами." : `🟢 Пересылка включена, но GitHub не ответил (${gh.status}). Нажми ещё раз.`);
+  }
+  if (text === KEY.stat) return say(await statusText(env));
+  if (text === KEY.lim) { const menu = limitsMenu(await settings(env)); return say(menu.text, menu.reply_markup); }
+  if (text === KEY.raf) return say("🎁 Какой розыгрыш?", { inline_keyboard: [[{ text: "Дневной", callback_data: "raf:day" }, { text: "Недельный", callback_data: "raf:week" }]] });
+  if (text === KEY.pay || text === KEY.promo) {
+    const k = text === KEY.pay ? "pay" : "promo";
+    await store(env, "put", "await", { k, at: Date.now() });
+    return say(HELP[k]);
+  }
+  if (m.photo && !text) return say("Скрин я прочитать не могу. " + HELP.pay);
+  if (!text || text.startsWith("/")) return false;
+  // выплата или промокод: по слову в начале, по строке из панели или в ответ на подсказку после кнопки
+  let kind = /^\s*выплат/i.test(text) || (/@[\w.]+/.test(text) && /просм/i.test(text)) ? "pay" : /^\s*промо/i.test(text) ? "promo" : null;
+  if (!kind) {
+    const w = await store(env, "get", "await");
+    if (!w || Date.now() - w.at > 10 * MIN) return false;
+    kind = w.k;
+  }
+  const spec = kind === "pay" ? parsePay(text) : parsePromo(text);
+  if (!spec) return say(`Не разобрал ${kind === "pay" ? "выплату" : "промокод"}. ${HELP[kind]}`);
+  await store(env, "del", "await");
+  const r = await make(env, spec);
+  if (!r.ok) return say(`❌ GitHub не принял задание (${r.status}). Отправь ещё раз.`);
+  return say(kind === "pay" ? `💸 Делаю пост: ${spec.nick}, ${fmt(spec.rub)} ₽, ${fmt(spec.views)} просмотров. Около минуты.` : `🎟 Делаю пост с кодом ${spec.code}. Около минуты.`);
+}
+
+// Нажатия кнопок в личке: p:<действие>:<id поста>:<id данных>, lim — пороги, raf — розыгрыш, fwd — старый вид отметки
+export const OWNER_DATA = /^(p|fwd|lim|raf):/;
+export async function ownerButton(cq, env) {
+  const tg = (method, body) => fetch(`https://api.telegram.org/bot${env.TG_BOT_TOKEN}/${method}`, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+  }).then((r) => r.json()).catch(() => ({}));
+  const toast = (text, show_alert = false) => tg("answerCallbackQuery", { callback_query_id: cq.id, ...(text ? { text, show_alert } : {}) });
+  const pm = cq.message, [kind, a, b, pid] = String(cq.data).split(":");
+  if (!isOwner(pm?.chat, cq.from, env)) return toast();
+  const chat_id = pm.chat.id;
+  const edit = (text, reply_markup) => tg("editMessageText", { chat_id, message_id: pm.message_id, text, ...(reply_markup ? { reply_markup } : {}) });
+
+  if (kind === "lim") {
+    const x = Number(b);
+    if (!CHOICE[a]?.includes(x)) return toast();
+    const cfg = { ...(await settings(env)), [a]: x };
+    await store(env, "put", "cfg", cfg);
+    const menu = limitsMenu(cfg);
+    await edit(menu.text, menu.reply_markup);
+    return toast(a === "real" ? `Живые игроки: от x${x}` : x ? `Боты: от x${x}` : "Демо-посты выключены");
+  }
+  if (kind === "raf") {
+    if (a !== "day" && a !== "week") return toast();
+    const r = await make(env, { t: "raf", per: a, stage: "new", ask: true });
+    await edit(r.ok ? `🎁 Делаю пост про ${a === "day" ? "дневной" : "недельный"} розыгрыш. Около минуты.` : `❌ GitHub не принял задание (${r.status}). Нажми «${KEY.raf}» ещё раз.`);
+    return toast();
+  }
+  if (a === "del") { await tg("deleteMessage", { chat_id, message_id: pm.message_id }); return toast(); }
+  const mid = Number(b);
+  if (!mid) return toast();
+  if (a === "ok" || a === "no") { // пост убираем, остаётся строка-отметка
+    const gone = await tg("deleteMessage", { chat_id, message_id: mid }); // старше 48 часов Телеграм не удаляет
+    const title = String(pm.text || "").replace(/^☝️\s*/u, "");
+    await edit(`${a === "ok" ? "✅ Опубликован" : "🗑 Не нужен"}: ${title}${gone.ok ? "" : "\n(сам пост удалить не смог, удали вручную)"}`);
+    if (pid) await store(env, "del", `post:${pid}`);
+    return toast();
+  }
+  if (a !== "alt" && a !== "sto") return toast();
+  const spec = pid && (await store(env, "get", `post:${pid}`));
+  if (!spec) return toast("Данные этого поста я уже не храню.", true);
+  if (a === "sto" && spec.t === "win" && spec.is_bot !== false) return toast("Для демо-поста сторис нет: в истории не видно пометки «демо».", true);
+  const next = a === "alt" ? { ...spec, v: (spec.v || 0) + 1 } : spec;
+  if (a === "alt") await store(env, "put", `post:${pid}`, next);
+  const r = await dispatch(env, "tg_make", { act: a === "alt" ? "alt" : "story", pid, spec: next, mid, ctl: pm.message_id });
+  return r.ok ? toast(a === "alt" ? "Меняю текст, полминуты" : "Рисую картинку, полминуты") : toast("GitHub не ответил, нажми ещё раз.", true);
+}
+
+// ── Лента выигрышей сайта: каждую минуту берём свою минуту по полю at.
+// В ответе только 20 последних записей, отсюда опрос каждые step мс. is_bot === false — живой игрок, остальное — демо-пост.
+export async function watchWins(start, env, { step = 8000, span = 76000, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+  const lim = await settings(env), hits = new Map(), seen = new Set();
+  let real = 0, ok = false;
+  for (;;) {
+    try {
+      const r = await fetch(`${SITE}/api/live`, UA);
+      if (r.ok) {
+        for (const w of await r.json()) {
+          const at = Date.parse(w.at), live = w.is_bot === false;
+          if (!(at >= start && at < start + MIN) || seen.has(w.key)) continue;
+          seen.add(w.key);
+          if (live) real++;
+          if (w.multiplier >= (live ? lim.real : lim.bot || Infinity) && w.stake > 0 && w.link) hits.set(w.key, w);
+        }
+        ok = true;
+      } else console.log("лента", r.status);
+    } catch (e) { console.log("лента", e.name); }
+    if (now() + step > start + span) break;
+    await sleep(step);
+  }
+  const hr = [...hits.values()].filter((w) => w.is_bot === false).length;
+  await store(env, "tick", null, { t: now(), ok, n: seen.size, real, hr, hb: hits.size - hr });
+  if (!hits.size || !(await readForward(env))?.on) return;
+  for (const w of hits.values()) {
+    const { key, kind, player, is_bot, game, game_key, link, title, amount, multiplier, stake } = w;
+    const r = await make(env, { t: "win", key, kind, player, is_bot, game, game_key, link, title, amount, multiplier, stake, lim }, key);
+    if (r.ok) await store(env, "put", "last", now()); else console.log("tg_make", r.status);
+  }
+}
+
+// ── Расписание (МСК): дневной розыгрыш в 12:00 и за три часа до итогов, недельный — в понедельник в 13:00 и в воскресенье в 15:00;
+// новые кейсы и игры — каждые полчаса. Запас 15 минут на случай, если Cloudflare пропустит минуту.
+export async function schedule(start, env) {
+  const d = new Date(start + MSK), h = d.getUTCHours(), m = d.getUTCMinutes(), dow = d.getUTCDay(), day = d.toISOString().slice(0, 10);
+  const due = m >= 15 ? [] : [
+    [h === 12, "day", "new"], [h === 21, "day", "last"], [h === 13 && dow === 1, "week", "new"], [h === 15 && dow === 0, "week", "last"],
+  ].filter(([yes]) => yes);
+  const fresh = m % 30 === 5;
+  if ((!due.length && !fresh)) return;
+  const on = (await readForward(env))?.on;
+  for (const [, per, stage] of on ? due : []) {
+    const key = `raf:${day}:${per}:${stage}`;
+    if (!(await store(env, "once", key))) continue;
+    if (!(await make(env, { t: "raf", per, stage })).ok) await store(env, "del", `once:${key}`);
+  }
+  if (fresh) await checkNew(env, on);
+}
+// Новинки ищем и при выключенной пересылке, чтобы потом не прислать разом всё, что накопилось
+async function checkNew(env, on) {
+  const [c, l] = await Promise.all([fetch(`${SITE}/api/cases`, UA), fetch(`${SITE}/api/games/lobby`, UA)]);
+  if (!c.ok || !l.ok) return;
+  const cases = await c.json(), lobby = await l.json();
+  const ids = [...cases.map((x) => `c:${x.slug}`), ...(lobby.order || []).filter((g) => !(lobby.disabled || []).includes(g)).map((g) => `g:${g}`)];
+  if (ids.length < 30) return; // сайт отдал обрезанный список — не верим
+  const seen = await store(env, "get", "seen"), add = ids.filter((x) => !seen?.includes(x));
+  if (!add.length) return;
+  await store(env, "put", "seen", [...(seen || []), ...add]);
+  if (!seen || !on) return; // первый запуск: просто запоминаем, что уже есть
+  const of = (p) => add.filter((x) => x.startsWith(p)).map((x) => x.slice(2));
+  await make(env, { t: "new", cases: of("c:"), games: of("g:") });
+}
+
+// Жива ли слежка: GET /windrop-health. Только счётчики, без данных постов
+export async function health(env) {
+  const { beat, since, n, real, known } = await store(env, "stats", null, Date.now());
+  const iso = (t) => (t ? new Date(t).toISOString() : null);
+  return Response.json({ beat: iso(beat), since: iso(since), n, real, known });
+}

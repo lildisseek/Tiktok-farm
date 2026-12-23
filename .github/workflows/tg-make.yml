@@ -1,0 +1,31 @@
+name: tg-make
+
+# Пост или картинка для истории → владельцу в личку (scripts/channel_make.py). Событие шлёт бот (bot/windrop.js).
+# Задание скрипт читает сам из файла события. В env и в run его не выносить: журнал публичный, а в задании бывает промокод.
+on:
+  repository_dispatch:
+    types: [tg_make, tg_win] # tg_win — прежний вид события, пока не обновлён бот
+
+permissions:
+  contents: read
+
+concurrency: # один пост правим по очереди: при частых нажатиях останется последний вариант
+  group: tg-make-${{ github.event.client_payload.pid || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          sparse-checkout: |
+            scripts
+            config
+            bot
+      - run: pip install -q requests==2.32.5 pillow fonttools
+      - run: python3 scripts/channel_make.py
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}

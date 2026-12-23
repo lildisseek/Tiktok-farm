@@ -49,7 +49,8 @@ class ChannelPost(unittest.TestCase):
     def test_mark_buttons(self):
         code, a = self.go(True, lambda *x, **k: {"message_id": 7})
         self.assertEqual([c.args[0] for c in a.call_args_list], ["sendRichMessage", "sendMessage"] * 2)
-        self.assertIn("fwd:ok:7", a.call_args_list[1].args[1]["reply_markup"])
+        self.assertIn("p:ok:7", a.call_args_list[1].args[1]["reply_markup"])
+        self.assertNotIn("p:alt", a.call_args_list[1].args[1]["reply_markup"])  # данных поста у бота нет — менять текст нечем
 
     def test_raw_without_image(self):
         (self.ch / "queue/01-a/post.json").write_text(json.dumps({"raw": "<p>:win: A</p>"}))

@@ -11,3 +11,12 @@ crons = ["0 12-21 * * *", "* * * * *"]
 # Telegram id владельца: только ему в личке показываются кнопки пересылки постов.
 [vars]
 OWNER_ID = "8437637651"
+
+# Хранилище бота: пороги, счётчики, данные постов (класс Store в windrop.js).
+[[durable_objects.bindings]]
+name = "STORE"
+class_name = "Store"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Store"]

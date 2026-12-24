@@ -82,9 +82,9 @@ test("статус: счётчики, последняя проверка, мо�
     assert.match(t, /Пересылка включена/); assert.match(t, /последняя проверка в 03:01/); assert.match(t, /записей в ленте: 8, из них живых игроков: 2/); assert.match(t, /живых 1, ботов 2/); assert.match(t, /живые от x25, боты от x50/);
     Date.now = () => T + 30 * 60e3; n = net({ on: false }); await say(worker, env, KEY.stat); t = n.said()[0].text;
     assert.match(t, /отключена/); assert.match(t, /не отвечает/);
+    await watch(env, { site: {} }); // сайт лежит: проверка не засчитана, но и не упала
+    assert.equal((await (await health(env)).json()).n, 8);
   } finally { Date.now = real; }
-  await watch(env, { site: {} }); // сайт лежит: проверка не засчитана, но и не упала
-  assert.equal((await (await health(env)).json()).n, 8);
 });
 
 const at = (s) => Date.parse(s + "+03:00");

@@ -6,10 +6,10 @@ const MSK = 3 * 3600e3, MIN = 60e3, DAY = 86400e3;
 
 export const KEY = {
   on: "🟢 Включить пересылку", off: "🔴 Отключить пересылку", stat: "📊 Статус", lim: "⚙️ Пороги",
-  pay: "💸 Выплата", promo: "🎟 Промокод", raf: "🎁 Розыгрыш",
+  calc: "🧮 Калькулятор", pay: "💸 Выплата", promo: "🎟 Промокод", raf: "🎁 Розыгрыш",
 };
 const KEYBOARD = {
-  keyboard: [[KEY.on], [KEY.off], [KEY.stat, KEY.lim], [KEY.pay, KEY.promo, KEY.raf]].map((r) => r.map((text) => ({ text }))),
+  keyboard: [[KEY.on], [KEY.off], [KEY.stat, KEY.lim], [KEY.calc, KEY.pay], [KEY.promo, KEY.raf]].map((r) => r.map((text) => ({ text }))),
   resize_keyboard: true, is_persistent: true,
 };
 
@@ -115,8 +115,57 @@ export function parsePromo(text) {
   return code && what && what.length <= 40 ? { t: "promo", code, what, cond: cond.slice(0, 3).map((x) => x.slice(0, 60)) } : null;
 }
 
+// ── Калькулятор выплат: просмотры сообщением → кнопка категории → сумма.
+// Расценки владельца (24.12.2026), $ за 1000 просмотров. key уходит в кнопки, у существующих категорий его не менять.
+export const RATES = [
+  { key: "game", name: "Геймплей в WinDrop", usd: 3.5 },
+  { key: "gift", name: "Подарки Telegram", usd: 1 },
+  { key: "chat", name: "Переписки", usd: 1 },
+  { key: "cs2", name: "CS2", usd: 1 },
+  { key: "ai", name: "ИИ-ролики", usd: 0.6 },
+  { key: "strm", name: "Нарезки стримеров", usd: 0.3 },
+  { key: "film", name: "Нарезки фильмов и сериалов", usd: 0.2 },
+];
+const MIN_VIEWS = 6000; // порог из условий выплат
+// «9400», «9 400», «9.4к», «1,2 млн», «9400 просмотров» → число; 0 — похоже на число, но непонятно; null — не про просмотры
+export function parseViews(text) {
+  const [, num, unit] = String(text).trim().match(/^(?:просм\S*\s+)?(\d[\d\s.,]*?)\s*(к|k|тыс\.?|м|m|млн\.?)?\s*(?:просм\S*|views?)?$/i) || [];
+  if (!num) return null;
+  const s = num.replace(/\s+/g, " "), k = !unit ? 1 : /^[кkт]/i.test(unit) ? 1e3 : 1e6;
+  const n = unit
+    ? /^\d+(?:[.,]\d+)?$/.test(s) ? Math.round(parseFloat(s.replace(",", ".")) * k) : 0
+    : /^\d+$|^\d{1,3}(?:([ .,])\d{3})(?:\1\d{3})*$/.test(s) ? Number(s.replace(/\D/g, "")) : 0;
+  return n <= 1e9 ? n : 0;
+}
+// Считаем в центах и целыми числами: 9437 × 3.5 $ / 1000 = 33.03 $
+export const payCents = (views, usd) => Math.round((views * Math.round(usd * 100)) / 1000);
+const money = (cents) => String(cents / 100);
+// Курс сайта: он показывает верхнюю ставку в рублях (earn.top_rub), в долларах мы её знаем. Не ответил или странное число — считаем без рублей.
+async function siteRub() {
+  try {
+    const r = await fetch(`${SITE}/api/bonuses`, { ...UA, signal: AbortSignal.timeout(3000) });
+    const x = (await r.json()).earn.top_rub / Math.max(...RATES.map((c) => c.usd));
+    return x > 50 && x < 200 ? x : null;
+  } catch { return null; }
+}
+const many = (n) => (n % 10 === 1 && n % 100 !== 11 ? "просмотр" : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? "просмотра" : "просмотров");
+function calcCard(views, key, rub) {
+  const c = RATES.find((x) => x.key === key), v = `${fmt(views)} ${many(views)}`, cents = c && payCents(views, c.usd);
+  return {
+    parse_mode: "HTML",
+    text: !c ? `🧮 ${v}\n\nКакая категория?` : [
+      `🧮 <b>${c.name}</b>, ${v}`, "",
+      `Выплата: <code>${money(cents)}</code> $${rub ? ` ≈ ${fmt(Math.round((cents / 100) * rub))} ₽` : ""}`,
+      `Ставка: ${c.usd} $ за 1 000 просмотров`,
+      ...(views < MIN_VIEWS ? ["", `⚠️ Меньше ${fmt(MIN_VIEWS)} просмотров, по условиям не платим`] : []),
+    ].join("\n"),
+    reply_markup: { inline_keyboard: RATES.map((x) => [{ text: `${x.key === key ? "✅ " : ""}${x.name} · ${fmt(money(payCents(views, x.usd)))} $`, callback_data: `calc:${views}:${x.key}` }]) },
+  };
+}
+
 // ── Личка владельца
 const HELP = {
+  calc: "Напиши просмотры числом, потом выбери категорию кнопкой:\n\n9400, 9 400, 9.4к или 1.2 млн\n\nКнопку «🧮 Калькулятор» каждый раз нажимать не надо, хватит числа.",
   pay: "Напиши одной строкой ник, сумму и просмотры:\n\n@ник 817 ₽ 9400 просмотров",
   promo: "Напиши одной строкой код, что он даёт, а дальше условия через запятую:\n\nNY2027 50 ₽ на баланс, до 2 января, первым 100\n\nСначала заведи код на сайте: проверить его я не могу.",
 };
@@ -151,7 +200,7 @@ export async function ownerChat(m, text, cmd, env, tg) {
     const st = await readForward(env);
     return say("Сюда приходят готовые посты для канала WinDrop. Перешли пост в канал и нажми под ним «✅ Опубликовал».\n\n" +
       "🔁 Другой текст — заменю заголовок и подпись\n📱 Сторис — та же карточка для истории\n" +
-      "💸 Выплата, 🎟 Промокод, 🎁 Розыгрыш — сделаю пост по кнопке\n📊 Статус, ⚙️ Пороги — что происходит и с какого икса слать\n\n" +
+      "🧮 Калькулятор — напиши просмотры и выбери категорию, посчитаю выплату\n💸 Выплата, 🎟 Промокод, 🎁 Розыгрыш — сделаю пост по кнопке\n📊 Статус, ⚙️ Пороги — что происходит и с какого икса слать\n\n" +
       "О розыгрышах и новых кейсах напишу сам.\n\n" +
       (!st ? "⚠️ Не смог узнать состояние пересылки, GitHub не ответил." : st.on ? "Сейчас пересылка включена 🟢" : "Сейчас пересылка отключена 🔴"));
   }
@@ -165,6 +214,7 @@ export async function ownerChat(m, text, cmd, env, tg) {
   if (text === KEY.stat) return say(await statusText(env));
   if (text === KEY.lim) { const menu = limitsMenu(await settings(env)); return say(menu.text, menu.reply_markup); }
   if (text === KEY.raf) return say("🎁 Какой розыгрыш?", { inline_keyboard: [[{ text: "Дневной", callback_data: "raf:day" }, { text: "Недельный", callback_data: "raf:week" }]] });
+  if (text === KEY.calc) return say(HELP.calc);
   if (text === KEY.pay || text === KEY.promo) {
     const k = text === KEY.pay ? "pay" : "promo";
     await store(env, "put", "await", { k, at: Date.now() });
@@ -172,11 +222,13 @@ export async function ownerChat(m, text, cmd, env, tg) {
   }
   if (m.photo && !text) return say("Скрин я прочитать не могу. " + HELP.pay);
   if (!text || text.startsWith("/")) return false;
+  const views = parseViews(text);
+  if (views) { await tg("sendMessage", { chat_id: m.chat.id, ...calcCard(views) }); return true; }
   // выплата или промокод: по слову в начале, по строке из панели или в ответ на подсказку после кнопки
   let kind = /^\s*выплат/i.test(text) || (/@[\w.]+/.test(text) && /просм/i.test(text)) ? "pay" : /^\s*промо/i.test(text) ? "promo" : null;
   if (!kind) {
     const w = await store(env, "get", "await");
-    if (!w || Date.now() - w.at > 10 * MIN) return false;
+    if (!w || Date.now() - w.at > 10 * MIN) return views === 0 ? say("Не понял число. " + HELP.calc) : false;
     kind = w.k;
   }
   const spec = kind === "pay" ? parsePay(text) : parsePromo(text);
@@ -187,8 +239,8 @@ export async function ownerChat(m, text, cmd, env, tg) {
   return say(kind === "pay" ? `💸 Делаю пост: ${spec.nick}, ${fmt(spec.rub)} ₽, ${fmt(spec.views)} просмотров. Около минуты.` : `🎟 Делаю пост с кодом ${spec.code}. Около минуты.`);
 }
 
-// Нажатия кнопок в личке: p:<действие>:<id поста>:<id данных>, lim — пороги, raf — розыгрыш, fwd — старый вид отметки
-export const OWNER_DATA = /^(p|fwd|lim|raf):/;
+// Нажатия кнопок в личке: p:<действие>:<id поста>:<id данных>, lim — пороги, raf — розыгрыш, calc:<просмотры>:<категория>, fwd — старый вид отметки
+export const OWNER_DATA = /^(p|fwd|lim|raf|calc):/;
 export async function ownerButton(cq, env) {
   const tg = (method, body) => fetch(`https://api.telegram.org/bot${env.TG_BOT_TOKEN}/${method}`, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
@@ -207,6 +259,12 @@ export async function ownerButton(cq, env) {
     const menu = limitsMenu(cfg);
     await edit(menu.text, menu.reply_markup);
     return toast(a === "real" ? `Живые игроки: от x${x}` : x ? `Боты: от x${x}` : "Демо-посты выключены");
+  }
+  if (kind === "calc") {
+    const views = Number(a);
+    if (!(views > 0) || !RATES.some((c) => c.key === b)) return toast();
+    const [rub] = await Promise.all([siteRub(), toast()]);
+    return tg("editMessageText", { chat_id, message_id: pm.message_id, ...calcCard(views, b, rub) });
   }
   if (kind === "raf") {
     if (a !== "day" && a !== "week") return toast();

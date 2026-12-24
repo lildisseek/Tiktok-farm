@@ -123,7 +123,7 @@ export function parsePay(text) {
 // Сводка за неделю: «60 891 ₽ 627 000 просмотров». loose — ответ на напоминание, тогда хватит и двух чисел: «60 891, 627 000»
 export function parseSum(text, loose = false) {
   let s = String(text).replace(/[\n;/|]+|,\s/g, " | ").replace(/\s+/g, " "), rub, views;
-  if (/@\w|^\s*(?:выплата(?![а-яё])|промо)/i.test(s)) return null; // это выплата одному автору или промокод
+  if (/@|^\s*(?:выплата(?![а-яё])|промо)/i.test(s)) return null; // это выплата одному автору или промокод
   s = s.replace(new RegExp(`(${NUM})\\s*(к|k|тыс\\.?|млн\\.?)?\\s*(?:₽|руб[а-я]*|р(?![а-яё]))`, "i"), (_, x, k) => { rub = big(x, k); return " | "; });
   s = s.replace(new RegExp(`(${NUM})\\s*(к|k|тыс\\.?|млн\\.?)?\\s*(?:просм\\S*|views?)`, "i"), (_, x, k) => { views = big(x, k); return " | "; });
   if (loose) {

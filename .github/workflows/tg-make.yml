@@ -25,6 +25,9 @@ jobs:
             scripts
             config
             bot
+      - name: Для анимации сводки
+        if: github.event.client_payload.spec.t == 'sum'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends librsvg2-bin ffmpeg >/dev/null
       - run: pip install -q requests==2.32.5 pillow fonttools
       - run: python3 scripts/channel_make.py
         env:

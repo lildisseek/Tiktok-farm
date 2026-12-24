@@ -1,6 +1,6 @@
 """Посты и сторис для лички владельца по заданию бота (bot/windrop.js, событие tg_make).
 
-spec["t"]: win — занос из ленты сайта, pay — выплата за TikTok, promo — промокод, raf — розыгрыш, new — новинки сайта.
+spec["t"]: win — занос из ленты сайта, pay — выплата за TikTok, sum — сводка выплат за неделю, promo — промокод, raf — розыгрыш, new — новинки сайта.
 spec["v"] — номер варианта текста (кнопка «🔁 Другой текст»).
 Задание читаем из файла события, а не из env, и не печатаем: репозиторий публичный, промокод не должен попасть в журнал.
 
@@ -8,11 +8,11 @@ spec["v"] — номер варианта текста (кнопка «🔁 Др
 Строку не убирать: без неё пост выдаёт выигрыш бота за выигрыш живого человека.
 """
 import html, io, json, os, sys, tempfile, traceback, zlib
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 import requests
 from PIL import Image
-import channel_card, channel_post
+import channel_card, channel_clip, channel_post
 
 SITE = channel_post.SITE
 MSK = timezone(timedelta(hours=3))
@@ -123,6 +123,24 @@ def pay(s):
         "card": ("ВЫПЛАТА", "ЗА TIKTOK", s["nick"], num(s["views"]), views.upper(), "+" + r), "art": "/art/comic/stk-gold.webp", "story": True}
 
 
+# ── Сводка выплат за неделю: два числа присылает владелец, карточка — анимация из channel_clip
+def total(s, today=None):
+    week = ((today or datetime.now(MSK).date()) - date(2026, 12, 24)).days // 7  # каждую неделю следующий вариант текста
+    top = (site("/api/bonuses").get("earn") or {}).get("top_rub")
+    rate = f"платим до {rub(top)} за 1000 просмотров" if top else "платим за просмотры"
+    bot = '<a href="https://t.me/windrop_clips_bot">@windrop_clips_bot</a>'
+    r, views = rub(s["rub"]), many(s["views"], "просмотр", "просмотра", "просмотров")
+    return {"post": {
+        "title": pick([f"ВЫПЛАТИЛИ {r} ЗА НЕДЕЛЮ!", f"{r} АВТОРАМ ЗА НЕДЕЛЮ!", f"НЕДЕЛЯ В ЦИФРАХ: ВЫПЛАТИЛИ {r}!", f"ЕЩЁ {r} УШЛО АВТОРАМ РОЛИКОВ!"], week, s),
+        "lead": pick(["Столько за 7 дней заработали авторы роликов с WinDrop :moneybag:", "Всё это за 7 дней получили те, кто снимает ролики с WinDrop :moneybag:",
+                      "Считаем выплаты авторам роликов с WinDrop за последние 7 дней :moneybag:"], week, s),
+        "quote": f":dollar: <b>{r}</b> уже на балансах авторов<br>:fire: <b>{num(s['views'])}</b> {views} набрали оплаченные ролики",
+        "note": pick([f"Твой ролик может быть следующим: {rate}. Заявки принимает {bot} :rocket::fire:", f"Хочешь так же? Снимай ролик с WinDrop, {rate}. Заявки принимает {bot} :rocket:",
+                      f"Условия по кнопке «Заработать», {rate}. Заявки принимает {bot} :fire:"], week, s),
+        "game": "💸 Заработать", "path": "/earn"},
+        "card": ("ВЫПЛАТИЛИ", "ЗА НЕДЕЛЮ", "авторам роликов", num(s["views"]), views.upper(), r), "art": channel_clip.hero, "story": True, "clip": True}
+
+
 # ── Промокод: код и условия присылает владелец
 def promo(s):
     what, cond, n = s["what"], s.get("cond") or [], seed(s["code"], s["what"])
@@ -212,13 +230,13 @@ def new(s):
             "card": ("НОВЫЙ", "КЕЙС", c["name"], "ДО " + top, f"{k} {prizes}".upper(), "ЗА " + price), "art": c["image_url"], "story": True}
 
 
-KINDS = {"win": win, "pay": pay, "promo": promo, "raf": raf, "new": new}
+KINDS = {"win": win, "pay": pay, "sum": total, "promo": promo, "raf": raf, "new": new}
 
 
 def picture(made, draw=channel_card.card):
     url = made["art"]
     try:
-        art = Image.open(io.BytesIO(fetch(url).content))
+        art = url() if callable(url) else Image.open(io.BytesIO(fetch(url).content))
         art.load()
     except Exception as e:
         print("::warning::нет картинки", url, type(e).__name__)
@@ -247,7 +265,7 @@ def run(job):
                              {"photo": ("story.png", picture(made, channel_card.story))})
         size = max(((p["width"], p["height"]) for p in m.get("photo") or []), default="")
         return print("сторис:", spec["t"], m.get("message_id"), size)
-    post, image = made["post"], picture(made)
+    post, image = made["post"], channel_clip.clip(made["card"]) if made.get("clip") else picture(made)
     if act == "alt":
         channel_post.edit_post(post, image, chat, job["mid"])
         channel_post.mark(post, chat, job["mid"], pid, made["story"], ctl=job.get("ctl"))
@@ -269,7 +287,7 @@ def main():
         print(f"::error::{job['spec'].get('t')}: {type(e).__name__}")
         if job["spec"].get("t") != "promo":
             traceback.print_exc()
-        if job["spec"].get("t") in ("pay", "promo") or job["spec"].get("ask") or job.get("act") != "new":  # владелец ждёт ответа
+        if job["spec"].get("t") in ("pay", "sum", "promo") or job["spec"].get("ask") or job.get("act") != "new":  # владелец ждёт ответа
             channel_post.api("sendMessage", {"chat_id": channel_post.owner_id(), "text": f"❌ Не получилось ({type(e).__name__}). Попробуй ещё раз."})
         return 1
 

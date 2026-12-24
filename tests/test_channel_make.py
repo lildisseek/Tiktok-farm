@@ -1,5 +1,5 @@
 import contextlib, io, json, re, sys, unittest
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
@@ -75,6 +75,24 @@ class Make(unittest.TestCase):
         h, made = self.html(PAY)
         self.assertIn("@bablobizon", h); self.assertIn("<b>9 400</b> просмотров — <b>817 ₽</b>", h); self.assertIn("go-earn", h)
         self.assertEqual(made["card"][2:], ("@bablobizon", "9 400", "ПРОСМОТРОВ", "+817 ₽"))
+
+    def test_week_total(self):
+        spec = {"t": "sum", "rub": 60891, "views": 627001}
+        h, made = self.html(spec)
+        self.assertIn("<b>60 891 ₽</b>", h); self.assertIn("<b>627 001</b> просмотр набрали", h); self.assertIn("до 305 ₽ за 1000 просмотров", h); self.assertIn("go-earn", h)
+        titles = [cm.total(spec, date(2026, 12, 24) + timedelta(7 * i))["post"]["title"] for i in range(4)]
+        self.assertEqual(len(set(titles)), 4)  # каждую неделю другой заголовок
+        self.assertEqual(titles[0], "ВЫПЛАТИЛИ 60 891 ₽ ЗА НЕДЕЛЮ!")
+        mp4 = b"\0\0\0 ftypisom"
+        with mock.patch.object(cm.channel_clip, "clip", return_value=mp4) as c:
+            for act, methods in (("new", ["sendRichMessage", "sendMessage"]), ("alt", ["editMessageText", "editMessageText"])):
+                calls, _ = self.go({"act": act, "spec": spec, "mid": 7, "ctl": 8})
+                self.assertEqual([x.args[0] for x in calls], methods)
+                self.assertIn('"type": "animation"', calls[0].args[1]["rich_message"]); self.assertIn("tg://video?id=card", calls[0].args[1]["rich_message"])
+                self.assertEqual(calls[0].args[2]["card"], ("card.mp4", mp4))
+        self.assertEqual(c.call_args.args[0], made["card"])
+        with mock.patch.object(cm.channel_clip, "hero", return_value=Image.new("RGB", (60, 60), "red")):
+            calls, _ = self.go({"act": "story", "spec": spec}); self.assertEqual(calls[0].args[0], "sendPhoto")
 
     def test_promo_is_escaped_and_not_logged(self):
         h, _ = self.html(PROMO)

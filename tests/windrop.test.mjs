@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import worker from "../bot/worker.js";
-import { KEY, parsePay, parsePromo, watchWins, schedule, health } from "../bot/windrop.js";
+import { KEY, parsePay, parsePromo, parseSum, watchWins, schedule, health } from "../bot/windrop.js";
 import { makeEnv, net, say, press } from "./fake.mjs";
 
 test("/start: все кнопки и состояние; чужому и группе — ничего", async () => {
@@ -124,4 +124,44 @@ test("другой текст и сторис", async () => {
   n = net(); await press(worker, env, "p:sto:15:r"); assert.equal(n.jobs()[0].client_payload.act, "story");
   n = net(); await press(worker, env, "p:sto:15:b"); assert.equal(n.jobs().length, 0); assert.match(n.tg("answerCallbackQuery")[0].text, /демо/);
   n = net(); await press(worker, env, "p:alt:15:gone"); assert.equal(n.jobs().length, 0); assert.match(n.tg("answerCallbackQuery")[0].text, /не храню/);
+});
+
+test("разбор сводки за неделю", () => {
+  const want = { t: "sum", rub: 60891, views: 627000 };
+  for (const t of ["60 891 ₽ 627 000 просмотров", "60891₽, 627000 просм.", "Выплатили 60 891 руб за 627к просмотров", "627 000 просмотров\n60 891 ₽", "за неделю 60 891 ₽ и 0.627 млн просмотров"]) assert.deepEqual(parseSum(t), want, t);
+  for (const t of ["60 891, 627 000", "60891 627000", "60 891\n627 000", "60 891 ₽ 627 000"]) { assert.deepEqual(parseSum(t, true), want, t); assert.equal(parseSum(t), null, t); }
+  for (const t of ["9400", "60 891 ₽", "60 891 627 000", "выплата 817 ₽ 9400 просмотров", "@ник 817 ₽ 9400 просмотров", "@bablobizon 817 ₽ 9400 просмотров", "промокод NY 50 ₽ 100 просмотров", "0 ₽ 5 просмотров", "привет"]) assert.equal(parseSum(t, true), null, t);
+});
+const thu = async (env, when, o) => { const n = net(o); await schedule(at(when), env); return n; };
+test("четверг, 18:00: одно напоминание с закрепом, даже при выключенной пересылке", async () => {
+  const env = makeEnv();
+  for (const t of ["2026-12-30T18:00", "2026-12-31T17:59", "2026-12-31T18:20"]) assert.equal((await thu(env, t)).said().length, 0, t);
+  let n = await thu(env, "2026-12-31T18:01", { on: false });
+  assert.match(n.said()[0].text, /^📌 Посчитайте, сколько вы выплатили за эту неделю/); assert.equal(n.said()[0].chat_id, "42");
+  assert.deepEqual(n.tg("pinChatMessage"), [{ chat_id: "42", message_id: 1 }]);
+  assert.equal((await thu(env, "2026-12-31T18:02")).said().length, 0);
+  n = await thu(env, "2027-01-07T18:00"); assert.equal(n.said().length, 1); assert.equal(n.tg("unpinChatMessage").length, 1); // на прошлое так и не ответили
+});
+test("сводку уже сделали в этот четверг — не напоминаем", async () => {
+  const env = makeEnv(); env.STORE.m.set("done", "2026-12-31"); assert.equal((await thu(env, "2026-12-31T18:00")).said().length, 0);
+});
+test("ответ на напоминание: пост, закреп снят; дальше числа снова идут в калькулятор", async () => {
+  const env = makeEnv(); await thu(env, "2026-12-31T18:00");
+  let n = net(); await say(worker, env, "9400"); assert.match(n.said()[0].text, /🧮/); assert.equal(n.jobs().length, 0);
+  n = net(); await say(worker, env, "72 400", { reply_to_message: { message_id: 1 } }); assert.match(n.said()[0].text, /Нужны два числа/); assert.equal(n.jobs().length, 0);
+  n = net(); await say(worker, env, null, { photo: [{ file_id: "x" }] }); assert.match(n.said()[0].text, /Для сводки пришли сумму и просмотры/);
+  n = net(); await say(worker, env, "60 891, 627 000");
+  assert.deepEqual(n.jobs().map((j) => j.client_payload.spec), [{ t: "sum", rub: 60891, views: 627000 }]);
+  assert.equal(n.tg("unpinChatMessage").length, 1); assert.match(n.said()[0].text, /60 891 ₽, 627 000 просмотров/); assert.doesNotMatch(n.said()[0].text, /⚠️/);
+  n = net(); await say(worker, env, "60 891, 627 000"); assert.equal(n.jobs().length, 0);
+});
+test("сводка без напоминания: полной строкой; /week присылает напоминание сразу; чужому — ничего", async () => {
+  const env = makeEnv(); let n = net(); await say(worker, env, "60 891 ₽ 627 000 просмотров"); assert.equal(n.jobs()[0].client_payload.spec.t, "sum"); assert.equal(n.tg("unpinChatMessage").length, 0);
+  n = net(); await say(worker, env, "/week"); assert.equal(n.tg("pinChatMessage").length, 1);
+  n = net(); await say(worker, env, "/week", { id: 7 }); await say(worker, env, "60 891 ₽ 627 000 просмотров", { id: 7 }); assert.equal(n.tg("pinChatMessage").length + n.jobs().length, 0);
+});
+test("после кнопки «Выплата» строка без ника — не сводка; сумма выше верхней ставки — предупреждение", async () => {
+  const env = makeEnv(); let n = net(); await say(worker, env, KEY.pay); await say(worker, env, "817 ₽ 9400 просмотров");
+  assert.equal(n.jobs().length, 0); assert.match(n.said()[1].text, /Не разобрал выплату/);
+  const e2 = makeEnv(); e2.STORE.m.set("fx", { x: 86, at: Date.now() }); n = net(); await say(worker, e2, "627 000 ₽ 60 891 просмотров"); assert.match(n.said()[0].text, /⚠️ Выходит 10 297 ₽/); assert.equal(n.jobs().length, 1);
 });

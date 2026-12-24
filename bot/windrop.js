@@ -120,6 +120,20 @@ export function parsePay(text) {
   views ??= left.shift();
   return nick && rub > 0 && rub <= 5e6 && views > 0 && views <= 1e9 ? { t: "pay", nick, rub, views } : null;
 }
+// Сводка за неделю: «60 891 ₽ 627 000 просмотров». loose — ответ на напоминание, тогда хватит и двух чисел: «60 891, 627 000»
+export function parseSum(text, loose = false) {
+  let s = String(text).replace(/[\n;/|]+|,\s/g, " | ").replace(/\s+/g, " "), rub, views;
+  if (/@\w|^\s*(?:выплата(?![а-яё])|промо)/i.test(s)) return null; // это выплата одному автору или промокод
+  s = s.replace(new RegExp(`(${NUM})\\s*(к|k|тыс\\.?|млн\\.?)?\\s*(?:₽|руб[а-я]*|р(?![а-яё]))`, "i"), (_, x, k) => { rub = big(x, k); return " | "; });
+  s = s.replace(new RegExp(`(${NUM})\\s*(к|k|тыс\\.?|млн\\.?)?\\s*(?:просм\\S*|views?)`, "i"), (_, x, k) => { views = big(x, k); return " | "; });
+  if (loose) {
+    const left = [...s.matchAll(new RegExp(`(${NUM})\\s*(к|k|тыс|млн)?(?![а-яёa-z])`, "gi"))].map(([, x, k]) => big(x, k));
+    rub ??= left.shift();
+    views ??= left.shift();
+  }
+  return rub > 0 && rub <= 1e9 && views > 0 && views <= 1e11 ? { t: "sum", rub, views } : null;
+}
+const big = (x, k = "") => Math.round(parseFloat(x.replace(/ /g, "").replace(",", ".")) * (/^млн/i.test(k) ? 1e6 : k ? 1e3 : 1));
 // «промокод NY2027 50 ₽ на баланс, до 2 января, первым 100»
 export function parsePromo(text) {
   const s = String(text).replace(/^\s*промо[а-я]*\s*:?\s*/i, "").trim();
@@ -195,6 +209,37 @@ function calcCard(views, key, rub, off = 0) {
   };
 }
 
+// ── Сводка выплат: по четвергам бот напоминает и закрепляет сообщение, владелец присылает два числа, выходит пост.
+// ask = {mid} — закреплённое напоминание, на которое ещё не ответили; done — день последней сводки
+const SUM = "сумму и просмотры одной строкой:\n\n60 891 ₽ 627 000 просмотров";
+const mskDay = (t) => new Date(t + MSK).toISOString().slice(0, 10);
+async function remindSum(env, tg) {
+  const chat_id = env.OWNER_ID, old = await store(env, "get", "ask");
+  const r = await tg("sendMessage", { chat_id, text: `📌 Посчитайте, сколько вы выплатили за эту неделю\n\nПришлите ${SUM}\n\nЯ сделаю пост и сниму закреп.` });
+  const mid = r?.result?.message_id;
+  if (!mid) return false;
+  if (old) await tg("unpinChatMessage", { chat_id, message_id: old.mid });
+  await store(env, "put", "ask", { mid });
+  await tg("pinChatMessage", { chat_id, message_id: mid });
+  return true;
+}
+async function makeSum(env, tg, spec, ask) {
+  const r = await make(env, spec);
+  if (!r.ok) return `❌ GitHub не принял задание (${r.status}). Отправь ещё раз.`;
+  await store(env, "put", "done", mskDay(Date.now()));
+  if (ask) {
+    await tg("unpinChatMessage", { chat_id: env.OWNER_ID, message_id: ask.mid });
+    await store(env, "del", "ask");
+  }
+  // суммы перепутаны или лишний ноль: средняя выплата не бывает выше верхней ставки
+  const per = (spec.rub / spec.views) * 1000, fx = await rubRate(env), top = fx && fx * Math.max(...RATES.map((c) => c.usd));
+  return `📅 Делаю сводку: ${fmt(spec.rub)} ₽, ${fmt(spec.views)} ${many(spec.views)}. Минуты две: рисую анимацию.` +
+    (top && per > top * 1.1 ? `\n\n⚠️ Выходит ${fmt(Math.round(per))} ₽ за 1 000 просмотров, это больше верхней ставки. Если опечатка, пришли строку заново.` : "");
+}
+const caller = (env) => (method, body) => fetch(`https://api.telegram.org/bot${env.TG_BOT_TOKEN}/${method}`, {
+  method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+}).then((r) => r.json()).catch(() => ({}));
+
 // ── Личка владельца
 const HELP = {
   calc: "Напиши просмотры числом, потом выбери категорию кнопкой:\n\n9400, 9 400, 9.4к или 1.2 млн\n\nКнопку «🧮 Калькулятор» каждый раз нажимать не надо, хватит числа.",
@@ -233,7 +278,7 @@ export async function ownerChat(m, text, cmd, env, tg) {
     return say("Сюда приходят готовые посты для канала WinDrop. Перешли пост в канал и нажми под ним «✅ Опубликовал».\n\n" +
       "🔁 Другой текст — заменю заголовок и подпись\n📱 Сторис — та же карточка для истории\n" +
       "🧮 Калькулятор — напиши просмотры и выбери категорию, посчитаю выплату\n💸 Выплата, 🎟 Промокод, 🎁 Розыгрыш — сделаю пост по кнопке\n📊 Статус, ⚙️ Пороги — что происходит и с какого икса слать\n\n" +
-      "О розыгрышах и новых кейсах напишу сам.\n\n" +
+      "О розыгрышах и новых кейсах напишу сам. По четвергам в 18:00 напомню про сводку выплат: пришлёшь сумму и просмотры, сделаю пост.\n\n" +
       (!st ? "⚠️ Не смог узнать состояние пересылки, GitHub не ответил." : st.on ? "Сейчас пересылка включена 🟢" : "Сейчас пересылка отключена 🔴"));
   }
   if (text === KEY.on || text === KEY.off) {
@@ -252,16 +297,23 @@ export async function ownerChat(m, text, cmd, env, tg) {
     await store(env, "put", "await", { k, at: Date.now() });
     return say(HELP[k]);
   }
-  if (m.photo && !text) return say("Скрин я прочитать не могу. " + HELP.pay);
+  if (cmd === "/week") return (await remindSum(env, caller(env))) || say("❌ Не смог отправить напоминание, попробуй ещё раз.");
+  const ask = await store(env, "get", "ask"), answer = Boolean(ask) && m.reply_to_message?.message_id === ask.mid;
+  if (m.photo && !text) return say("Скрин я прочитать не могу. " + (ask ? `Для сводки пришли ${SUM}` : HELP.pay));
   if (!text || text.startsWith("/")) return false;
+  const wait = await store(env, "get", "await"), waiting = Boolean(wait) && Date.now() - wait.at < 10 * MIN;
+  if (answer || !waiting) {
+    const sum = parseSum(text, Boolean(ask));
+    if (sum) return say(await makeSum(env, caller(env), sum, ask));
+    if (answer) return say(`Нужны два числа. Пришли ${SUM}`);
+  }
   const views = parseViews(text);
   if (views) { await tg("sendMessage", { chat_id: m.chat.id, ...calcCard(views, null, await rubRate(env)) }); return true; }
   // выплата или промокод: по слову в начале, по строке из панели или в ответ на подсказку после кнопки
   let kind = /^\s*выплат/i.test(text) || (/@[\w.]+/.test(text) && /просм/i.test(text)) ? "pay" : /^\s*промо/i.test(text) ? "promo" : null;
   if (!kind) {
-    const w = await store(env, "get", "await");
-    if (!w || Date.now() - w.at > 10 * MIN) return views === 0 ? say("Не понял число. " + HELP.calc) : false;
-    kind = w.k;
+    if (!waiting) return views === 0 ? say("Не понял число. " + HELP.calc) : false;
+    kind = wait.k;
   }
   const spec = kind === "pay" ? parsePay(text) : parsePromo(text);
   if (!spec) return say(`Не разобрал ${kind === "pay" ? "выплату" : "промокод"}. ${HELP[kind]}`);
@@ -274,9 +326,7 @@ export async function ownerChat(m, text, cmd, env, tg) {
 // Нажатия кнопок в личке: p:<действие>:<id поста>:<id данных>, lim — пороги, raf — розыгрыш, calc:<просмотры>:<категория>:<скидки>, fwd — старый вид отметки
 export const OWNER_DATA = /^(p|fwd|lim|raf|calc):/;
 export async function ownerButton(cq, env) {
-  const tg = (method, body) => fetch(`https://api.telegram.org/bot${env.TG_BOT_TOKEN}/${method}`, {
-    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
-  }).then((r) => r.json()).catch(() => ({}));
+  const tg = caller(env);
   const toast = (text, show_alert = false) => tg("answerCallbackQuery", { callback_query_id: cq.id, ...(text ? { text, show_alert } : {}) });
   const pm = cq.message, [kind, a, b, pid] = String(cq.data).split(":");
   if (!isOwner(pm?.chat, cq.from, env)) return toast();
@@ -321,7 +371,7 @@ export async function ownerButton(cq, env) {
   const next = a === "alt" ? { ...spec, v: (spec.v || 0) + 1 } : spec;
   if (a === "alt") await store(env, "put", `post:${pid}`, next);
   const r = await dispatch(env, "tg_make", { act: a === "alt" ? "alt" : "story", pid, spec: next, mid, ctl: pm.message_id });
-  return r.ok ? toast(a === "alt" ? "Меняю текст, полминуты" : "Рисую картинку, полминуты") : toast("GitHub не ответил, нажми ещё раз.", true);
+  return r.ok ? toast(a !== "alt" ? "Рисую картинку, полминуты" : spec.t === "sum" ? "Меняю текст, минуты две" : "Меняю текст, полминуты") : toast("GitHub не ответил, нажми ещё раз.", true);
 }
 
 // ── Лента выигрышей сайта: каждую минуту берём свою минуту по полю at.
@@ -357,12 +407,16 @@ export async function watchWins(start, env, { step = 8000, span = 76000, now = D
 }
 
 // ── Расписание (МСК): дневной розыгрыш в 12:00 и за три часа до итогов, недельный — в понедельник в 13:00 и в воскресенье в 15:00;
-// новые кейсы и игры — каждые полчаса. Запас 15 минут на случай, если Cloudflare пропустит минуту.
+// новые кейсы и игры — каждые полчаса; напоминание о сводке — в четверг в 18:00, при выключенной пересылке тоже.
+// Запас 15 минут на случай, если Cloudflare пропустит минуту.
 export async function schedule(start, env) {
   const d = new Date(start + MSK), h = d.getUTCHours(), m = d.getUTCMinutes(), dow = d.getUTCDay(), day = d.toISOString().slice(0, 10);
   const due = m >= 15 ? [] : [
     [h === 12, "day", "new"], [h === 21, "day", "last"], [h === 13 && dow === 1, "week", "new"], [h === 15 && dow === 0, "week", "last"],
   ].filter(([yes]) => yes);
+  if (dow === 4 && h === 18 && m < 15 && (await store(env, "get", "done")) !== day && (await store(env, "once", `sum:${day}`))) {
+    if (!(await remindSum(env, caller(env)))) await store(env, "del", `once:sum:${day}`);
+  }
   const fresh = m % 30 === 5;
   if ((!due.length && !fresh)) return;
   const on = (await readForward(env))?.on;

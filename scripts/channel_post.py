@@ -46,7 +46,7 @@ def button(text, url, style=None):
     return f'<tg-button type="url" url="{html.escape(url)}"{s}>{html.escape(text)}</tg-button>'
 
 
-def build(p):
+def build(p, clip=False):
     if not re.fullmatch(r"/[a-z0-9-]+(/[a-z0-9-]+)?", p["path"]):
         raise ValueError(f"path: {p['path']}")
     # раздел в мини-приложении: /case/cs-major → go-case__cs-major (так устроены ссылки самого канала)
@@ -56,36 +56,46 @@ def build(p):
     note = f"<p>{p['note']}</p>" if p.get("note") else ""
     play = button("🚀 Играть", BOT + "?start=post", "success")
     where = button(p["game"], BOT + "?startapp=" + app, "primary")
+    card = '<video src="tg://video?id=card"></video>' if clip else '<img src="tg://photo?id=card"/>'
     return (
-        '<img src="tg://photo?id=card"/>'
+        f"{card}"
         f"<p><b>{p['title']}</b></p>{lead}<blockquote>{p['quote']}</blockquote>{note}"
         f"<tg-button-row>{play}{where}</tg-button-row>"
         f"<tg-button-row>{button('🛡 Играть на сайте', SITE + '/?go=' + p['path'])}</tg-button-row>"
     )
 
 
-def rich(post):
-    return json.dumps({"html": build(post), "skip_entity_detection": True,
-                       "media": [{"id": "card", "media": {"type": "photo", "media": "attach://card"}}]}, ensure_ascii=False)
+def is_clip(card):
+    return card[4:8] == b"ftyp"  # mp4 без звука: Телеграм сам крутит его по кругу
+
+
+def rich(post, clip=False):
+    return json.dumps({"html": build(post, clip), "skip_entity_detection": True,
+                       "media": [{"id": "card", "media": {"type": "animation" if clip else "photo", "media": "attach://card"}}]}, ensure_ascii=False)
+
+
+def upload(card):
+    return {"card": ("card.mp4" if is_clip(card) else "card.png", card)}
 
 
 def report(post, m):
     """В журнал: дошли ли картинка, кнопки и фирменные эмодзи. Текст поста не печатаем: журнал публичный."""
     want, got = build(post).count("<tg-emoji"), json.dumps(m).count('"custom_emoji_id"')
-    kinds = re.findall(r'"type": "(photo|buttons|blockquote)"', json.dumps(m))
+    kinds = re.findall(r'"type": "(photo|animation|video|buttons|blockquote)"', json.dumps(m))
     print(f"  пост {m.get('message_id')}: {', '.join(kinds) or list(m)}; фирменные эмодзи {got} из {want}")
     if got < want:
         print("::warning::Телеграм не принял фирменные эмодзи: нужен Premium у владельца бота")
 
 
-def send_post(post, image, chat):
-    m = api("sendRichMessage", {"chat_id": chat, "rich_message": rich(post)}, {"card": ("card.png", image)})
+def send_post(post, card, chat):
+    """card — картинка или mp4 (байты)."""
+    m = api("sendRichMessage", {"chat_id": chat, "rich_message": rich(post, is_clip(card))}, upload(card))
     report(post, m)
     return m.get("message_id")
 
 
-def edit_post(post, image, chat, mid):
-    report(post, api("editMessageText", {"chat_id": chat, "message_id": mid, "rich_message": rich(post)}, {"card": ("card.png", image)}))
+def edit_post(post, card, chat, mid):
+    report(post, api("editMessageText", {"chat_id": chat, "message_id": mid, "rich_message": rich(post, is_clip(card))}, upload(card)))
 
 
 def mark(post, chat, mid, pid=None, story=False, ctl=None):

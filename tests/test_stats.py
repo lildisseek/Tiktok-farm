@@ -107,10 +107,11 @@ class Accounts(unittest.TestCase):
         def z(path, api_key="", **p):
             keys.append((p["accountId"], api_key))
             return {"metrics": {}} if p.get("metricType") else {"metrics": {"follower_count": {"total": 3}, "likes_count": {"total": 64}, "video_count": {"total": 2}}}
-        self.assertEqual([x["name"] for x in self.get(zernio=z)], ["SHM_PROJECT", "Mogg City", "8BitAnim"])
-        ids = {v["id"]: k for k, v in st.tt_accounts.accounts().items()}
-        self.assertEqual({(ids[i], k) for i, k in keys}, {("town", "k1"), ("bit8", "k2")})      # у каждого аккаунта свой ключ Zernio
-        a, b, _ = self.get()
+        cfg = st.tt_accounts.accounts()
+        self.assertEqual([x["name"] for x in self.get(zernio=z)], [a["name"] for a in cfg.values()])
+        ids = {v["id"]: k for k, v in cfg.items()}
+        self.assertEqual({(ids[i], k) for i, k in keys}, {(k, "k2" if a.get("key") else "k1") for k, a in cfg.items() if k != "main"})      # у каждого аккаунта свой ключ Zernio
+        a, b, *_ = self.get()
         self.assertEqual((a["name"], a["url"], a["followers"]), ("SHM_PROJECT", "https://www.tiktok.com/@shm_project", 5))
         self.assertEqual((b["name"], b["url"], b["followers"], b["likes"], b["videos"]), ("Mogg City", "https://www.tiktok.com/@mogglox", 3, 64, 2))
         self.assertEqual(b["before"]["followers"], 1)

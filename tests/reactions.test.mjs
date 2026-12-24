@@ -137,13 +137,20 @@ test("баннер включён только один: второй выклю
   assert.match((await press("pn:b:121:0110")).text, /старый баннер в середине/);
 });
 test("аккаунт меняется кнопкой по кругу вместе с хештегом и пометками и уходит в публикацию", async () => {
-  let r = await press(btn((await panel()).kb, /Аккаунт: Mogg City/).callback_data);
-  assert.match(r.text, /Выйдет в <b>8BitAnim<\/b>.*Хештег #8BitStories, без #WinDrop/s);
-  assert.equal((await press(btn(r.kb, /Опубликовать/).callback_data)).sent[0].client_payload.account, "bit8");
-  r = await press(btn(r.kb, /Аккаунт/).callback_data);
-  assert.match(r.text, /Выйдет в <b>SHM_PROJECT<\/b>.*с пометкой «создано ИИ»\. Хештеги #shm_project #WinDrop/s);
-  r = await press(btn(r.kb, /Аккаунт/).callback_data);
+  const cfg = Object.entries(JSON.parse(readFileSync(new URL("../config/tiktok-accounts.json", import.meta.url), "utf8"))).filter(([, v]) => v.username);
+  let r = await panel();
+  assert.ok(btn(r.kb, /Аккаунт: Mogg City/));
+  for (let i = 1; i <= cfg.length; i++) {
+    r = await press(btn(r.kb, /Аккаунт/).callback_data);
+    const [key, a] = cfg[(cfg.findIndex(([k]) => k === "town") + i) % cfg.length], tag = "#" + (a.tag || a.username);
+    assert.ok(r.text.includes(`Выйдет в <b>${a.name}</b>`), key);
+    assert.ok(r.text.includes(`${a.ai ? "с пометкой" : "без пометки"} «создано ИИ»`), key);
+    assert.ok(r.text.includes(a.clean ? `Хештег ${tag}, без #WinDrop` : `Хештеги ${tag} #WinDrop`), key);
+    assert.equal((await press(btn(r.kb, /Опубликовать/).callback_data)).sent[0].client_payload.account, key);
+  }
   assert.match(r.text, /Mogg City/);
+  const surv = cfg.find(([k]) => k === "surv");                  // «Дожить до утра»: свой аккаунт, как только в config появится ник
+  assert.ok((await panel({ card: { id: "surv_08", title: "Машина в метель", has_banner: false } })).text.includes(`<b>${surv ? surv[1].name : "SHM_PROJECT"}</b>`));
   const p = await panel({ card: { id: "tg_77", title: "Последний уровень", account: "bit8", has_banner: false } });
   assert.match(p.text, /8BitAnim/);
   assert.match((await panel({ card: { id: "bit8_x15", title: "Дракон", has_banner: false } })).text, /8BitAnim/);

@@ -1,4 +1,5 @@
 """Аккаунты TikTok фермы (config/tiktok-accounts.json): чья серия, какие хештеги, каким ключом Zernio публиковать."""
+import html
 import json
 import os
 import re
@@ -50,6 +51,18 @@ def retag(text: str, item_id: str = "", acc: str | None = None) -> str:
         seen.append(1)
         return m[0] if len(seen) == 1 else ""
     return re.sub(rf"[ \t]*#{re.escape(tag_of(me))}(?!\w)", once, text or "", flags=re.I)
+
+
+def card_line(item_id: str = "", acc: str | None = None) -> str:
+    """Строка карточки «Описания»: в какой аккаунт выйдет серия."""
+    a = account(item_id, acc)
+    return (f"👤 Аккаунт: <b>{html.escape(a['name'], quote=False)}</b> "
+            f"(<a href=\"https://www.tiktok.com/@{a['username']}\">{a['username']}</a>)")
+
+
+def recard(text: str, item_id: str = "", acc: str | None = None) -> str:
+    """Готовая карточка под свой аккаунт: и строка с аккаунтом, и хештеги."""
+    return re.sub(r"👤 Аккаунт: <b>.*?</a>\)", lambda _: card_line(item_id, acc), retag(text, item_id, acc))
 
 
 ZERNIO_KEYS = ("ZERNIO_API_KEY", "ZERNIO_API_KEY_2", "ZERNIO_API_KEY_3")

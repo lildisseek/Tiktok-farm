@@ -34,7 +34,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gdrive  # noqa: E402
 import tg  # noqa: E402
 import voice_stage  # noqa: E402
-from tt_accounts import account, account_key, accounts, retag, zernio_base, zernio_target  # noqa: E402,F401
+from tt_accounts import account, account_key, accounts, card_line, recard, retag, zernio_base, zernio_target  # noqa: E402,F401
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FONT = os.path.join(ROOT, "assets", "fonts", "Montserrat.ttf")

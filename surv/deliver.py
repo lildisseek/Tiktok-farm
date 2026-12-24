@@ -2,7 +2,7 @@
 python3 deliver.py show | drop 1 2 … | card 1 2 …"""
 import datetime as dt, json, os, shutil, subprocess, sys
 R, O, D = "/home/claude/tiktok-farm", "/home/claude/surv/out", dt.date.today().isoformat()
-TAG = "#дожитьдоутра #выживание #лайфхаки #shm_project"
+TAG = "#дожитьдоутра #выживание #лайфхаки"
 S = {
     1: ("Дом на дереве", "На земле холодно, и ночью по ней ходят. Поэтому строим наверху.", "На какой высоте ты бы уснул?"),
     2: ("Землянка", "Снаружи трещит мороз, а в двух метрах под снегом зимы нет.", "Сколько бы ты прожил в такой?"),

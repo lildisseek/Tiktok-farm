@@ -500,6 +500,9 @@ class Zernio(unittest.TestCase):
             self.assertEqual(vp.ensure_required_tags(ta.retag(card, "surv_08"), brand=False, item_id="surv_08"), "Снаружи метель.\nСохрани.\n\n#дожитьдоутра #выживание #лайфхаки")
             self.assertIn("#shm_project", ta.retag(card, acc="main"))
             self.assertNotIn("дожитьдоутра", ta.retag(card, acc="main"))
+            # карточка, присланная до подключения: строка с аккаунтом меняется вместе с хештегом
+            old = '🎬 <b>Машина в метель</b>\n👤 Аккаунт: <b>SHM_PROJECT</b> (<a href="https://www.tiktok.com/@shm_project">shm_project</a>)\n<code>Сохрани.\n\n#дожитьдоутра #shm_project</code>'
+            self.assertEqual(ta.recard(old, "surv_08"), '🎬 <b>Машина в метель</b>\n👤 Аккаунт: <b>Дожить до утра</b> (<a href="https://www.tiktok.com/@do_utra">do_utra</a>)\n<code>Сохрани.\n\n#дожитьдоутра</code>')
 
     def test_new_video_tags(self):
         """Описание нового видео: 8BitAnim — свои хештеги, не больше пяти и без #WinDrop; основной — как раньше."""

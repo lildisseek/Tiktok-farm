@@ -55,20 +55,16 @@ jobs:
               new = m.get("captions") or {}          # {"id": "готовая подпись"} — поставить ровно такой текст
               def fix(t, i):
                   if i in new:
-                      return re.sub(r"<code>.*?</code>", lambda _: "<code>" + tg.esc(new[i]) + "</code>", t, flags=re.S) if "<code>" in t else new[i]
-                  t = re.sub(r"[ \t]*#windrop\b", "", describe.retag(t, i), flags=re.I) if i.startswith("town_") else describe.retag(t, i)
+                      return re.sub(r"<code>.*?</code>", lambda _: "<code>" + tg.esc(new[i]) + "</code>", describe.recard(t, i), flags=re.S) if "<code>" in t else new[i]
+                  t = re.sub(r"[ \t]*#windrop\b", "", describe.recard(t, i), flags=re.I) if i.startswith("town_") else describe.recard(t, i)
                   return "\n".join(hint if l.startswith("🎙") else l for l in t.split("\n"))
               print("RECAPTION", voice_stage.recaption(m["recaption"], fix, bool(m.get("dry"))))
               sys.exit(0)
           chat, thread = os.environ["TG_CHAT_ID"].strip(), (os.environ.get("TG_TOPIC_DESC") or "").strip() or None
-          cfg = json.load(open("config/tiktok-accounts.json", encoding="utf-8"))
           for d in cards:
               m = json.load(open(d + "/meta.json", encoding="utf-8"))
               m["caption"] = describe.retag(m["caption"], m["id"])
-              acc = cfg[describe.account_key(m["id"])]
-              acc_line = (f"👤 Аккаунт: <b>{tg.esc(acc['name'])}</b> "
-                          f"(<a href=\"https://www.tiktok.com/@{acc['username']}\">{tg.esc(acc['username'])}</a>)")
-              head = [f"🎬 <b>{tg.esc(m['title'])}</b>"] + [tg.esc(x) for x in m.get("lines", [])] + [acc_line] + [
+              head = [f"🎬 <b>{tg.esc(m['title'])}</b>"] + [tg.esc(x) for x in m.get("lines", [])] + [describe.card_line(m["id"])] + [
                   "🎙 В TikTok: поставь 👍 — появятся кнопки: баннер, субтитры, «Опубликовать»", f"🆔 {tg.esc(m['id'])}"]
               sent = describe.send_album(chat, thread, d + "/video.mp4", d + "/cover.jpg", head, m["caption"])
               voice_stage.save_staged(sent.get("_all_ids") or [sent["message_id"]], m["id"], d + "/video.mp4", d + "/cover.jpg",

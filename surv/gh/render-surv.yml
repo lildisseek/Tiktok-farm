@@ -1,0 +1,61 @@
+name: render-surv
+
+# Рендер планов «Дожить до утра» на раннерах GitHub: один план — одна задача. Запускается сам при отправке ветки surv-render/**.
+# Выход — артефакты с готовыми планами без звука; ветка потом удаляется. Ничего не публикует.
+on:
+  push:
+    branches: ['surv-render/**']
+
+permissions:
+  contents: write
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: m
+        run: echo "matrix=$(cat surv/render.json)" >> "$GITHUB_OUTPUT"
+  render:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Библиотеки
+        run: |
+          for i in 1 2 3; do sudo timeout 100 apt-get update -qq && sudo timeout 120 apt-get install -y -qq ffmpeg libegl1 libgl1 libfontconfig1 >/dev/null && break; done
+          for i in 1 2 3; do timeout 120 pip install -q skia-python "numpy<3" opencv-python-headless pillow fonttools && break; done
+          which ffmpeg && python3 -c "import skia, cv2, numpy; print(skia.__version__, cv2.__version__, numpy.__version__)"
+          sudo mkdir -p /home/claude && sudo ln -s "$PWD/surv" /home/claude/surv && sudo chmod a+rx /home/claude
+        timeout-minutes: 8
+      - name: Серия ${{ matrix.ep }}, план ${{ matrix.s }}
+        env:
+          EP: ${{ matrix.ep }}
+          PL: ${{ matrix.s }}
+        run: |
+          set -o pipefail
+          cd /home/claude/surv && mkdir -p out && python3 "e$EP.py" segs out/seg $PL 2>&1 | grep -v Fontconfig | tail -n 20
+          ls -la out/seg | tail -n 40
+      - uses: actions/upload-artifact@v4
+        with:
+          name: seg-${{ matrix.ep }}-${{ matrix.a }}
+          path: surv/out/seg/*.mp4
+          retention-days: 3
+          compression-level: 0
+          if-no-files-found: error
+  clean:
+    needs: render
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: git push origin --delete "$GITHUB_REF_NAME" || true

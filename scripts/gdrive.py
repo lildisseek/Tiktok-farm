@@ -8,6 +8,7 @@
   «911» (911 / n911 в имени или id)      → 911/
   «В этом городе» (town_ в id, «овации») → В этом городе/
   8-бит истории (bit8_, «8 бит», «8bit») → 8BitStories/
+  «Дожить до утра» (surv_ в id)          → Дожить до утра/
   всё остальное (баннеры, промо и т.п.) → Креативы/
 
 Загрузка идёт через веб-приложение Apps Script (scripts/gdrive_appscript.gs) в аккаунте владельца Диска:
@@ -33,11 +34,11 @@ import sys
 
 import requests
 
-CATEGORIES = ("Что если", "Вася", "Туман", "911", "В этом городе", "8BitStories", "Креативы")
+CATEGORIES = ("Что если", "Вася", "Туман", "911", "В этом городе", "8BitStories", "Дожить до утра", "Креативы")
 # Наш готовый файл: «ГГГГ-ММ-ДД <id> …», где id — латиница с подчёркиванием (wi_009, gd_1Cf…, n911_01, tg_…).
 # Одной даты в начале мало: человек тоже может назвать исходник «2026-12-19 Свидетель — 3 серия.mp4».
 OUTPUT_RE = re.compile(r"^\d{4}-\d{2}-\d{2} [a-z]+\d*_[\w-]+ ")
-OUTPUT_FOLDERS = ("Креативы", "911", "В этом городе")  # сюда кладём только готовое — не разбираем
+OUTPUT_FOLDERS = ("Креативы", "911", "В этом городе", "Дожить до утра")  # сюда кладём только готовое — не разбираем
 SEEN_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "gdrive_seen.json")
 
 
@@ -67,6 +68,8 @@ def route(name: str, item_id: str = "", when: dt.date | None = None) -> str:
         return "В этом городе"
     if re.search(r"\bbit8_", s) or re.search(r"(?<!\d)8[\s_-]*(бит(?!в)|bit)", s):
         return "8BitStories"
+    if re.search(r"\bsurv_\d+", s) or "дожить до утра" in s:
+        return "Дожить до утра"
     return "Креативы"
 
 

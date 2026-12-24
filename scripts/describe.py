@@ -491,13 +491,14 @@ def _refusal(err: str | None, base: str, hdr: dict, acc_id: str, user: str) -> R
 
 
 def zernio_publish(video_path: str, cover_path: str, caption: str, cover_ms: int = 1500, item_id: str = "", ad: bool = True, ai: bool = True,
-                   acc: str | None = None) -> dict:
+                   acc: str | None = None, before_post=None) -> dict:
     """Публикует видео и обложку в TikTok через бесплатный API Zernio (zernio.com/api/v1).
 
     ad — пометка TikTok «рекламный контент». Снимать можно, только если рекламы нет ни в видео, ни в подписи:
     хештег с названием бренда TikTok тоже считает рекламой.
     ai — пометка «создано ИИ». TikTok требует её для реалистичных картинок, видео и звука; для рисованных мультиков — по желанию.
-    Снять её с уже вышедшего видео нельзя, а TikTok может поставить её и сам."""
+    Снять её с уже вышедшего видео нельзя, а TikTok может поставить её и сам.
+    before_post — вызывается перед самой отправкой, когда файлы уже загружены: последняя точка, где публикацию можно остановить исключением."""
     import time
     name = item_id or os.path.basename(video_path)
     api_key, acc_id = zernio_target(name, acc)
@@ -542,6 +543,8 @@ def zernio_publish(video_path: str, cover_path: str, caption: str, cover_ms: int
     if cover_url:
         tt_settings["video_cover_image_url"] = cover_url
 
+    if before_post:
+        before_post()
     cr = requests.post(f"{base}/posts", headers=hdr, timeout=60, json={
         "content": caption[:2200],
         "mediaItems": [{"type": "video", "url": video_url}],

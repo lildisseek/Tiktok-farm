@@ -4,14 +4,17 @@
 """
 import argparse
 from datetime import datetime, timezone
+import hashlib
 import json
 import os
 import re
 import subprocess
 import sys
 import tempfile
+import time
 
 from PIL import Image, ImageOps
+import requests
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import describe  # noqa: E402
@@ -211,8 +214,36 @@ def ask_banner(chat, thread, reply_to_id: int, ack, title: str, clean: bool = Fa
     return q_id
 
 
+class Cancelled(Exception):
+    """Владелец нажал «Отменить» под «Публикую…»."""
+
+
+def gate(chat, ack, act: str) -> str | None:
+    """Отменена ли публикация (bot/worker.js, /gate). act: peek — посмотреть, go — занять сообщение, после этого отменить уже нельзя.
+    Вернёт cancel, go или None. Если бот не ответил: peek молчит, go — ошибка, потому что вышедший пост назад не вернуть.
+    Адрес бота в журнал не пишем: он публичный."""
+    err = ""
+    for i in range(1 if act == "peek" else 3):
+        try:
+            url = tg.call("getWebhookInfo")["url"].rstrip("/") + "/gate"
+            secret = hashlib.sha256((os.environ["TG_BOT_TOKEN"].strip() + ":webhook").encode()).hexdigest()[:48]      # как в deploy-bot.yml
+            r = requests.post(url, json={"key": f"{chat}:{ack}", "act": act}, headers={"X-Telegram-Bot-Api-Secret-Token": secret}, timeout=15)
+            if r.ok:
+                return r.json()["v"]
+            err = f"HTTP {r.status_code}"
+        except Exception as e:  # noqa: BLE001
+            err = type(e).__name__
+        if act != "peek":
+            time.sleep(2 * (i + 1))
+    if act == "peek":
+        log(f"отмена: бот не ответил ({err}), проверю ещё раз перед отправкой")
+        return None
+    raise RuntimeError(f"не смог проверить, не отменил ли ты публикацию ({err}), поэтому ничего не выложил. Сними 👍 и поставь заново.")
+
+
 def run_telegram_voice(payload_json: str):
     p = json.loads(payload_json)
+    asked = bool(p.get("banner_q"))
     if p.get("banner_q"):                       # ответ кнопкой «с баннером / без» — берём исходный запрос
         saved = voice_stage.load_json(f"bnq_{p['banner_q']}.json")
         if not saved:
@@ -227,8 +258,11 @@ def run_telegram_voice(payload_json: str):
     ack = p.get("ack_id")
     reply_to_id = int(p.get("reply_to_id") or 0)
     work = tempfile.mkdtemp(prefix="voicepost-")
+    can_cancel = bool(ack) and (asked or bool(p.get("panel")))      # под этими сообщениями бот ставит кнопку «Отменить»
 
     try:
+        if can_cancel and gate(chat, ack, "peek") == "cancel":
+            raise Cancelled
         subs = p.get("subs") is not False
         staged = voice_stage.fetch_staged(reply_to_id, work, subs=subs)
         if staged and staged.get("posted"):
@@ -311,7 +345,12 @@ def run_telegram_voice(payload_json: str):
         # Кадр на 100 мс у склеенного ролика — это сама обложка (двойная гарантия вместе с cover.jpg)
         # Пометка «создано ИИ» — как выбрано на панели; без панели — по аккаунту (config/tiktok-accounts.json)
         ai = p["ai_label"] is not False if p.get("ai_label") is not None else describe.accounts()[acc].get("ai") is not False
-        zr = describe.zernio_publish(final_video, cover, caption, cover_ms=100 if audio_id else 1500, item_id=item_id or "", ad=ad, ai=ai, acc=acc)
+
+        def last_call():
+            if gate(chat, ack, "go") == "cancel":
+                raise Cancelled
+            tg.edit_text(chat, ack, f"🚀 «{tg.esc(title)}» уходит в TikTok ({describe.accounts()[acc]['name']}), отменить уже нельзя.")
+        zr = describe.zernio_publish(final_video, cover, caption, cover_ms=100 if audio_id else 1500, item_id=item_id or "", ad=ad, ai=ai, acc=acc, before_post=last_call if can_cancel else None)
         link = f' (<a href="{tg.esc(zr["postUrl"])}">открыть пост</a>)' if zr.get("postUrl") else ""
         badge = f"🎙 Озвученная обложка: {intro_sec} с" if audio_id else "📥 Без озвучки обложки"
         how = [x for x in (f"👤 {describe.accounts()[acc]['name']}", f"🟩 {banner.NAMES[kind]} вставлен" if insert else "баннер уже был в ролике" if inside and p.get("panel") else "",
@@ -374,6 +413,8 @@ def run_telegram_voice(payload_json: str):
             if changed:
                 with open(idx_path, "w", encoding="utf-8") as fh:
                     json.dump(items, fh, ensure_ascii=False, indent=2)
+    except Cancelled:
+        log("отменено кнопкой, не публикую")      # «Отменено» в чате уже написал бот
     except Exception as e:
         if ack:
             tg.edit_text(chat, ack, f"❌ Не вышло опубликовать: {tg.esc(str(e)[:300])}")
@@ -383,11 +424,17 @@ def run_telegram_voice(payload_json: str):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--payload")
+    ap.add_argument("--gate-test", action="store_true", help="проверить связь с ботом для кнопки «Отменить»; ничего не публикует и не пишет в чат")
     ap.add_argument("--local-test", help="локальная проверка склейки на видео")
     ap.add_argument("--cover")
     ap.add_argument("--audio")
     ap.add_argument("--out", default="out/test_voiced.mp4")
     a = ap.parse_args()
+    if a.gate_test:                                 # сообщения с таким номером в группе нет, запись в хранилище бота сотрётся через 14 дней
+        chat, fake = os.environ["TG_CHAT_ID"].strip(), int(time.time())
+        got = [gate(chat, fake, "peek"), gate(chat, fake, "go"), gate(chat, fake, "peek")]
+        print("бот ответил:", got)
+        sys.exit(0 if got == [None, "go", "go"] else 1)
     if a.local_test:
         os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
         sec = prepend_voiced_cover(a.local_test, a.cover, a.audio, a.out)

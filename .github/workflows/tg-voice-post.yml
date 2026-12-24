@@ -62,6 +62,13 @@ jobs:
           for i in 1 2 3; do git pull --rebase && git push && exit 0; sleep 4; done
           exit 0
 
+      - name: Самопроверка кнопки «Отменить» (без публикации)
+        if: github.event_name == 'workflow_dispatch'
+        run: python3 scripts/voice_post.py --gate-test
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ vars.TG_CHAT_ID }}
+
       - name: Самопроверка склейки на Ubuntu ffmpeg (без публикации)
         if: github.event_name == 'workflow_dispatch'
         run: |

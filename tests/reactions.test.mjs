@@ -149,12 +149,12 @@ test("аккаунт меняется кнопкой по кругу вмест�
   assert.match((await panel({ card: { id: "bit8_x15", title: "Дракон", has_banner: false } })).text, /8BitAnim/);
   assert.match(p.text, /без пометки «создано ИИ»/);
 });
-test("«Опубликовать» отправляет выбранное и убирает кнопки", async () => {
+test("«Опубликовать» отправляет выбранное, из кнопок остаётся «Отменить»", async () => {
   let kb = (await panel()).kb;
   kb = (await press(btn(kb, /Субтитры/).callback_data)).kb;
   const r = await press(btn(kb, /Опубликовать/).callback_data);
   assert.deepEqual(r.sent, [{ event_type: "tg_voice_post", client_payload: { panel: true, chat_id: -100, thread_id: 4, reply_to_id: 121, ack_id: 500, banner: "skip", subs: false, ai_label: false, account: "town", from_reaction: true } }]);
-  assert.equal(r.kb.length, 0);
+  assert.deepEqual(r.kb.map((b) => b.text), ["✖️ Отменить"]);
   assert.match(r.text, /Публикую/);
   const on = await press(btn((await press(btn((await panel()).kb, /Старый баннер/).callback_data)).kb, /Опубликовать/).callback_data);
   assert.deepEqual([on.sent[0].client_payload.banner, on.sent[0].client_payload.subs], ["old", true]);

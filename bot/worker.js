@@ -7,7 +7,7 @@
 // Переменные: GH_REPO ("owner/repo"), TG_CHAT_ID ("none", пока группа не привязана),
 //   BIG_FILES ("1", если в GitHub есть TG_API_ID/TG_API_HASH — тогда файлы >20 МБ качаются через MTProto)
 
-import { ownerChat, ownerButton, OWNER_DATA, watchWins, schedule, health } from "./windrop.js";
+import { ownerChat, ownerButton, OWNER_DATA, watchWins, schedule, health, gate } from "./windrop.js";
 export { Store } from "./windrop.js";
 
 const MAX_BYTES = 2000 * 1024 * 1024;
@@ -152,6 +152,29 @@ async function openPanel(chatId, mid, assets, env) {
   return say(panelText(escHtml(card.title || card.id || "Серия"), st), panelKeyboard(mid, st));
 }
 
+// «Отменить» под «Публикую…» работает, пока ролик не ушёл в TikTok. Перед самой отправкой scripts/voice_post.py занимает
+// это сообщение через /gate: если отмена успела первой, публикации не будет, если нет — кнопка пропадает.
+const CANCEL = { inline_keyboard: [[{ text: "✖️ Отменить", callback_data: "cx" }]] };
+async function cancelButton(cq, env, tgc) {
+  const pm = cq.message;
+  const toast = (text, show_alert = false) => tgc("answerCallbackQuery", { callback_query_id: cq.id, ...(text ? { text, show_alert } : {}) });
+  const bound = env.TG_CHAT_ID && env.TG_CHAT_ID !== "none" ? String(env.TG_CHAT_ID) : "";
+  if (bound && bound !== String(pm.chat.id)) return toast();
+  if ((await gate(env, `${pm.chat.id}:${pm.message_id}`, "cancel")) !== "cancel") return toast("Поздно: ролик уже ушёл в TikTok. Убрать его можно только в приложении TikTok.", true);
+  const title = String(pm.text || "").match(/«([\s\S]*)» в TikTok/)?.[1];
+  await toast("Отменил");
+  return tgc("editMessageText", {
+    chat_id: pm.chat.id, message_id: pm.message_id,
+    text: `✖️ Отменено: ${title ? `«${title}»` : "Серия"} не опубликована. Чтобы выложить, сними 👍 с карточки и поставь заново.`,
+  });
+}
+async function gateRoute(req, env) {
+  if (req.headers.get("X-Telegram-Bot-Api-Secret-Token") !== env.TG_WEBHOOK_SECRET) return new Response("forbidden", { status: 403 });
+  const { key, act } = await req.json().catch(() => ({}));
+  if (!/^-?\d+:\d+$/.test(key || "") || !["peek", "go"].includes(act)) return new Response("bad request", { status: 400 });
+  return Response.json({ v: await gate(env, key, act) });
+}
+
 async function panelButton(cq, env, tgc) {
   const pm = cq.message;
   let [, act, mid, st] = String(cq.data).split(":");
@@ -179,7 +202,7 @@ async function panelButton(cq, env, tgc) {
   if (act !== "go") return toast();
   const who = escHtml([cq.from?.first_name, cq.from?.last_name].filter(Boolean).join(" ") || cq.from?.username || "");
   await toast("Публикую");
-  await edit(`⏳ Публикую «${title}» в TikTok (${PANEL_ACC[t].name}): ${b === "3" ? "без вставки баннера" : bannerWords(b)}, ${s === "0" ? "без субтитров" : "с субтитрами"}, ${ai === "1" ? "с пометкой" : "без пометки"} «создано ИИ». Обычно 1–3 минуты.${who ? ` (нажал ${who})` : ""}`);
+  await edit(`⏳ Публикую «${title}» в TikTok (${PANEL_ACC[t].name}): ${b === "3" ? "без вставки баннера" : bannerWords(b)}, ${s === "0" ? "без субтитров" : "с субтитрами"}, ${ai === "1" ? "с пометкой" : "без пометки"} «создано ИИ». Обычно 1–3 минуты.${who ? ` (нажал ${who})` : ""}`, CANCEL);
   const gh = await fetch(`https://api.github.com/repos/${env.GH_REPO}/dispatches`, {
     method: "POST", headers: ghHeaders(env),
     body: JSON.stringify({ event_type: "tg_voice_post", client_payload: {
@@ -277,6 +300,7 @@ export default {
   async fetch(req, env) {
     if (new URL(req.url).pathname === "/tiktok-code") return tiktokCode(req, env);
     if (new URL(req.url).pathname === "/windrop-health") return health(env);
+    if (new URL(req.url).pathname === "/gate") return gateRoute(req, env);
     if (req.method !== "POST") return new Response("tiktok-farm bot relay: ok");
     if (req.headers.get("X-Telegram-Bot-Api-Secret-Token") !== env.TG_WEBHOOK_SECRET) {
       return new Response("forbidden", { status: 403 });
@@ -314,6 +338,10 @@ export default {
         }).then((r) => r.json()).catch(() => ({}));
       const data = String(cq.data || "");
       const pm = cq.message;
+      if (data === "cx" && pm) {
+        await cancelButton(cq, env, tgc);
+        return new Response("ok");
+      }
       if (data.startsWith("pn:") && pm) {
         await panelButton(cq, env, tgc);
         return new Response("ok");
@@ -330,7 +358,7 @@ export default {
         const who = ([cq.from?.first_name, cq.from?.last_name].filter(Boolean).join(" ") || cq.from?.username || "").replace(/[<>&]/g, "");
         await tgc("answerCallbackQuery", { callback_query_id: cq.id, text: add ? "Вставляю баннер и публикую" : "Публикую без баннера" });
         await tgc("editMessageText", {
-          chat_id: pm.chat.id, message_id: pm.message_id, parse_mode: "HTML",
+          chat_id: pm.chat.id, message_id: pm.message_id, parse_mode: "HTML", reply_markup: CANCEL,
           text: (add ? `⏳ Вставляю ${{ old: "старый баннер", new: "новый баннер", v2: "новый баннер V2" }[kind]} в середину и публикую в TikTok…` : "⏳ Публикую в TikTok без баннера…") + (who ? ` (выбрал ${who})` : ""),
         });
         const gh = await fetch(`https://api.github.com/repos/${env.GH_REPO}/dispatches`, {

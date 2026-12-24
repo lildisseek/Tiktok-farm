@@ -36,7 +36,19 @@ class Question(unittest.TestCase):
             self.checks += 1
             return {"banner": self.has_banner}
 
-        def publish(video, cover, caption, cover_ms=0, item_id="", ad=True, ai=True, acc=None):
+        self.post = None
+        self.gates, self.answers = [], {}        # кнопка «Отменить»: что спросили у бота и что он ответил
+
+        def gate(chat, ack, act):
+            self.gates.append((chat, ack, act))
+            v = self.answers.get(act)
+            if isinstance(v, Exception):
+                raise v
+            return v or ("go" if act == "go" else None)
+
+        def publish(video, cover, caption, cover_ms=0, item_id="", ad=True, ai=True, acc=None, before_post=None):
+            if before_post:
+                before_post()
             self.published.append(item_id)
             self.post = {"caption": caption, "ad": ad, "ai": ai, "acc": acc}
             return {}
@@ -49,7 +61,7 @@ class Question(unittest.TestCase):
                   mock.patch.object(vp.banner, "check", check),
                   mock.patch.object(vp.banner, "insert", lambda *a, **k: self.inserted.append(k.get("kind")) or {}),
                   mock.patch.object(vp.describe, "send_album", lambda *a, **k: setattr(self, "head", " ".join(a[4])) or {"message_id": 150}),
-                  mock.patch.object(vp.describe, "zernio_publish", publish)):
+                  mock.patch.object(vp, "gate", gate, create=True), mock.patch.object(vp.describe, "zernio_publish", publish)):
             p.start()
             self.addCleanup(p.stop)
         self.has_banner = False
@@ -157,6 +169,43 @@ class Question(unittest.TestCase):
         self.assertNotIn("windrop", post["caption"].lower())
         self.assertFalse([1 for m, _ in self.calls if m == "sendMessage"])
 
+    def edits(self):
+        return [p["text"] for m, p in self.calls if m == "editMessageText"]
+
+    def test_last_moment_to_cancel(self):
+        """Перед самой отправкой занимаем сообщение: дальше отменить нельзя, и кнопка пропадает."""
+        self.known = False
+        self.go()
+        self.assertEqual(self.gates, [(CHAT, ACK, "peek"), (CHAT, ACK, "go")])
+        self.assertIn("отменить уже нельзя", self.edits()[0])
+        self.assertIn("Загружено в TikTok", self.edits()[-1])
+
+    def test_cancelled(self):
+        """Отменили до начала или в последний момент — не публикуем и сообщение «Отменено» не трогаем."""
+        self.known = False
+        for when in ("peek", "go"):
+            self.answers = {when: "cancel"}
+            self.go("v2")
+            self.assertEqual((self.published, self.edits()), ([], []), when)
+        self.assertEqual(len(self.inserted), 1)          # отмена до начала — баннер даже не вставляли
+
+    def test_gate_is_down(self):
+        """Не узнали, отменил ли владелец, — не публикуем: повторить легко, вернуть пост нельзя."""
+        self.known, self.answers = False, {"go": RuntimeError("не смог проверить")}
+        with self.assertRaises(RuntimeError):
+            self.go()
+        self.assertEqual(self.published, [])
+        self.assertIn("не смог проверить", self.edits()[-1])
+
+    def test_voice_reply_has_no_cancel_button(self):
+        self.has_banner = True
+        vp.run_telegram_voice(json.dumps(PAYLOAD))
+        self.assertEqual((self.gates, self.published), ([], ["town_e05"]))
+        self.gates.clear()
+        self.has_banner = False
+        self.answer("skip")                              # а у ответа на вопрос про баннер — есть, на самом вопросе
+        self.assertEqual(self.gates, [(CHAT, 140, "peek"), (CHAT, 140, "go")])
+
     def test_panel_without_subtitles(self):
         self.known = False
         self.go(subs=False)
@@ -207,6 +256,46 @@ class Question(unittest.TestCase):
         self.assertTrue(post["ad"])
         self.assertIn("#WinDrop", post["caption"])
         self.assertIn("баннер уже был в ролике", [p for m, p in self.calls if m == "editMessageText"][-1]["text"])
+
+
+class Gate(unittest.TestCase):
+    """Спрашиваем у бота, не нажали ли «Отменить»."""
+    def ask(self, act, *replies):
+        self.sent, self.logs, left = [], [], list(replies)
+
+        class R:
+            def __init__(self, code, v):
+                self.ok, self.status_code, self.v = code == 200, code, v
+
+            def json(self):
+                return {"v": self.v}
+
+        def post(url, **kw):
+            self.sent.append((url, kw))
+            r = left.pop(0)
+            if isinstance(r, Exception):
+                raise r
+            return R(*r)
+        with mock.patch.dict(os.environ, {"TG_BOT_TOKEN": " 1:t\n"}), mock.patch.object(vp.tg, "call", lambda m, **k: {"url": "https://bot.example/"}), \
+                mock.patch.object(vp.requests, "post", post), mock.patch.object(vp.time, "sleep", lambda s: None), mock.patch.object(vp, "log", lambda *a: self.logs.append(" ".join(map(str, a)))):
+            return vp.gate(-100, 500, act)
+
+    def test_answer(self):
+        import hashlib
+        self.assertEqual(self.ask("go", (200, "cancel")), "cancel")
+        (url, kw), = self.sent
+        self.assertEqual((url, kw["json"]), ("https://bot.example/gate", {"key": "-100:500", "act": "go"}))
+        self.assertEqual(kw["headers"], {"X-Telegram-Bot-Api-Secret-Token": hashlib.sha256(b"1:t:webhook").hexdigest()[:48]})
+        self.assertIsNone(self.ask("peek", (200, None)))
+
+    def test_bot_is_silent(self):
+        self.assertEqual(self.ask("go", (500, None), OSError("https://bot.example/gate"), (200, "go")), "go")
+        with self.assertRaisesRegex(RuntimeError, "ничего не выложил") as cm:
+            self.ask("go", *[OSError("https://bot.example/gate")] * 3)
+        self.assertNotIn("bot.example", str(cm.exception))      # журнал публичный
+        self.assertIsNone(self.ask("peek", OSError("https://bot.example/gate")))
+        self.assertEqual(len(self.sent), 1)
+        self.assertNotIn("bot.example", " ".join(self.logs))
 
 
 class Stage(unittest.TestCase):
@@ -278,7 +367,7 @@ class Stage(unittest.TestCase):
 
 class Zernio(unittest.TestCase):
     def kind(self, text="Текст", **k):
-        sent = []
+        sent = self.sent = []
 
         class R:
             ok, status_code, text = True, 200, ""
@@ -299,6 +388,14 @@ class Zernio(unittest.TestCase):
             vp.describe.zernio_publish(__file__, __file__, text, item_id="town_e06", **k)
         self.content, self.settings = sent[-1]["content"], sent[-1]["tiktokSettings"]
         return sent[-1]["tiktokSettings"]["commercialContentType"]
+
+    def test_cancel_stops_before_the_post(self):
+        """Отмена срабатывает после загрузки файлов, но до самого поста."""
+        def stop():
+            raise vp.Cancelled
+        with self.assertRaises(vp.Cancelled):
+            self.kind(before_post=stop)
+        self.assertEqual([sorted(x) for x in self.sent], [["contentType", "filename"]] * 2)      # видео и обложка загружены, поста нет
 
     def test_foreign_tag_never_leaves(self):
         self.kind("Раз #SHM_PROJECT два #shm_project #тест")

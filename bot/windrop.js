@@ -21,7 +21,7 @@ export class Store {
     const { op, key, value } = await req.json();
     const run = {
       get: () => this.s.get(key), put: () => this.s.put(key, value), del: () => this.s.delete(key),
-      once: () => this.once(key), tick: () => this.tick(value), stats: () => this.stats(value),
+      once: () => this.once(key), claim: () => this.claim(key, value), tick: () => this.tick(value), stats: () => this.stats(value),
     }[op];
     return Response.json((await run()) ?? null);
   }
@@ -31,6 +31,16 @@ export class Store {
     await this.s.put(`once:${key}`, { at: Date.now() });
     return true;
   }
+  // Сообщение «Публикую…» занимает тот, кто успел первым: кнопка «Отменить» (cancel) или сама публикация (go).
+  // Возвращает, чьё оно. По одному за раз, поэтому при одновременном нажатии ответ у обоих одинаковый.
+  claim(key, v) {
+    const run = async () => {
+      const cur = await this.s.get(`gate:${key}`);
+      if (!cur) await this.s.put(`gate:${key}`, { v, at: Date.now() });
+      return cur ? cur.v : v;
+    };
+    return (this.turn = (this.turn || Promise.resolve()).then(run, run));
+  }
   async tick({ t, ok, ...add }) {
     const h = `h:${Math.floor(t / 3600e3)}`, c = (await this.s.get(h)) || { at: t };
     for (const k in add) c[k] = (c[k] || 0) + add[k];
@@ -39,7 +49,7 @@ export class Store {
     if (!(await this.s.get("since"))) await this.s.put("since", t);
     if (t - ((await this.s.get("swept")) || 0) < DAY) return;
     await this.s.put("swept", t);
-    for (const prefix of ["h:", "once:", "post:"]) {
+    for (const prefix of ["h:", "once:", "post:", "gate:"]) {
       for (const [k, v] of await this.s.list({ prefix })) if (t - (v?.at || 0) > 14 * DAY) await this.s.delete(k);
     }
   }
@@ -51,6 +61,9 @@ export class Store {
 }
 const store = async (env, op, key, value) =>
   (await env.STORE.get(env.STORE.idFromName("main")).fetch("https://store/", { method: "POST", body: JSON.stringify({ op, key, value }) })).json();
+
+// Отмена публикации: key — «чат:сообщение», act — peek (посмотреть), go (публикую), cancel (отменяю). Ответ: go, cancel или null
+export const gate = async (env, key, act) => (act === "peek" ? (await store(env, "get", `gate:${key}`))?.v ?? null : store(env, "claim", key, act));
 
 // ── Настройки. bot: 0 — демо-посты выключены
 export const LIMITS = { real: 25, bot: 50 };

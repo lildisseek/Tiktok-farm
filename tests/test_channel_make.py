@@ -73,7 +73,7 @@ class Make(unittest.TestCase):
 
     def test_pay(self):
         h, made = self.html(PAY)
-        self.assertIn("@bablobizon", h); self.assertIn("<b>9 400</b> просмотров — <b>817 ₽</b>", h); self.assertIn("go-earn", h)
+        self.assertIn("@bablobizon", h); self.assertIn("t.me/windrop_clips_bot?start=post", h); self.assertIn("<b>9 400</b> просмотров — <b>817 ₽</b>", h); self.assertIn("go-earn", h)
         self.assertEqual(made["card"][2:], ("@bablobizon", "9 400", "ПРОСМОТРОВ", "+817 ₽"))
 
     def test_week_total(self):

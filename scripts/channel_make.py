@@ -15,6 +15,8 @@ from PIL import Image
 import channel_card, channel_clip, channel_post
 
 SITE = channel_post.SITE
+# start= — бот роликов запускается сразу у тех, кто с ним уже общался; новичку Телеграм показывает кнопку «Старт»
+CLIPS = '<a href="https://t.me/windrop_clips_bot?start=post">@windrop_clips_bot</a>'
 MSK = timezone(timedelta(hours=3))
 MONTH = "января февраля марта апреля мая июня июля августа сентября октября ноября декабря".split()
 ICON = {"/slot": "🎰", "/jelly": "🍭", "/bark": "🎸", "/portgold": "⚓", "/wheel": "🎡", "/crash": "🚀", "/mines": "💣", "/upgrade": "⬆️",
@@ -110,15 +112,14 @@ def win(w):
 def pay(s):
     top = (site("/api/bonuses").get("earn") or {}).get("top_rub")
     rate = f"до {rub(top)} за 1000 просмотров" if top else "за каждый набравший просмотры"
-    bot = '<a href="https://t.me/windrop_clips_bot">@windrop_clips_bot</a>'
     r, who, n = rub(s["rub"]), esc(s["nick"]), seed(s["nick"], s["rub"], s["views"])
     views = many(s["views"], "просмотр", "просмотра", "просмотров")
     return {"post": {
         "title": pick([f"ВЫПЛАТА ЗА TIKTOK: {r}!", f"{r} ЗА ОДИН РОЛИК!", f"РОЛИК В TIKTOK ПРИНЁС {r}!", f"ПЛАТИМ ЗА ТИКТОКИ: ЕЩЁ {r}!"], n, s),
         "lead": pick([f"Автор <b>{who}</b> снял ролик про WinDrop и получил выплату :moneybag:", f"Ролик от <b>{who}</b> набрал просмотры, деньги уже у автора :moneybag:"], n // 7, s),
         "quote": f":dollar: <b>{num(s['views'])}</b> {views} — <b>{r}</b>",
-        "note": pick([f"Снимай ролики про WinDrop, платим {rate}. Заявки: {bot} :rocket:", f"Хочешь так же? Условия на сайте, заявки в {bot} :fire:",
-                      f"Следующим может быть твой ролик, платим {rate}. Подать заявку: {bot} :rocket::fire:"], n // 7, s),
+        "note": pick([f"Снимай ролики про WinDrop, платим {rate}. Заявки: {CLIPS} :rocket:", f"Хочешь так же? Условия на сайте, заявки в {CLIPS} :fire:",
+                      f"Следующим может быть твой ролик, платим {rate}. Подать заявку: {CLIPS} :rocket::fire:"], n // 7, s),
         "game": "💸 Заработать", "path": "/earn"},
         "card": ("ВЫПЛАТА", "ЗА TIKTOK", s["nick"], num(s["views"]), views.upper(), "+" + r), "art": "/art/comic/stk-gold.webp", "story": True}
 
@@ -128,15 +129,14 @@ def total(s, today=None):
     week = ((today or datetime.now(MSK).date()) - date(2026, 12, 24)).days // 7  # каждую неделю следующий вариант текста
     top = (site("/api/bonuses").get("earn") or {}).get("top_rub")
     rate = f"платим до {rub(top)} за 1000 просмотров" if top else "платим за просмотры"
-    bot = '<a href="https://t.me/windrop_clips_bot">@windrop_clips_bot</a>'
     r, views = rub(s["rub"]), many(s["views"], "просмотр", "просмотра", "просмотров")
     return {"post": {
         "title": pick([f"ВЫПЛАТИЛИ {r} ЗА НЕДЕЛЮ!", f"{r} АВТОРАМ ЗА НЕДЕЛЮ!", f"НЕДЕЛЯ В ЦИФРАХ: ВЫПЛАТИЛИ {r}!", f"ЕЩЁ {r} УШЛО АВТОРАМ РОЛИКОВ!"], week, s),
         "lead": pick(["Столько за 7 дней заработали авторы роликов с WinDrop :moneybag:", "Всё это за 7 дней получили те, кто снимает ролики с WinDrop :moneybag:",
                       "Считаем выплаты авторам роликов с WinDrop за последние 7 дней :moneybag:"], week, s),
         "quote": f":dollar: <b>{r}</b> уже на балансах авторов<br>:fire: <b>{num(s['views'])}</b> {views} набрали оплаченные ролики",
-        "note": pick([f"Твой ролик может быть следующим: {rate}. Заявки принимает {bot} :rocket::fire:", f"Хочешь так же? Снимай ролик с WinDrop, {rate}. Заявки принимает {bot} :rocket:",
-                      f"Условия по кнопке «Заработать», {rate}. Заявки принимает {bot} :fire:"], week, s),
+        "note": pick([f"Твой ролик может быть следующим: {rate}. Заявки принимает {CLIPS} :rocket::fire:", f"Хочешь так же? Снимай ролик с WinDrop, {rate}. Заявки принимает {CLIPS} :rocket:",
+                      f"Условия по кнопке «Заработать», {rate}. Заявки принимает {CLIPS} :fire:"], week, s),
         "game": "💸 Заработать", "path": "/earn"},
         "card": ("ВЫПЛАТИЛИ", "ЗА НЕДЕЛЮ", "авторам роликов", num(s["views"]), views.upper(), r), "art": channel_clip.hero, "story": True, "clip": True}
 

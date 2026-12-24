@@ -310,6 +310,44 @@ class Zernio(unittest.TestCase):
         self.kind(ai=False)
         self.assertIs(self.settings["video_made_with_ai"], False)
 
+    def test_ban_refusal_is_rechecked(self):
+        """TikTok отказал со словом banned: переспрашиваем и пишем по-русски, что делать. Другие отказы — как есть."""
+        class R:
+            ok, status_code, text = True, 200, ""
+
+            def __init__(self, j):
+                self.j = j
+
+            def json(self):
+                return self.j
+        asked = []
+
+        def run(msg, can):
+            def post(url, **kw):
+                return R({"uploadUrl": "u", "publicUrl": "p"} if "presign" in url else
+                         {"post": {"_id": "1", "platforms": [{"platform": "tiktok", "status": "failed", "errorMessage": msg}]}})
+
+            def get(url, **kw):
+                asked.append(url)
+                if can is None:
+                    raise OSError("нет сети")
+                return R({"creator": {"canPostMore": can}})
+            with mock.patch.dict(os.environ, {"ZERNIO_API_KEY": "k"}), mock.patch.object(vp.describe.requests, "post", post), \
+                    mock.patch.object(vp.describe.requests, "put", lambda *a, **kw: R({})), mock.patch.object(vp.describe.requests, "get", get), \
+                    self.assertRaises(RuntimeError) as cm:
+                vp.describe.zernio_publish(__file__, __file__, "т", item_id="svid_08")
+            return str(cm.exception)
+        ban = "This account has been banned from making posts on TikTok. Check the account in the TikTok app, then try again later or use another account."
+        t = run(ban, True)
+        self.assertRegex(t, r"@shm_project.*отвечает, что можно.*поставь заново.*с телефона")
+        self.assertTrue(asked[-1].endswith(vp.describe.accounts()["main"]["id"] + "/tiktok/creator-info"))
+        self.assertLessEqual(len(t), 300)                 # voice_post показывает 300 знаков
+        self.assertRegex(run(ban, False), "на повторную проверку тоже")
+        self.assertRegex(run(ban, None), "Перепроверить не вышло")
+        asked.clear()
+        self.assertEqual(run("Video too long", True), "Zernio TikTok FAILED: Video too long")
+        self.assertEqual(asked, [])
+
     def test_new_account_is_found_by_name(self):
         """id нового аккаунта в config пуст: ищем по нику во всех ключах Zernio; не подключён — понятная ошибка."""
         ta = vp.describe.zernio_target.__globals__

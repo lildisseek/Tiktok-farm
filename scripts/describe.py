@@ -472,6 +472,24 @@ def download_url(url: str, dest: str) -> str:
     return got[0]
 
 
+def _refusal(err: str | None, base: str, hdr: dict, acc_id: str, user: str) -> RuntimeError:
+    """Отказ TikTok понятными словами. «banned from making posts» бывает разовым: 24.12.2026 пост в @shm_project получил такой ответ,
+    а через 20 минут TikTok отвечал, что постить можно. Поэтому сразу переспрашиваем (только чтение, сам бот не повторяет публикацию)."""
+    if not re.search(r"banned from (making )?post", err or "", re.I):
+        return RuntimeError(f"Zernio TikTok FAILED: {err or 'причина не указана'}")
+    try:
+        r = requests.get(f"{base}/accounts/{acc_id}/tiktok/creator-info", headers=hdr, timeout=30)
+        can = (r.json().get("creator") or {}).get("canPostMore") if r.ok else None
+    except Exception:  # noqa: BLE001
+        can = None
+    head = f"TikTok не принял пост и ответил, что @{user} запрещено публиковать."
+    if can:
+        return RuntimeError(f"{head} Я переспросил: теперь отвечает, что можно. Сними 👍, поставь заново и нажми «Опубликовать». Если повторится, выложи ролик с телефона.")
+    if can is None:
+        return RuntimeError(f"{head} Перепроверить не вышло. Попробуй ещё раз через полчаса или выложи ролик с телефона.")
+    return RuntimeError(f"{head} И на повторную проверку тоже. Открой в приложении TikTok «Проверку аккаунта» и уведомления, а через бота попробуй завтра.")
+
+
 def zernio_publish(video_path: str, cover_path: str, caption: str, cover_ms: int = 1500, item_id: str = "", ad: bool = True, ai: bool = True,
                    acc: str | None = None) -> dict:
     """Публикует видео и обложку в TikTok через бесплатный API Zernio (zernio.com/api/v1).
@@ -546,7 +564,7 @@ def zernio_publish(video_path: str, cover_path: str, caption: str, cover_ms: int
 
     pid, st, post_url, err = _inspect(cr.json())
     if st == "failed":
-        raise RuntimeError(f"Zernio TikTok FAILED: {err or 'причина не указана'}")
+        raise _refusal(err, base, hdr, acc_id, account(name, acc)['username'])
     for _ in range(20):
         if st == "published" or not pid:
             break
@@ -555,7 +573,7 @@ def zernio_publish(video_path: str, cover_path: str, caption: str, cover_ms: int
         if chk.ok:
             pid, st, post_url, err = _inspect(chk.json())
             if st == "failed":
-                raise RuntimeError(f"Zernio TikTok FAILED: {err or 'причина не указана'}")
+                raise _refusal(err, base, hdr, acc_id, account(name, acc)['username'])
     return {"publishId": pid, "status": st, "postUrl": post_url}
 
 

@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - run: pip install requests==2.32.5
+      - run: pip install -q requests==2.32.5 yt-dlp
       - run: python3 scripts/tt_check.py
         env:
           GH_PAT: ${{ secrets.GH_PAT }}

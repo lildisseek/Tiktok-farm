@@ -2,17 +2,22 @@
 """Диагностика публикации: можно ли сейчас постить и что вышло за последнее время. Только читает, ничего не публикует.
 1) TikTok напрямую, своим приложением (аккаунт из TT_REFRESH_TOKEN): creator_info и последние видео;
 2) Zernio: creator-info каждого аккаунта и последние посты с причинами отказов;
-3) status/fetch по publish_id из index.json (загрузки фермы)."""
+3) status/fetch по publish_id из index.json (загрузки фермы);
+4) открытые страницы всех аккаунтов: просмотры, страна ролика и отметки TikTok."""
 import datetime as dt
+import glob
 import json
 import os
+import re
+import subprocess
 import sys
+import tempfile
 
 import requests
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import tt_accounts  # noqa: E402
-from tg_stats import API, MSK, refresh, save_secret, videos  # noqa: E402
+from tg_stats import API, MSK, public_videos, refresh, save_secret, videos  # noqa: E402
 
 at_msk = lambda t: dt.datetime.fromtimestamp(t, MSK).strftime("%d.%m %H:%M")
 clean = lambda d: {k: v for k, v in (d or {}).items() if "avatar" not in k.lower() and "token" not in k.lower() and "email" not in k.lower()}
@@ -65,7 +70,31 @@ def zernio():
                 print(f"  пост {str(pl.get('publishedAt') or p.get('publishedAt') or p.get('scheduledFor') or p.get('createdAt'))[:16]}Z  @{acc}  {pl.get('status')}  {(p.get('content') or '')[:40]!r}  {json.dumps(e, ensure_ascii=False)[:500] if e else ''}")
 
 
-for step in (direct, zernio):
+def public():
+    """То, что видит любой зритель: страницу ролика открывает yt-dlp, из неё берём страну (locationCreated) и отметки."""
+    for a in tt_accounts.accounts().values():
+        user = a["username"]
+        try:
+            vids = sorted(public_videos(user), key=lambda v: -v["create_time"])
+        except Exception as e:  # noqa: BLE001
+            print(f"@{user}: список не открылся — {str(e)[:160]}")
+            continue
+        for v in vids[:7]:
+            with tempfile.TemporaryDirectory() as d:
+                subprocess.run([sys.executable, "-m", "yt_dlp", "--skip-download", "--write-pages", "--no-warnings", "-q", v["share_url"]], cwd=d, capture_output=True, timeout=90)
+                item, det = {}, {}
+                for f in glob.glob(d + "/*.dump"):
+                    m = re.search(r'id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>(.*?)</script>', open(f, encoding="utf-8", errors="replace").read(), re.S)
+                    if m:
+                        det = json.loads(m[1]).get("__DEFAULT_SCOPE__", {}).get("webapp.video-detail") or {}
+                        item = (det.get("itemInfo") or {}).get("itemStruct") or item
+            st = item.get("stats") or {}
+            flags = {k: item[k] for k in ("isReviewing", "takeDown", "privateItem", "secret", "warnInfo", "indexEnabled", "isAd", "IsAigc", "aigcLabelType", "isContentClassified") if item.get(k) not in (None, False, "", [], 0)}
+            print(f"@{user} {at_msk(v['create_time'])}  {st.get('playCount', v.get('view_count'))} просм.  страна {item.get('locationCreated') or '?'}  язык {item.get('textLanguage') or '?'}"
+                  f"  код страницы {det.get('statusCode')}  {json.dumps(flags, ensure_ascii=False)[:220]}  {v['video_description'][:32]!r}")
+
+
+for step in (direct, zernio, public):
     try:
         step()
     except Exception as e:  # noqa: BLE001

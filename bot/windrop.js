@@ -117,14 +117,15 @@ export function parsePromo(text) {
 
 // ── Калькулятор выплат: просмотры сообщением → кнопка категории → сумма.
 // Расценки владельца (24.12.2026), $ за 1000 просмотров. key уходит в кнопки, у существующих категорий его не менять.
+// btn — короткое имя для кнопки: вместе с суммами до 36 знаков, длиннее на телефоне обрежется.
 export const RATES = [
-  { key: "game", name: "Геймплей в WinDrop", usd: 3.5 },
+  { key: "game", name: "Геймплей в WinDrop", btn: "Геймплей WinDrop", usd: 3.5 },
   { key: "gift", name: "Подарки Telegram", usd: 1 },
   { key: "chat", name: "Переписки", usd: 1 },
   { key: "cs2", name: "CS2", usd: 1 },
   { key: "ai", name: "ИИ-ролики", usd: 0.6 },
   { key: "strm", name: "Нарезки стримеров", usd: 0.3 },
-  { key: "film", name: "Нарезки фильмов и сериалов", usd: 0.2 },
+  { key: "film", name: "Нарезки фильмов и сериалов", btn: "Фильмы и сериалы", usd: 0.2 },
 ];
 const MIN_VIEWS = 6000; // порог из условий выплат
 // «9400», «9 400», «9.4к», «1,2 млн», «9400 просмотров» → число; 0 — похоже на число, но непонятно; null — не про просмотры
@@ -137,29 +138,47 @@ export function parseViews(text) {
     : /^\d+$|^\d{1,3}(?:([ .,])\d{3})(?:\1\d{3})*$/.test(s) ? Number(s.replace(/\D/g, "")) : 0;
   return n <= 1e9 ? n : 0;
 }
+// Скидки из условий выплат. Включены обе — перемножаются (0.5 × 0.7 = 0.35), как в ТЗ. Маска off в кнопках: 1 — Shorts, 2 — по частям
+const CUTS = [{ bit: 1, left: 5, name: "Shorts −50%" }, { bit: 2, left: 7, name: "По частям −30%" }];
+const left = (off) => CUTS.reduce((k, c) => k * (off & c.bit ? c.left : 10), 1); // сколько процентов остаётся: 100, 50, 70, 35
 // Считаем в центах и целыми числами: 9437 × 3.5 $ / 1000 = 33.03 $
-export const payCents = (views, usd) => Math.round((views * Math.round(usd * 100)) / 1000);
+export const payCents = (views, usd, off = 0) => Math.round((views * Math.round(usd * 100) * left(off)) / 1e5);
 const money = (cents) => String(cents / 100);
-// Курс сайта: он показывает верхнюю ставку в рублях (earn.top_rub), в долларах мы её знаем. Не ответил или странное число — считаем без рублей.
-async function siteRub() {
-  try {
-    const r = await fetch(`${SITE}/api/bonuses`, { ...UA, signal: AbortSignal.timeout(3000) });
-    const x = (await r.json()).earn.top_rub / Math.max(...RATES.map((c) => c.usd));
-    return x > 50 && x < 200 ? x : null;
-  } catch { return null; }
+const inRub = (cents, x) => Math.round((cents / 100) * x);
+// Курс доллара. Сайт показывает верхнюю ставку в рублях (earn.top_rub), в долларах мы её знаем — отсюда его курс.
+// Не ответил или странное число — курс ЦБ, нет и его — последний известный. Держим час.
+async function rubRate(env) {
+  const old = await store(env, "get", "fx");
+  if (old && Date.now() - old.at < 3600e3) return old.x;
+  const ask = async (url, pick) => {
+    try {
+      const x = pick(await (await fetch(url, { ...UA, signal: AbortSignal.timeout(3000) })).json());
+      return x > 50 && x < 200 ? x : null;
+    } catch { return null; }
+  };
+  const x = (await ask(`${SITE}/api/bonuses`, (j) => j.earn.top_rub / Math.max(...RATES.map((c) => c.usd))))
+    ?? (await ask("https://www.cbr-xml-daily.ru/daily_json.js", (j) => j.Valute.USD.Value));
+  if (x) await store(env, "put", "fx", { x, at: Date.now() });
+  return x ?? old?.x ?? null;
 }
 const many = (n) => (n % 10 === 1 && n % 100 !== 11 ? "просмотр" : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? "просмотра" : "просмотров");
-function calcCard(views, key, rub) {
-  const c = RATES.find((x) => x.key === key), v = `${fmt(views)} ${many(views)}`, cents = c && payCents(views, c.usd);
+function calcCard(views, key, rub, off = 0) {
+  const c = RATES.find((x) => x.key === key), v = `${fmt(views)} ${many(views)}`, cents = c && payCents(views, c.usd, off);
+  const cuts = CUTS.filter((x) => off & x.bit).map((x, i) => (i || x.bit === 2 ? x.name.replace(/^П/, "п") : x.name));
+  const cut = cuts.length ? [`Скидка: ${cuts.join(" и ")}${cuts.length > 1 ? `, вместе −${100 - left(off)}%` : ""}`] : [];
   return {
     parse_mode: "HTML",
-    text: !c ? `🧮 ${v}\n\nКакая категория?` : [
+    text: !c ? [`🧮 ${v}`, ...cut, "", "Какая категория?"].join("\n") : [
       `🧮 <b>${c.name}</b>, ${v}`, "",
-      `Выплата: <code>${money(cents)}</code> $${rub ? ` ≈ ${fmt(Math.round((cents / 100) * rub))} ₽` : ""}`,
-      `Ставка: ${c.usd} $ за 1 000 просмотров`,
+      `Выплата: <code>${money(cents)}</code> $${rub ? ` ≈ <code>${inRub(cents, rub)}</code> ₽` : ""}`,
+      `Ставка: ${c.usd} $ за 1 000 просмотров${rub ? `, курс ${+rub.toFixed(2)} ₽` : ""}`,
+      ...cut,
       ...(views < MIN_VIEWS ? ["", `⚠️ Меньше ${fmt(MIN_VIEWS)} просмотров, по условиям не платим`] : []),
     ].join("\n"),
-    reply_markup: { inline_keyboard: RATES.map((x) => [{ text: `${x.key === key ? "✅ " : ""}${x.name} · ${fmt(money(payCents(views, x.usd)))} $`, callback_data: `calc:${views}:${x.key}` }]) },
+    reply_markup: { inline_keyboard: [...RATES.map((x) => {
+      const sum = payCents(views, x.usd, off);
+      return [{ text: `${x.key === key ? "✅ " : ""}${x.btn || x.name} · ${fmt(money(sum))} $${rub ? ` · ${fmt(inRub(sum, rub))} ₽` : ""}`, callback_data: `calc:${views}:${x.key}:${off}` }];
+    }), CUTS.map((x) => ({ text: `${off & x.bit ? "✅" : "⬜️"} ${x.name}`, callback_data: `calc:${views}:${key || ""}:${off ^ x.bit}` }))] },
   };
 }
 
@@ -223,7 +242,7 @@ export async function ownerChat(m, text, cmd, env, tg) {
   if (m.photo && !text) return say("Скрин я прочитать не могу. " + HELP.pay);
   if (!text || text.startsWith("/")) return false;
   const views = parseViews(text);
-  if (views) { await tg("sendMessage", { chat_id: m.chat.id, ...calcCard(views) }); return true; }
+  if (views) { await tg("sendMessage", { chat_id: m.chat.id, ...calcCard(views, null, await rubRate(env)) }); return true; }
   // выплата или промокод: по слову в начале, по строке из панели или в ответ на подсказку после кнопки
   let kind = /^\s*выплат/i.test(text) || (/@[\w.]+/.test(text) && /просм/i.test(text)) ? "pay" : /^\s*промо/i.test(text) ? "promo" : null;
   if (!kind) {
@@ -239,7 +258,7 @@ export async function ownerChat(m, text, cmd, env, tg) {
   return say(kind === "pay" ? `💸 Делаю пост: ${spec.nick}, ${fmt(spec.rub)} ₽, ${fmt(spec.views)} просмотров. Около минуты.` : `🎟 Делаю пост с кодом ${spec.code}. Около минуты.`);
 }
 
-// Нажатия кнопок в личке: p:<действие>:<id поста>:<id данных>, lim — пороги, raf — розыгрыш, calc:<просмотры>:<категория>, fwd — старый вид отметки
+// Нажатия кнопок в личке: p:<действие>:<id поста>:<id данных>, lim — пороги, raf — розыгрыш, calc:<просмотры>:<категория>:<скидки>, fwd — старый вид отметки
 export const OWNER_DATA = /^(p|fwd|lim|raf|calc):/;
 export async function ownerButton(cq, env) {
   const tg = (method, body) => fetch(`https://api.telegram.org/bot${env.TG_BOT_TOKEN}/${method}`, {
@@ -261,10 +280,10 @@ export async function ownerButton(cq, env) {
     return toast(a === "real" ? `Живые игроки: от x${x}` : x ? `Боты: от x${x}` : "Демо-посты выключены");
   }
   if (kind === "calc") {
-    const views = Number(a);
-    if (!(views > 0) || !RATES.some((c) => c.key === b)) return toast();
-    const [rub] = await Promise.all([siteRub(), toast()]);
-    return tg("editMessageText", { chat_id, message_id: pm.message_id, ...calcCard(views, b, rub) });
+    const views = Number(a), off = pid === undefined ? 0 : Number(pid); // у сообщений без скидок четвёртого поля нет
+    if (!(views > 0) || ![0, 1, 2, 3].includes(off) || !(RATES.some((c) => c.key === b) || (b === "" && pid !== undefined))) return toast();
+    const [rub] = await Promise.all([rubRate(env), toast()]);
+    return tg("editMessageText", { chat_id, message_id: pm.message_id, ...calcCard(views, b, rub, off) });
   }
   if (kind === "raf") {
     if (a !== "day" && a !== "week") return toast();

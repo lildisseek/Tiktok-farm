@@ -9,7 +9,7 @@ export function fakeStore() {
   return { m, idFromName: () => "id", get: () => ({ fetch: (u, o) => s.fetch(new Request(u, o)) }) };
 }
 export const makeEnv = () => ({ GH_REPO: "o/r", TG_CHAT_ID: "-100", TG_WEBHOOK_SECRET: "s", TG_BOT_TOKEN: "t", GH_PAT: "p", OWNER_ID: "42", STORE: fakeStore() });
-export function net({ on = true, put = [200], site = {}, gone = true } = {}) {
+export function net({ on = true, put = [200], site = {}, gone = true, usd } = {}) {
   const calls = []; let n = 0;
   globalThis.fetch = async (url, opt = {}) => {
     url = String(url); const body = opt.body ? JSON.parse(opt.body) : null; calls.push({ url, body, method: opt.method });
@@ -18,6 +18,7 @@ export function net({ on = true, put = [200], site = {}, gone = true } = {}) {
       return on === null ? new Response("{}", { status: 404 }) : new Response(JSON.stringify({ sha: "x", content: btoa(JSON.stringify({ on })) }));
     }
     if (url.endsWith("/dispatches")) return new Response(null, { status: 204 });
+    if (url.includes("cbr-xml-daily.ru")) return usd ? new Response(JSON.stringify({ Valute: { USD: { Value: usd } } })) : new Response("", { status: 503 });
     if (url.startsWith("https://windrop.pro")) { const v = site[url.slice(19)]; return v === undefined ? new Response("{}", { status: 503 }) : new Response(JSON.stringify(v)); }
     return new Response(JSON.stringify({ ok: url.endsWith("/deleteMessage") ? gone : true, result: { message_id: 1 } }));
   };

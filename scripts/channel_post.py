@@ -111,6 +111,10 @@ def send(folder, chat):
     if post.get("raw"):  # служебное сообщение владельцу (варианты на выбор): готовый HTML без картинки и кнопок
         api("sendRichMessage", {"chat_id": chat, "rich_message": json.dumps({"html": emoji(post["raw"]), "skip_entity_detection": True}, ensure_ascii=False)})
         return
+    if post.get("caption"):  # обычное сообщение без кнопок — реклама для чужого канала, владелец пересылает его админу
+        name, method, kind = ("clip.mp4", "sendAnimation", "animation") if (folder / "clip.mp4").exists() else ("image.png", "sendPhoto", "photo")
+        m = api(method, {"chat_id": chat, "caption": post["caption"], "parse_mode": "HTML"}, {kind: (name, (folder / name).read_bytes())})
+        return print("  сообщение", m.get("message_id"), kind)
     image = next((folder / n for n in ("image.png", "image.jpg") if (folder / n).exists()), None)
     if not image:
         raise RuntimeError("нет image.png или image.jpg")

@@ -47,7 +47,13 @@ def scene(v):
     S.glow(60, Y0 + 1100, 760, "#ff8f33", .46, 1.6)
     # ветка и сова
     ox, oy, os_ = 868, Y0 + 838, 418
-    S.dyn(lambda c: hero.owl(c, ox, oy, os_, look=(-.8, .05), lid=.24, f=1, turn=-.30, tilt=-6, legs=False), L, (ox - os_ * .6, oy - os_ * 1.2, ox + os_ * .6, oy + os_ * .15))
+
+    def owl_(c):                                    # ниже ветки хвост не виден
+        c.save()
+        c.clipRect(skia.Rect.MakeLTRB(0, 0, W, oy + 46))
+        hero.owl(c, ox, oy, os_, look=(-.8, .05), lid=.24, f=1, turn=-.30, tilt=-6, legs=False)
+        c.restore()
+    S.dyn(owl_, L, (ox - os_ * .6, oy - os_ * 1.2, ox + os_ * .6, oy + os_ * .15))
     S.dyn(lambda c: limb(c, [(1200, oy + 74), (1010, oy + 34), (860, oy + 26), (700, oy + 58), (610, oy + 44)], [46, 38, 31, 21, 9], seed=5), L, (560, oy - 90, 1240, oy + 190))
 
     def toes(c):                                    # хвост остаётся за веткой, пальцы — поверх неё

@@ -1,0 +1,650 @@
+[
+ {
+  "file": "02-01",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Снаружи мороз, трещат деревья. А в двух метрах под снегом зимы нет. Там и будем жить."
+ },
+ {
+  "file": "02-02",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Место ищи на склоне. На ровном после первого дождя будет не дом, а бассейн."
+ },
+ {
+  "file": "02-03",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Чертёж. Два метра на три, потолок в твой рост. Вход снизу, чтобы вода уходила."
+ },
+ {
+  "file": "02-04",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Слоёв пять. Стены, брёвна, береста, земля и трава."
+ },
+ {
+  "file": "02-05",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[serious] Глубже пояса без досок не копай. Кубометр земли весит как машина."
+ },
+ {
+  "file": "02-06",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Брёвна клади вплотную. Береста не пустит воду, земля не пустит холод."
+ },
+ {
+  "file": "02-07",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Трубу выведи выше снега. И не затыкай все щели: печке тоже надо дышать."
+ },
+ {
+  "file": "02-08",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[amused] Ночью по крыше пройдёт лось. Он не знает, что это твой потолок."
+ },
+ {
+  "file": "02-09",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[softly] Печка потрескивает, пахнет дровами и травой. Наверху зима, а у тебя её нет. [whispers] Спи."
+ },
+ {
+  "file": "03-01",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Минус сорок. Палатку унесло ветром. Тебя согреет... снег."
+ },
+ {
+  "file": "03-02",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Снег нужен плотный. Наступи на него. Провалился, ищи дальше. Остался только след, режь."
+ },
+ {
+  "file": "03-03",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Чертёж. Три метра внутри. Кирпич почти метр в длину и двадцать сантиметров в толщину."
+ },
+ {
+  "file": "03-04",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Клади не рядами, а по спирали. И каждый кирпич чуть наклоняй внутрь."
+ },
+ {
+  "file": "03-05",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Последний вставь сверху, как пробку. Всё. Купол держит сам себя."
+ },
+ {
+  "file": "03-06",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Вход копай ниже пола. Холод тяжёлый: он стечёт вниз и там останется."
+ },
+ {
+  "file": "03-07",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[serious] И проткни в крыше дырку с кулак. Без неё к утру нечем будет дышать."
+ },
+ {
+  "file": "03-08",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[amused] Ночью придёт песец. [pause] Настоящий. Понюхает и ляжет рядом."
+ },
+ {
+  "file": "03-09",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[softly] Снаружи минус сорок. Внутри около нуля, для севера это почти лето. [whispers] Спи."
+ },
+ {
+  "file": "04-01",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Заблудился? Река почти всегда ведёт к людям. Можно идти. А можно плыть. Лёжа."
+ },
+ {
+  "file": "04-02",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Брёвна нужны сухие. Кинь в воду и смотри: сырое почти тонет, сухое лежит сверху."
+ },
+ {
+  "file": "04-03",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Чертёж. Три с половиной метра на два. Восемь брёвен толщиной с ведро."
+ },
+ {
+  "file": "04-04",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Жерди снизу, жерди сверху, брёвна между ними. Стянул концы, и получился бутерброд."
+ },
+ {
+  "file": "04-05",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Одно такое бревно держит килограммов восемьдесят. Восемь выдержат тебя, дом и сову. [amused] Даже после ужина."
+ },
+ {
+  "file": "04-06",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Домик ставь низкий и посередине. Высокий первым же ветром положит на бок."
+ },
+ {
+  "file": "04-07",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[serious] Услышал впереди шум, сразу к берегу. Это порог. И в темноте не плывём."
+ },
+ {
+  "file": "04-08",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Привяжи плот к дереву. Верёвку оставь с запасом: за ночь вода может подняться."
+ },
+ {
+  "file": "04-09",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[softly] Вода качает тебя, как в детстве. Звёзды сверху, и звёзды снизу. [whispers] Спи."
+ },
+ {
+  "file": "05-01",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Тебя выбросило на остров. Ляжешь спать на пляже, проснёшься в море."
+ },
+ {
+  "file": "05-02",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Найди полосу сухих водорослей. Досюда доходит прилив. Значит, строим выше."
+ },
+ {
+  "file": "05-03",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[amused] Но не под пальмой. Кокос весит полтора килограмма и падает молча."
+ },
+ {
+  "file": "05-04",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Чертёж. Пол поднимаем по колено. Пусть под ним ходят вода, ветер и крабы."
+ },
+ {
+  "file": "05-05",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Четыре столба, рама, пол и крутая крыша. Сорок пять градусов, не меньше."
+ },
+ {
+  "file": "05-06",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Листья клади снизу вверх, внахлёст, как рыбью чешую. Тогда дождь не найдёт щель."
+ },
+ {
+  "file": "05-07",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] С крыши пусти воду в скорлупу. Море пить нельзя, а дождь можно."
+ },
+ {
+  "file": "05-08",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[amused] Ночью придут крабы. Они заберут один ботинок. Не спорь с ними."
+ },
+ {
+  "file": "05-09",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[softly] Ливень стучит по листьям, внизу дышит море, а ты на втором этаже. [whispers] Спи."
+ },
+ {
+  "file": "06-01",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Воздух сорок три градуса. Песок шестьдесят. В пустыне выживает тот, кто днём спит."
+ },
+ {
+  "file": "06-02",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Тень от камня уползёт через час. Поэтому тень сделаем свою."
+ },
+ {
+  "file": "06-03",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Чертёж. Канава глубиной полметра, длиной с тебя. И две крыши, одна над другой."
+ },
+ {
+  "file": "06-04",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Между ними пустое место, с локоть. Верхняя крыша жарится, нижняя остаётся прохладной."
+ },
+ {
+  "file": "06-05",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Копай до рассвета. Днём каждый взмах лопаты стоит глотка воды."
+ },
+ {
+  "file": "06-06",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Песок насыпь с трёх сторон. Четвёртую оставь ветру."
+ },
+ {
+  "file": "06-07",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[warmly] Теперь внутри прохладнее градусов на двадцать. [amused] Даже сова довольна."
+ },
+ {
+  "file": "06-08",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Пей понемногу, но каждый час. Не жди жажды: она всегда опаздывает."
+ },
+ {
+  "file": "06-09",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[softly] Снаружи пекло, а у тебя тень и ветерок. Пойдём, когда выйдут звёзды. А пока... [whispers] Спи."
+ },
+ {
+  "file": "07-01",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] До темноты час. Ни палатки, ни спальника, ни спичек. Согреешься листьями."
+ },
+ {
+  "file": "07-02",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Правило одно: шалаш должен быть тесным. Печка в нём ты сам."
+ },
+ {
+  "file": "07-03",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Чертёж. Длинная жердь. Один конец на уровне пояса, второй на земле. Внутри место только для тебя."
+ },
+ {
+  "file": "07-04",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] По бокам палки, как рёбра у рыбы. Сверху ветки, чтобы листья не проваливались."
+ },
+ {
+  "file": "07-05",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Теперь листья. Мало. [pause] Ещё. [pause] [amused] Нет, ещё. Слой нужен с вытянутую руку."
+ },
+ {
+  "file": "07-06",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] И внутрь тоже, по колено. Холод приходит не сверху, а от земли."
+ },
+ {
+  "file": "07-07",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Залезай ногами вперёд. А вход закрой охапкой листьев, как пробкой."
+ },
+ {
+  "file": "07-08",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[amused] Рядом зашуршит ёж. Он спит точно так же. До самой весны."
+ },
+ {
+  "file": "07-09",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[softly] Дождь стекает по листьям, как по черепице. Внутри темно, тепло и пахнет осенью. [whispers] Спи."
+ },
+ {
+  "file": "08-01",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[serious] Машина застряла в метель. Связи нет. Запомни одно: не выходи."
+ },
+ {
+  "file": "08-02",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Люди терялись в тридцати метрах от своей двери. А машину спасатели найдут первой."
+ },
+ {
+  "file": "08-03",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Чертёж. Это уже дом, осталось утеплить. Коврики, чехлы, газеты: всё под себя и под куртку."
+ },
+ {
+  "file": "08-04",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[serious] Сначала откопай выхлопную трубу. Если она в снегу, газ пойдёт в салон."
+ },
+ {
+  "file": "08-05",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Двигатель включай на десять минут в час. И приоткрой окно на палец, где нет ветра."
+ },
+ {
+  "file": "08-06",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] На антенну привяжи красную тряпку. Белую машину в белом поле не видно."
+ },
+ {
+  "file": "08-07",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Раз в полчаса хлопай, топай и пой. [amused] Сова просит не петь."
+ },
+ {
+  "file": "08-08",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Спите по очереди. [amused] Тут тебе повезло: сова ночью не спит."
+ },
+ {
+  "file": "08-09",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[softly] Под утро ветер стихнет, и вдалеке мигнёт жёлтый огонёк. Это за тобой. Теперь можно. [whispers] Спи."
+ },
+ {
+  "file": "09-01",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Гроза застала в горах. Вот пещера. Но сначала спроси, кто дома."
+ },
+ {
+  "file": "09-02",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Посвети и послушай. Следы, кости, тёплая подстилка? [amused] Извинись и уходи."
+ },
+ {
+  "file": "09-03",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[serious] У самого входа не ложись. Молния умеет прыгать через него."
+ },
+ {
+  "file": "09-04",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Чертёж. Костёр под краем козырька, за ним стенка из камней. Ты между огнём и скалой."
+ },
+ {
+  "file": "09-05",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Стенка возвращает тепло тебе. А дым уходит наружу."
+ },
+ {
+  "file": "09-06",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[serious] В глубине огонь не разводи. Потолок нагреется и начнёт сыпаться."
+ },
+ {
+  "file": "09-07",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] И не бери камни из реки. Внутри у них вода, в костре такой камень взрывается."
+ },
+ {
+  "file": "09-08",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Под спину положи ветки, слоем с ладонь. Камень пьёт тепло всю ночь."
+ },
+ {
+  "file": "09-09",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[softly] Гроза ворчит где-то внизу, по стене ходят тени. Люди засыпали так десятки тысяч лет. [whispers] Спи."
+ },
+ {
+  "file": "10-01",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Днём плюс сто двадцать семь. Ночью минус сто семьдесят три. И ночь длится две недели."
+ },
+ {
+  "file": "10-02",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Но на Луне есть ямы, где всегда плюс семнадцать. Туда мы и идём."
+ },
+ {
+  "file": "10-03",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Глубина сто метров. Не бойся: здесь ты весишь в шесть раз меньше. [amused] Сова машет крыльями. Воздуха нет, не помогает."
+ },
+ {
+  "file": "10-04",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Чертёж. Внутри надувной купол. Снаружи толстый панцирь из лунной пыли."
+ },
+ {
+  "file": "10-05",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Панцирь печатает робот. Он закроет от радиации и от камней с неба."
+ },
+ {
+  "file": "10-06",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[serious] Дверей должно быть две. Вторую открывай, только когда закрыл первую."
+ },
+ {
+  "file": "10-07",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Сапоги оставь у входа. Лунная пыль острая, как битое стекло."
+ },
+ {
+  "file": "10-08",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Воду пускаем по кругу. [amused] Вчерашний чай станет завтрашним. Лучше об этом не думать."
+ },
+ {
+  "file": "10-09",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[softly] В окне висит Земля. Там сейчас вечер, и кто-то смотрит на Луну. На тебя. [whispers] Спи."
+ }
+]

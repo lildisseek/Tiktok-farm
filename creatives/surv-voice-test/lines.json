@@ -1,0 +1,26 @@
+[
+ {
+  "file": "a-igor",
+  "voice": [
+   "rUOpAdbAl56KxO00wR5D"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Застала ночь в лесу? Не ложись на землю. Она забирает тепло, и ночью по ней ходят. [amused] Сова уже помогает. [whispers] Спи."
+ },
+ {
+  "file": "b-anton",
+  "voice": [
+   "TpZlRcB7rTBboAYWa2DC"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Застала ночь в лесу? Не ложись на землю. Она забирает тепло, и ночью по ней ходят. [amused] Сова уже помогает. [whispers] Спи."
+ },
+ {
+  "file": "c-ivan",
+  "voice": [
+   "1qd9R09Ljlx9V1Ok0t5S"
+  ],
+  "model": "eleven_v4",
+  "text": "[calm] Застала ночь в лесу? Не ложись на землю. Она забирает тепло, и ночью по ней ходят. [amused] Сова уже помогает. [whispers] Спи."
+ }
+]

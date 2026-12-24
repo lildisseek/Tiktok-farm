@@ -1,6 +1,6 @@
 name: tt-check
 
-# Диагностика: статусы последних загрузок в TikTok.
+# Диагностика: можно ли сейчас постить (TikTok напрямую и через Zernio), последние видео и причины отказов. Ничего не публикует.
 on:
   workflow_dispatch:
 
@@ -24,3 +24,6 @@ jobs:
           TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
           TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
           TT_REFRESH_TOKEN: ${{ secrets.TT_REFRESH_TOKEN }}
+          ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
+          ZERNIO_API_KEY_2: ${{ secrets.ZERNIO_API_KEY_2 }}
+          ZERNIO_API_KEY_3: ${{ secrets.ZERNIO_API_KEY_3 }}

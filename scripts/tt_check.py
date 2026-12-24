@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Диагностика: что TikTok говорит про последние загрузки (status/fetch по publish_id из index.json)."""
+"""Диагностика публикации: можно ли сейчас постить и что вышло за последнее время. Только читает, ничего не публикует.
+1) TikTok напрямую, своим приложением (аккаунт из TT_REFRESH_TOKEN): creator_info и последние видео;
+2) Zernio: creator-info каждого аккаунта и последние посты с причинами отказов;
+3) status/fetch по publish_id из index.json (загрузки фермы)."""
+import datetime as dt
 import json
 import os
 import sys
@@ -7,20 +11,62 @@ import sys
 import requests
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from tg_stats import API, refresh, save_secret  # noqa: E402
+import tt_accounts  # noqa: E402
+from tg_stats import API, MSK, refresh, save_secret, videos  # noqa: E402
 
-rt = os.environ["TT_REFRESH_TOKEN"].strip()
-tok = refresh(rt)
-if tok.get("refresh_token") and tok["refresh_token"] != rt:
-    save_secret("TT_REFRESH_TOKEN", tok["refresh_token"])
-at = tok["access_token"]
-H = {"Authorization": f"Bearer {at}", "Content-Type": "application/json; charset=UTF-8"}
-print("scopes:", tok.get("scope"))
+at_msk = lambda t: dt.datetime.fromtimestamp(t, MSK).strftime("%d.%m %H:%M")
+clean = lambda d: {k: v for k, v in (d or {}).items() if "avatar" not in k.lower() and "token" not in k.lower() and "email" not in k.lower()}
 
-ci = requests.post(f"{API}/post/publish/creator_info/query/", headers=H, json={}, timeout=30).json()
-print("creator_info:", json.dumps(ci, ensure_ascii=False)[:600])
 
-recs = [r for r in json.load(open("index.json")) if r.get("publishId")][-8:]
-for r in recs:
-    j = requests.post(f"{API}/post/publish/status/fetch/", headers=H, json={"publish_id": r["publishId"]}, timeout=30).json()
-    print(f"{r['id']:8} {r.get('postedAt', '')[:16]}  ->", json.dumps(j, ensure_ascii=False)[:400])
+def direct():
+    rt = os.environ["TT_REFRESH_TOKEN"].strip()
+    tok = refresh(rt)
+    if tok.get("refresh_token") and tok["refresh_token"] != rt:
+        save_secret("TT_REFRESH_TOKEN", tok["refresh_token"])
+    H = {"Authorization": f"Bearer {tok['access_token']}", "Content-Type": "application/json; charset=UTF-8"}
+    print("разрешения:", tok.get("scope"))
+    ci = requests.post(f"{API}/post/publish/creator_info/query/", headers=H, json={}, timeout=30).json()
+    print("TikTok напрямую, creator_info: код =", (ci.get("error") or {}).get("code"), "|", (ci.get("error") or {}).get("message"), "|", json.dumps(clean(ci.get("data")), ensure_ascii=False))
+    for v in (videos(tok["access_token"], 1) or [])[:12]:
+        print(f"  видео {at_msk(v['create_time'])}  {v.get('view_count')} просм.  {(v.get('video_description') or v.get('title') or '')[:60]!r}")
+    for r in [r for r in json.load(open("index.json")) if r.get("publishId")][-4:]:
+        j = requests.post(f"{API}/post/publish/status/fetch/", headers=H, json={"publish_id": r["publishId"]}, timeout=30).json()
+        print(f"  ферма {r['id']:8} {r.get('postedAt', '')[:16]}  ->", json.dumps(j, ensure_ascii=False)[:260])
+
+
+def zernio():
+    base = tt_accounts.zernio_base()
+    names = {a["id"]: a["username"] for a in tt_accounts.accounts().values() if a.get("id")}
+    for var in tt_accounts.ZERNIO_KEYS:
+        key = (os.environ.get(var) or "").strip()
+        if not key:
+            continue
+        get = lambda path, **q: requests.get(f"{base}/{path}", params=q, headers={"Authorization": f"Bearer {key}"}, timeout=40)
+        for a in tt_accounts.accounts().values():
+            if (a.get("key") or "ZERNIO_API_KEY") != var or not a.get("id"):
+                continue
+            for path in (f"accounts/{a['id']}/tiktok/creator-info", f"accounts/{a['id']}/health"):
+                r = get(path)
+                try:
+                    body = r.json()
+                except ValueError:
+                    body = {}
+                body = {k: clean(v) if isinstance(v, dict) else v for k, v in clean(body).items()}
+                print(f"Zernio @{a['username']} {path.rsplit('/', 1)[-1]}: HTTP {r.status_code}", json.dumps(body, ensure_ascii=False)[:900])
+        r = get("posts", platform="tiktok", limit=15)
+        if not r.ok:
+            print(f"Zernio {var} posts: HTTP {r.status_code}")
+            continue
+        for p in r.json().get("posts") or []:
+            for pl in p.get("platforms") or []:
+                acc = pl.get("accountId")
+                acc = names.get(str(acc.get("_id") if isinstance(acc, dict) else acc), "?")
+                e = {k: pl.get(k) for k in ("error", "errorMessage", "errorCategory", "errorSource", "errorCode") if pl.get(k)}
+                print(f"  пост {str(pl.get('publishedAt') or p.get('publishedAt') or p.get('scheduledFor') or p.get('createdAt'))[:16]}Z  @{acc}  {pl.get('status')}  {(p.get('content') or '')[:40]!r}  {json.dumps(e, ensure_ascii=False)[:500] if e else ''}")
+
+
+for step in (direct, zernio):
+    try:
+        step()
+    except Exception as e:  # noqa: BLE001
+        print(f"{step.__name__}: не вышло — {type(e).__name__}: {str(e)[:200]}")

@@ -364,7 +364,7 @@ def run_telegram_voice(payload_json: str):
         ]
         if item_id:
             head.append(f"🆔 {tg.esc(item_id)}")
-        same = re.match(r"(town|bit8)_", item_id or "") and subs and not insert and not audio_id      # такой ролик на Диске уже лежит
+        same = re.match(r"(town|bit8|surv)_", item_id or "") and subs and not insert and not audio_id      # такой ролик на Диске уже лежит
         if gdrive.enabled() and not same:
             try:
                 dname = gdrive.output_name(item_id or "", title, (" (озвучено)" if audio_id else "") + (" с баннером" if insert else "") + ("" if subs else " без субтитров"))

@@ -480,6 +480,27 @@ class Zernio(unittest.TestCase):
         self.assertEqual([k("town_e06"), k("bit8_01"), k("gd_1"), k("", "8 бит рыцарь.mp4"), k("", "8-битные истории"), k("", "8bit_story"), k("", "18 бит"), k("", "8 битв")],
                          ["town", "bit8", "main", "bit8", "bit8", "bit8", "main", "main"])
 
+    def test_survival_account(self):
+        """«Дожить до утра»: пока в config нет ника — серии идут в основной; появился — в свой, с хештегами рубрики."""
+        d, ta = vp.describe, sys.modules["tt_accounts"]
+        cfg = json.load(open(os.path.join(d.ROOT, "config", "tiktok-accounts.json"), encoding="utf-8"))
+        self.assertEqual((cfg["surv"]["key"], cfg["surv"]["folder"], cfg["surv"]["clean"]), ("ZERNIO_API_KEY_2", "Дожить до утра", True))
+        card = "Снаружи метель.\nСохрани.\n\n#дожитьдоутра #выживание #лайфхаки #shm_project"
+
+        def with_name(name):
+            cfg["surv"]["username"] = name
+            return mock.patch.object(ta.json, "load", lambda f: json.loads(json.dumps(cfg)))
+        with with_name(""):
+            self.assertNotIn("surv", d.accounts())
+            self.assertEqual([d.account_key("surv_08"), d.account_key("", "Дожить до утра clip.mp4")], ["main", "main"])
+        with with_name("do_utra"):
+            self.assertEqual([d.account_key("surv_08"), d.account_key("surv_t77"), d.account_key("", "Дожить до утра clip.mp4"), d.account_key("", "лайфхак с фольгой"), d.account_key("", "как выжить в отеле"), d.account_key("town_e06")],
+                             ["surv", "surv", "surv", "surv", "main", "town"])
+            self.assertEqual(ta.retag(card, "surv_08"), "Снаружи метель.\nСохрани.\n\n#дожитьдоутра #выживание #лайфхаки")
+            self.assertEqual(vp.ensure_required_tags(ta.retag(card, "surv_08"), brand=False, item_id="surv_08"), "Снаружи метель.\nСохрани.\n\n#дожитьдоутра #выживание #лайфхаки")
+            self.assertIn("#shm_project", ta.retag(card, acc="main"))
+            self.assertNotIn("дожитьдоутра", ta.retag(card, acc="main"))
+
     def test_new_video_tags(self):
         """Описание нового видео: 8BitAnim — свои хештеги, не больше пяти и без #WinDrop; основной — как раньше."""
         d = vp.describe

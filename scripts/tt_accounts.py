@@ -10,16 +10,19 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 def accounts() -> dict:
     cfg = json.load(open(os.path.join(ROOT, "config", "tiktok-accounts.json"), encoding="utf-8"))
-    return {k: v for k, v in cfg.items() if isinstance(v, dict)}
+    return {k: v for k, v in cfg.items() if isinstance(v, dict) and v.get("username")}      # без ника аккаунт ещё не подключён
 
 
 def account_key(item_id: str = "", hint: str = "") -> str:
-    """Какому аккаунту серия: id town_* → town, id bit8_* или «8 бит» в имени файла / подписи (hint) → bit8, остальное → main."""
+    """Какому аккаунту серия: id town_* → town, id bit8_* или «8 бит» в имени файла / подписи (hint) → bit8,
+    id surv_*, «дожить до утра» или «лайфхак» → surv (когда он подключён), остальное → main."""
     s = item_id or ""
     if re.search(r"(^|[^a-z])town_", s, re.I):
         return "town"
     if re.search(r"(^|[^a-z0-9])bit8_", s, re.I) or re.search(r"(?<!\d)8[\s_-]*(бит(?!в)|bit)", f"{s} {hint}", re.I):
         return "bit8"
+    if (re.search(r"(^|[^a-z0-9])surv_", s, re.I) or re.search(r"дожить до утра|лайфхак", f"{s} {hint}", re.I)) and "surv" in accounts():
+        return "surv"
     return "main"
 
 

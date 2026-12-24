@@ -45,6 +45,10 @@ N_FRAMES = 8
 BIT8_HINT = ("Рубрика «8 BIT НАУКА» (аккаунт 8BitAnim): короткие пиксельные ролики, которые объясняют, как что-то устроено (PIXEL LAB). Рубрику не меняй, "
              "в series — «8 BIT НАУКА · <вопрос из ролика>». description начни с самого вопроса или неожиданного факта из ролика, без «узнайте» и «ролик объясняет». "
              "В hashtags — только два слова по теме: #наука и точное (#физика, #химия, #биология, #космос, #технологии). ")
+SURV_HINT = ("Рубрика «Дожить до утра»: спокойный мульт на ночь про выживание, постройки и лайфхаки, как устроить ночлег где угодно (герой в красной шапке и сова). "
+             "Рубрику не меняй, в series — «Дожить до утра · <о чём серия>». description — одна-две спокойные фразы и вопрос зрителю, без «узнайте», «ролик объясняет» и запугивания. "
+             "В hashtags — только два точных слова по теме. ")
+HINTS = {"bit8": BIT8_HINT, "surv": SURV_HINT}
 W, H = 1080, 1920
 
 SYSTEM = """Ты редактор TikTok-аккаунта SHM_PROJECT с короткими 2D-анимационными роликами.
@@ -614,7 +618,7 @@ def run_telegram(payload_json: str):
             video = download_video(p["file_id"], int(p.get("file_size") or 0), os.path.join(work, "in.mp4"))
         # Аккаунт: у темы «Maker.GPT analytics» — 8BitAnim; «8 бит» в имени файла или подписи — тоже он; остальное — основной. Сменить можно на панели
         acc = p.get("account") if p.get("account") in accounts() else account_key("", f"{p.get('file_name') or ''} {raw_note}")
-        hint = BIT8_HINT + clean_note if acc == "bit8" else clean_note
+        hint = HINTS.get(acc, "") + clean_note
         data, frame = analyze(video, hint, acc)
         head_acc = f"👤 Аккаунт: {accounts()[acc]['name']}" if acc != "main" else ""
         cover = make_cover(frame, str(data.get("title") or ""), os.path.join(work, "cover.jpg"))
@@ -644,7 +648,7 @@ def run_telegram(payload_json: str):
             except Exception as ze:  # noqa: BLE001
                 head.append(f"⚠️ Автопостинг Zernio не прошёл: <code>{tg.esc(str(ze)[:200])}</code>")
         else:
-            item_id = (f"bit8_{'x' if external else ''}{p.get('message_id') or int(time.time())}" if acc == "bit8" else
+            item_id = (f"{acc}_{'x' if external else 't' if acc == 'surv' else ''}{p.get('message_id') or int(time.time())}" if acc in HINTS else
                        f"tgx_{p.get('message_id')}" if external else f"tg_{p.get('message_id') or int(time.time())}")
             if accounts()[acc].get("folder") and gdrive.enabled():      # 8-бит истории сразу кладём в свою папку на Диске
                 try:

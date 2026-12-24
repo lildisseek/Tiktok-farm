@@ -270,9 +270,9 @@ def sync_folder(folder_ref: str, max_items: int = 3, payload_json: str = ""):
             hint = f"Файл с Google Диска: {rel_label}"
             if ffolder:
                 hint = f"Папка сериала: {ffolder} | Имя файла: {fname}"
-            # Папка 8BitStories (или «8 бит» в имени) — аккаунт 8BitAnim, остальное — основной
+            # Папка 8BitStories (или «8 бит» в имени) — аккаунт 8BitAnim, «Дожить до утра» — аккаунт про выживание, остальное — основной
             acc = describe.account_key("", f"{ffolder} {fname}")
-            data, frame = describe.analyze(local_video, (describe.BIT8_HINT if acc == "bit8" else "") + hint, acc)
+            data, frame = describe.analyze(local_video, describe.HINTS.get(acc, "") + hint, acc)
             cover = describe.make_cover(frame, str(data.get("title") or ""), os.path.join(work, "cover.jpg"))
 
             title_clean = str(data.get("title") or fname).replace("|", " ").strip()

@@ -147,7 +147,8 @@ async function openPanel(chatId, mid, assets, env) {
   }
   // Аккаунт: записанный в карточке или по id серии. Пометка ИИ: у «В этом городе» и 8-бит историй (рисованное) по умолчанию снята, у основного стоит
   const byKey = PANEL_ACC.findIndex((a) => a.key === card.account);
-  const t = byKey >= 0 ? byKey : /^town_/.test(card.id || "") ? 1 : /^bit8_/.test(card.id || "") ? 2 : 0;
+  const byId = PANEL_ACC.findIndex((a) => String(card.id || "").startsWith(a.key + "_"));      // town_e06, bit8_px07, surv_08
+  const t = byKey >= 0 ? byKey : Math.max(0, byId);
   const st = (card.has_banner === true ? "2" : card.has_banner === false ? "0" : "3") + (card.nosub_asset ? "1" : "2") + t + PANEL_ACC[t].ai;
   return say(panelText(escHtml(card.title || card.id || "Серия"), st), panelKeyboard(mid, st));
 }
@@ -181,7 +182,7 @@ async function panelButton(cq, env, tgc) {
   if (/^\d{3}$/.test(st || "")) st += st[2] === "1" ? "0" : "1";      // панель, присланная до появления кнопки «Пометка ИИ»
   const toast = (text, show_alert = false) => tgc("answerCallbackQuery", { callback_query_id: cq.id, ...(text ? { text, show_alert } : {}) });
   const bound = env.TG_CHAT_ID && env.TG_CHAT_ID !== "none" ? String(env.TG_CHAT_ID) : "";
-  if ((bound && bound !== String(pm.chat.id)) || !/^\d+$/.test(mid || "") || !/^[0-5][0-2][0-2][01]$/.test(st || "")) return toast();
+  if ((bound && bound !== String(pm.chat.id)) || !/^\d+$/.test(mid || "") || !/^[0-5][0-2]\d[01]$/.test(st || "") || !PANEL_ACC[st[2]]) return toast();
   const [b, s, t, ai] = st;
   const title = escHtml((String(pm.text || "").split("\n")[0] || "").replace(/^🎬\s*/u, "") || "Серия");
   const edit = (text, reply_markup) => tgc("editMessageText", { chat_id: pm.chat.id, message_id: pm.message_id, parse_mode: "HTML", text, ...(reply_markup ? { reply_markup } : {}) });

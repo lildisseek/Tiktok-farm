@@ -248,6 +248,16 @@ class Question(unittest.TestCase):
         self.assertEqual(self.go(account="town")["caption"], "Последний уровень\n\n#8бит #mogglox")
         self.assertEqual(self.go(account="нет такого")["acc"], "bit8")
 
+    def test_ad_label_follows_the_panel(self):
+        """Кнопка «Рекламный контент»: без баннера — как выбрано, с баннером пометка остаётся всегда."""
+        for item, choice, want in (("town_e05", None, False), ("town_e05", True, True), ("gd_1", None, True), ("gd_1", False, False)):
+            self.item = item
+            post = self.go(**({} if choice is None else {"ad_label": choice}))
+            self.assertEqual((post["ad"], "windrop" in post["caption"].lower()), (want, want), (item, choice))
+        self.assertTrue(self.go("v2", ad_label=False)["ad"])
+        self.has_banner = True
+        self.assertTrue(self.go("skip", ad_label=False)["ad"])
+
     def test_panel_finds_banner_inside(self):
         """Выбрали «без баннера», а он уже в ролике: это реклама — пометка и #WinDrop остаются."""
         self.has_banner = True

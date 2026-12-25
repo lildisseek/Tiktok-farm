@@ -93,11 +93,12 @@ async function stagedAssets(env) {
 }
 
 // Панель перед публикацией: 👍 на карточке → баннеры, субтитры, пометка ИИ, аккаунт, «Опубликовать». Пока не нажато «Опубликовать», ничего не выходит.
-// Выбор хранится в самих кнопках: pn:<действие>:<id сообщения карточки>:<баннер><субтитры><аккаунт><пометка ИИ>
+// Выбор хранится в самих кнопках: pn:<действие>:<id сообщения карточки>:<баннер><субтитры><аккаунт><пометка ИИ><рекламный контент>
 //   баннер:   0 — нет, 1 — старый, 4 — новый, 5 — новый V2, 2 — уже вшит в ролик, 3 — не добавлять (есть ли вшитый, неизвестно)
 //             включён всегда не больше чем один: второй выключает первый
 //   субтитры: 1 — есть, 0 — убрать, 2 — вшиты, версии без них нет
-//   аккаунт:  номер в PANEL_ACC; clean — без баннера выходит без #WinDrop и без пометки «рекламный контент»
+//   аккаунт:  номер в PANEL_ACC; clean — без баннера по умолчанию выходит без #WinDrop и без пометки «рекламный контент»
+//   рекламный контент: 1 — пометка и #WinDrop, 0 — ни того ни другого. С баннером всегда 1: скрыть рекламу кнопкой нельзя
 const PANEL_ACC = [                                                        // как в config/tiktok-accounts.json
   { key: "main", name: "SHM_PROJECT", tag: "#shm_project", clean: false, ai: "1" },
   { key: "town", name: "Mogg City", tag: "#mogglox", clean: true, ai: "0" },
@@ -108,16 +109,17 @@ function bannerWords(b) {
   if (PANEL_BAN[b]) return `${PANEL_BAN[b].name.replace(/^./u, (c) => c.toLowerCase())} в середине`;
   return { 0: "без баннера", 2: "баннер уже в ролике", 3: "баннер не добавляю (если он уже вшит, останется)" }[b];
 }
+const adLocked = (b) => b === "2" || !!PANEL_BAN[b];                       // в ролике есть баннер
+const adDefault = (b, t) => (adLocked(b) || !PANEL_ACC[t].clean ? "1" : "0");
 function panelText(title, st) {
-  const [b, s, t, ai] = st;
+  const [b, s, t, ai, ad] = st;
   const subs = { 0: "без субтитров", 1: "с субтитрами", 2: "субтитры вшиты в ролик" }[s];
   const acc = PANEL_ACC[t];
-  const clean = acc.clean && b === "0";
   return `🎬 <b>${title}</b>\nЕщё не опубликована. Настрой кнопками и нажми «Опубликовать».\n\nВыйдет в <b>${acc.name}</b>: ${bannerWords(b)}, ${subs}, ${ai === "1" ? "с пометкой" : "без пометки"} «создано ИИ». ` +
-    (clean ? `Хештег ${acc.tag}, без #WinDrop и без пометки «рекламный контент».` : `Хештеги ${acc.tag} #WinDrop, с пометкой «рекламный контент».`);
+    (ad === "0" ? `Хештег ${acc.tag}, без #WinDrop и без пометки «рекламный контент».` : `Хештеги ${acc.tag} #WinDrop, с пометкой «рекламный контент».`);
 }
 function panelKeyboard(mid, st) {
-  const [b, s, t, ai] = st;
+  const [b, s, t, ai, ad] = st;
   const d = (a) => `pn:${a}:${mid}:${st}`;
   const banners = b === "2" ? [[{ text: "🟩 Баннер уже в ролике", callback_data: d("v") }]]
     : [5, 4, 1].map((k) => [{ text: b === String(k) ? `🟩 ${PANEL_BAN[k].name}: ВКЛ` : `⬜️ ${PANEL_BAN[k].name}: ВЫКЛ`, callback_data: d(PANEL_BAN[k].act) }]);
@@ -125,6 +127,7 @@ function panelKeyboard(mid, st) {
     ...banners,
     [{ text: s === "2" ? "💬 Субтитры вшиты" : s === "1" ? "💬 Субтитры: ВКЛ" : "🔇 Субтитры: ВЫКЛ", callback_data: d("s") },
      { text: ai === "1" ? "🤖 Пометка ИИ: ВКЛ" : "⬜️ Пометка ИИ: ВЫКЛ", callback_data: d("a") }],
+    [{ text: ad === "1" ? "📢 Рекламный контент: ВКЛ" : "⬜️ Рекламный контент: ВЫКЛ", callback_data: d("r") }],
     [{ text: `👤 Аккаунт: ${PANEL_ACC[t].name}`, callback_data: d("t") }],
     [{ text: "🚀 Опубликовать", callback_data: d("go") }],
     [{ text: "✖️ Отмена", callback_data: d("no") }],
@@ -149,7 +152,8 @@ async function openPanel(chatId, mid, assets, env) {
   const byKey = PANEL_ACC.findIndex((a) => a.key === card.account);
   const byId = PANEL_ACC.findIndex((a) => String(card.id || "").startsWith(a.key + "_"));      // town_e06, bit8_px07, surv_08
   const t = byKey >= 0 ? byKey : Math.max(0, byId);
-  const st = (card.has_banner === true ? "2" : card.has_banner === false ? "0" : "3") + (card.nosub_asset ? "1" : "2") + t + PANEL_ACC[t].ai;
+  const b = card.has_banner === true ? "2" : card.has_banner === false ? "0" : "3";
+  const st = b + (card.nosub_asset ? "1" : "2") + t + PANEL_ACC[t].ai + adDefault(b, t);
   return say(panelText(escHtml(card.title || card.id || "Серия"), st), panelKeyboard(mid, st));
 }
 
@@ -182,17 +186,21 @@ async function panelButton(cq, env, tgc) {
   if (/^\d{3}$/.test(st || "")) st += st[2] === "1" ? "0" : "1";      // панель, присланная до появления кнопки «Пометка ИИ»
   const toast = (text, show_alert = false) => tgc("answerCallbackQuery", { callback_query_id: cq.id, ...(text ? { text, show_alert } : {}) });
   const bound = env.TG_CHAT_ID && env.TG_CHAT_ID !== "none" ? String(env.TG_CHAT_ID) : "";
-  if ((bound && bound !== String(pm.chat.id)) || !/^\d+$/.test(mid || "") || !/^[0-5][0-2]\d[01]$/.test(st || "") || !PANEL_ACC[st[2]]) return toast();
-  const [b, s, t, ai] = st;
+  if ((bound && bound !== String(pm.chat.id)) || !/^\d+$/.test(mid || "") || !/^[0-5][0-2]\d[01]{1,2}$/.test(st || "") || !PANEL_ACC[st[2]]) return toast();
+  if (st.length === 4) st += adDefault(st[0], st[2]);                  // панель, присланная до кнопки «Рекламный контент»
+  const [b, s, t, ai, ad] = st;
   const title = escHtml((String(pm.text || "").split("\n")[0] || "").replace(/^🎬\s*/u, "") || "Серия");
   const edit = (text, reply_markup) => tgc("editMessageText", { chat_id: pm.chat.id, message_id: pm.message_id, parse_mode: "HTML", text, ...(reply_markup ? { reply_markup } : {}) });
-  if (/^[bvnosat]$/.test(act)) {
+  if (/^[bvnosatr]$/.test(act)) {
     const ban = { b: "1", o: "1", n: "4", v: "5" }[act];                    // b — кнопка «Баннер» на панелях до появления трёх баннеров
     if (ban && b === "2") return toast("Баннер уже вшит в этот ролик, убрать его кнопкой нельзя.", true);
     if (act === "s" && s === "2") return toast("У этой серии субтитры вшиты: версии без них нет.", true);
+    if (act === "r" && adLocked(b)) return toast("В ролике баннер WinDrop, это реклама: пометку TikTok требует. Чтобы снять её, выключи баннер.", true);
     const t2 = act === "t" ? String((Number(t) + 1) % PANEL_ACC.length) : t;
-    const next = (ban ? (b === ban ? (PANEL_ACC[t].clean ? "0" : "3") : ban) : b) + (act === "s" ? (s === "1" ? "0" : "1") : s) + t2 +
-      (act === "a" ? (ai === "1" ? "0" : "1") : act === "t" ? PANEL_ACC[t2].ai : ai);
+    const b2 = ban ? (b === ban ? (PANEL_ACC[t].clean ? "0" : "3") : ban) : b;
+    const next = b2 + (act === "s" ? (s === "1" ? "0" : "1") : s) + t2 +
+      (act === "a" ? (ai === "1" ? "0" : "1") : act === "t" ? PANEL_ACC[t2].ai : ai) +
+      (act === "r" ? (ad === "1" ? "0" : "1") : ban || act === "t" ? adDefault(b2, t2) : ad);
     await toast();
     return edit(panelText(title, next), panelKeyboard(mid, next));
   }
@@ -203,13 +211,13 @@ async function panelButton(cq, env, tgc) {
   if (act !== "go") return toast();
   const who = escHtml([cq.from?.first_name, cq.from?.last_name].filter(Boolean).join(" ") || cq.from?.username || "");
   await toast("Публикую");
-  await edit(`⏳ Публикую «${title}» в TikTok (${PANEL_ACC[t].name}): ${b === "3" ? "без вставки баннера" : bannerWords(b)}, ${s === "0" ? "без субтитров" : "с субтитрами"}, ${ai === "1" ? "с пометкой" : "без пометки"} «создано ИИ». Обычно 1–3 минуты.${who ? ` (нажал ${who})` : ""}`, CANCEL);
+  await edit(`⏳ Публикую «${title}» в TikTok (${PANEL_ACC[t].name}): ${b === "3" ? "без вставки баннера" : bannerWords(b)}, ${s === "0" ? "без субтитров" : "с субтитрами"}, ${ai === "1" ? "с пометкой" : "без пометки"} «создано ИИ», ${ad === "1" ? "с пометкой" : "без пометки"} «рекламный контент». Обычно 1–3 минуты.${who ? ` (нажал ${who})` : ""}`, CANCEL);
   const gh = await fetch(`https://api.github.com/repos/${env.GH_REPO}/dispatches`, {
     method: "POST", headers: ghHeaders(env),
     body: JSON.stringify({ event_type: "tg_voice_post", client_payload: {
       panel: true, chat_id: pm.chat.id, thread_id: pm.message_thread_id ?? null, reply_to_id: Number(mid), ack_id: pm.message_id,
       banner: PANEL_BAN[b] ? PANEL_BAN[b].kind : "skip",                    // не больше 10 полей: предел GitHub для client_payload
-      subs: s !== "0", ai_label: ai === "1", account: PANEL_ACC[t].key, from_reaction: true,
+      subs: s !== "0", ai_label: ai === "1", account: PANEL_ACC[t].key, ad_label: ad === "1",
     } }),
   });
   if (!gh.ok) await edit(`❌ GitHub не принял запуск (${gh.status}). «${title}» не опубликована: сними 👍 и поставь заново.`);

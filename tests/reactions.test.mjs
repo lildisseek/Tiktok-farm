@@ -160,7 +160,7 @@ test("«Опубликовать» отправляет выбранное, из
   let kb = (await panel()).kb;
   kb = (await press(btn(kb, /Субтитры/).callback_data)).kb;
   const r = await press(btn(kb, /Опубликовать/).callback_data);
-  assert.deepEqual(r.sent, [{ event_type: "tg_voice_post", client_payload: { panel: true, chat_id: -100, thread_id: 4, reply_to_id: 121, ack_id: 500, banner: "skip", subs: false, ai_label: false, account: "town", from_reaction: true } }]);
+  assert.deepEqual(r.sent, [{ event_type: "tg_voice_post", client_payload: { panel: true, chat_id: -100, thread_id: 4, reply_to_id: 121, ack_id: 500, banner: "skip", subs: false, ai_label: false, account: "town", ad_label: false } }]);
   assert.deepEqual(r.kb.map((b) => b.text), ["✖️ Отменить"]);
   assert.match(r.text, /Публикую/);
   const on = await press(btn((await press(btn((await panel()).kb, /Старый баннер/).callback_data)).kb, /Опубликовать/).callback_data);
@@ -212,4 +212,22 @@ test("кнопки из чужого чата и отказ GitHub", async () =>
   const go = btn((await panel()).kb, /Опубликовать/).callback_data;
   assert.equal((await press(go, { chat: -200 })).sent.length, 0);
   assert.match((await press(go, { gh: 403 })).text, /не принял/);
+});
+
+test("«Рекламный контент»: без баннера включается и выключается, с баннером заперт; уходит в публикацию", async () => {
+  const pl = async (r) => (await press(btn(r.kb, /Опубликовать/).callback_data)).sent[0].client_payload;
+  let r = await panel({ card: { id: "ep_1", title: "Свидетель", has_banner: false } });      // основной аккаунт: по умолчанию стоит
+  assert.ok(btn(r.kb, /Рекламный контент: ВКЛ/));
+  assert.equal((await pl(r)).ad_label, true);
+  r = await press(btn(r.kb, /Рекламный контент/).callback_data);
+  assert.ok(btn(r.kb, /Рекламный контент: ВЫКЛ/));
+  assert.match(r.text, /без #WinDrop и без пометки «рекламный контент»/);
+  assert.equal((await pl(r)).ad_label, false);
+  assert.ok(Object.keys(await pl(r)).length <= 10);                                          // предел GitHub
+  r = await press(btn(r.kb, /Новый баннер V2/).callback_data);                               // баннер возвращает пометку
+  assert.ok(btn(r.kb, /Рекламный контент: ВКЛ/));
+  assert.ok(!(await press(btn(r.kb, /Рекламный контент/).callback_data)).text);              // и снять её нельзя
+  r = await panel();                                                                        // Mogg City: по умолчанию снята
+  assert.ok(btn(r.kb, /Рекламный контент: ВЫКЛ/));
+  assert.ok(btn((await press(btn(r.kb, /Рекламный контент/).callback_data)).kb, /Рекламный контент: ВКЛ/));
 });

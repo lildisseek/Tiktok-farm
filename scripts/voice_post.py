@@ -335,8 +335,9 @@ def run_telegram_voice(payload_json: str):
             log(f"баннер вставлен: {bi}")
             final_video = with_b
 
-        # Серия «В этом городе» или 8-бит история без баннера — не реклама: убираем и #WinDrop из подписи. Текст, который написал сам владелец, не режем.
-        no_brand = choice == "skip" and not inside and clean
+        # Без баннера серия — не реклама, если так выбрано на панели (кнопка «Рекламный контент»), а без выбора — по аккаунту (clean).
+        # С баннером пометка остаётся при любом выборе. Без пометки убираем и #WinDrop из подписи. Текст, который написал сам владелец, не режем.
+        no_brand = choice == "skip" and not inside and (clean if p.get("ad_label") is None else p["ad_label"] is False)
         if no_brand and not custom_note:
             base_caption = re.sub(r"[ \t]*#windrop\b", "", base_caption, flags=re.I)
         caption = ensure_required_tags(custom_note if custom_note else base_caption, brand=not no_brand, item_id=item_id or "", acc=acc)

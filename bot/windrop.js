@@ -209,13 +209,25 @@ function calcCard(views, key, rub, off = 0) {
   };
 }
 
-// ── Сводка выплат: по четвергам бот напоминает и закрепляет сообщение, владелец присылает два числа, выходит пост.
-// ask = {mid} — закреплённое напоминание, на которое ещё не ответили; done — день последней сводки
+// ── Сводка выплат. Четверг, 18:00 — напоминание с закрепом; владелец присылает два числа; пятница, к 18:00 — пост.
+// ask = {mid} — закреплённое напоминание без ответа; plan — цифры, которые ждут пятницы;
+// late — пятница наступила, а цифр не было: следующие пойдут в работу сразу; done — день последней сводки
 const SUM = "сумму и просмотры одной строкой:\n\n60 891 ₽ 627 000 просмотров";
+const SUM_AT = 17 * 60 + 55; // видео рисуется пару минут, к 18:00 пост уже в личке
 const mskDay = (t) => new Date(t + MSK).toISOString().slice(0, 10);
+const both = (x) => `${fmt(x.rub)} ₽, ${fmt(x.views)} ${many(x.views)}`;
+const dayName = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", timeZone: "UTC" });
+// ближайшая пятница, 18:00; soon=false — в эту пятницу пост уже должен был выйти
+function nextFriday(now) {
+  const d = new Date(now + MSK), left = (5 - d.getUTCDay() + 7) % 7;
+  const date = dayName.format(new Date(now + MSK + left * DAY));
+  return { soon: left > 0 || d.getUTCHours() * 60 + d.getUTCMinutes() < SUM_AT, text: left === 0 ? "сегодня" : left === 1 ? "завтра" : `в пятницу, ${date},` };
+}
 async function remindSum(env, tg) {
-  const chat_id = env.OWNER_ID, old = await store(env, "get", "ask");
-  const r = await tg("sendMessage", { chat_id, text: `📌 Посчитайте, сколько вы выплатили за эту неделю\n\nПришлите ${SUM}\n\nЯ сделаю пост и сниму закреп.` });
+  const chat_id = env.OWNER_ID, [old, plan] = await Promise.all([store(env, "get", "ask"), store(env, "get", "plan")]);
+  await store(env, "del", "late");
+  if (plan) return Boolean((await tg("sendMessage", { chat_id, text: `📅 Сводка выйдет в пятницу в 18:00: ${both(plan)}.\n\nЕсли цифры изменились, пришлите новую строку.` }))?.result);
+  const r = await tg("sendMessage", { chat_id, text: `📌 Посчитайте, сколько вы выплатили за эту неделю\n\nСводка выходит в пятницу в 18:00. Пришлите ${SUM}` });
   const mid = r?.result?.message_id;
   if (!mid) return false;
   if (old) await tg("unpinChatMessage", { chat_id, message_id: old.mid });
@@ -223,18 +235,38 @@ async function remindSum(env, tg) {
   await tg("pinChatMessage", { chat_id, message_id: mid });
   return true;
 }
-async function makeSum(env, tg, spec, ask) {
-  const r = await make(env, spec);
-  if (!r.ok) return `❌ GitHub не принял задание (${r.status}). Отправь ещё раз.`;
-  await store(env, "put", "done", mskDay(Date.now()));
+// Цифры пришли: ждут пятницы, а если срок уже прошёл — сразу в работу
+async function takeSum(env, tg, spec, { ask, late }) {
   if (ask) {
     await tg("unpinChatMessage", { chat_id: env.OWNER_ID, message_id: ask.mid });
     await store(env, "del", "ask");
   }
   // суммы перепутаны или лишний ноль: средняя выплата не бывает выше верхней ставки
   const per = (spec.rub / spec.views) * 1000, fx = await rubRate(env), top = fx && fx * Math.max(...RATES.map((c) => c.usd));
-  return `📅 Делаю сводку: ${fmt(spec.rub)} ₽, ${fmt(spec.views)} ${many(spec.views)}. Минуты две: рисую анимацию.` +
-    (top && per > top * 1.1 ? `\n\n⚠️ Выходит ${fmt(Math.round(per))} ₽ за 1 000 просмотров, это больше верхней ставки. Если опечатка, пришли строку заново.` : "");
+  const warn = top && per > top * 1.1 ? `\n\n⚠️ Выходит ${fmt(Math.round(per))} ₽ за 1 000 просмотров, это больше верхней ставки. Если опечатка, пришли строку заново.` : "";
+  const fri = nextFriday(Date.now());
+  if (late || !fri.soon) return [(await makeSum(env, spec)) + warn];
+  await store(env, "put", "plan", spec);
+  return [`📅 Записал: ${both(spec)}. Пост придёт ${fri.text} к 18:00.\n\nОшибся — пришли строку заново.${warn}`,
+    { inline_keyboard: [[{ text: "▶️ Сделать сейчас", callback_data: "sum:now" }, { text: "🗑 Отменить", callback_data: "sum:del" }]] }];
+}
+async function makeSum(env, spec) {
+  const r = await make(env, spec);
+  if (!r.ok) return `❌ GitHub не принял задание (${r.status}). Отправь ещё раз.`;
+  await store(env, "put", "done", mskDay(Date.now()));
+  await store(env, "del", "plan");
+  await store(env, "del", "late");
+  return `📅 Делаю сводку: ${both(spec)}. Минуты две: рисую анимацию.`;
+}
+// Пятница, 17:55. false — не вышло, попробуем через минуту
+async function fridaySum(env, tg, now) {
+  const plan = await store(env, "get", "plan");
+  if (plan) return !(await makeSum(env, plan)).startsWith("❌");
+  if ((await store(env, "get", "done")) >= mskDay(now - DAY)) return true; // уже сделали вчера или сегодня
+  const r = await tg("sendMessage", { chat_id: env.OWNER_ID, text: `⏰ Сводка должна выйти в 18:00, а цифр за неделю нет.\n\nПришлите ${SUM}\n\nСделаю сразу, это минуты две.` });
+  if (!r?.result) return false;
+  await store(env, "put", "late", { at: now });
+  return true;
 }
 const caller = (env) => (method, body) => fetch(`https://api.telegram.org/bot${env.TG_BOT_TOKEN}/${method}`, {
   method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
@@ -254,7 +286,7 @@ const limitsMenu = (cfg) => ({
 });
 
 async function statusText(env, now = Date.now()) {
-  const [fw, st, cfg] = await Promise.all([readForward(env), store(env, "stats", null, now), settings(env)]);
+  const [fw, st, cfg, plan] = await Promise.all([readForward(env), store(env, "stats", null, now), settings(env), store(env, "get", "plan")]);
   const at = (t) => { const d = new Date(t + MSK).toISOString(); return (now - t > 12 * 3600e3 ? `${d.slice(8, 10)}.${d.slice(5, 7)} ` : "") + d.slice(11, 16); };
   return [
     !fw ? "⚠️ Не знаю, включена ли пересылка: GitHub не ответил" : fw.on ? "🟢 Пересылка включена" : "🔴 Пересылка отключена",
@@ -266,6 +298,7 @@ async function statusText(env, now = Date.now()) {
     `• последний занос прислал: ${st.last ? at(st.last) : "ещё не было"}`,
     "",
     `Пороги: живые от x${cfg.real}, боты ${cfg.bot ? `от x${cfg.bot}` : "выключены"}`,
+    plan ? `📅 Сводка ${nextFriday(now).text} к 18:00: ${both(plan)}` : "📅 Сводка: цифр к пятнице пока нет",
   ].join("\n");
 }
 
@@ -278,7 +311,7 @@ export async function ownerChat(m, text, cmd, env, tg) {
     return say("Сюда приходят готовые посты для канала WinDrop. Перешли пост в канал и нажми под ним «✅ Опубликовал».\n\n" +
       "🔁 Другой текст — заменю заголовок и подпись\n📱 Сторис — та же карточка для истории\n" +
       "🧮 Калькулятор — напиши просмотры и выбери категорию, посчитаю выплату\n💸 Выплата, 🎟 Промокод, 🎁 Розыгрыш — сделаю пост по кнопке\n📊 Статус, ⚙️ Пороги — что происходит и с какого икса слать\n\n" +
-      "О розыгрышах и новых кейсах напишу сам. По четвергам в 18:00 напомню про сводку выплат: пришлёшь сумму и просмотры, сделаю пост.\n\n" +
+      "О розыгрышах и новых кейсах напишу сам. По четвергам в 18:00 напомню про сводку выплат: пришлёшь сумму и просмотры, в пятницу к 18:00 будет пост.\n\n" +
       (!st ? "⚠️ Не смог узнать состояние пересылки, GitHub не ответил." : st.on ? "Сейчас пересылка включена 🟢" : "Сейчас пересылка отключена 🔴"));
   }
   if (text === KEY.on || text === KEY.off) {
@@ -298,13 +331,14 @@ export async function ownerChat(m, text, cmd, env, tg) {
     return say(HELP[k]);
   }
   if (cmd === "/week") return (await remindSum(env, caller(env))) || say("❌ Не смог отправить напоминание, попробуй ещё раз.");
-  const ask = await store(env, "get", "ask"), answer = Boolean(ask) && m.reply_to_message?.message_id === ask.mid;
-  if (m.photo && !text) return say("Скрин я прочитать не могу. " + (ask ? `Для сводки пришли ${SUM}` : HELP.pay));
+  const [ask, late, plan] = await Promise.all(["ask", "late", "plan"].map((k) => store(env, "get", k)));
+  const answer = Boolean(ask) && m.reply_to_message?.message_id === ask.mid;
+  if (m.photo && !text) return say("Скрин я прочитать не могу. " + (ask || late ? `Для сводки пришли ${SUM}` : HELP.pay));
   if (!text || text.startsWith("/")) return false;
   const wait = await store(env, "get", "await"), waiting = Boolean(wait) && Date.now() - wait.at < 10 * MIN;
   if (answer || !waiting) {
-    const sum = parseSum(text, Boolean(ask));
-    if (sum) return say(await makeSum(env, caller(env), sum, ask));
+    const sum = parseSum(text, Boolean(ask || late || plan));
+    if (sum) return say(...(await takeSum(env, caller(env), sum, { ask, late })));
     if (answer) return say(`Нужны два числа. Пришли ${SUM}`);
   }
   const views = parseViews(text);
@@ -324,7 +358,7 @@ export async function ownerChat(m, text, cmd, env, tg) {
 }
 
 // Нажатия кнопок в личке: p:<действие>:<id поста>:<id данных>, lim — пороги, raf — розыгрыш, calc:<просмотры>:<категория>:<скидки>, fwd — старый вид отметки
-export const OWNER_DATA = /^(p|fwd|lim|raf|calc):/;
+export const OWNER_DATA = /^(p|fwd|lim|raf|calc|sum):/;
 export async function ownerButton(cq, env) {
   const tg = caller(env);
   const toast = (text, show_alert = false) => tg("answerCallbackQuery", { callback_query_id: cq.id, ...(text ? { text, show_alert } : {}) });
@@ -347,6 +381,13 @@ export async function ownerButton(cq, env) {
     if (!(views > 0) || ![0, 1, 2, 3].includes(off) || !(RATES.some((c) => c.key === b) || (b === "" && pid !== undefined))) return toast();
     const [rub] = await Promise.all([rubRate(env), toast()]);
     return tg("editMessageText", { chat_id, message_id: pm.message_id, ...calcCard(views, b, rub, off) });
+  }
+  if (kind === "sum") {
+    const plan = await store(env, "get", "plan");
+    if (!plan) return toast("Эти цифры уже не ждут пятницы.", true);
+    if (a === "now") await edit(await makeSum(env, plan));
+    if (a === "del") { await store(env, "del", "plan"); await edit(`🗑 Отменил: ${both(plan)}. Пришлёшь новую строку — запишу.`); }
+    return toast();
   }
   if (kind === "raf") {
     if (a !== "day" && a !== "week") return toast();
@@ -407,7 +448,7 @@ export async function watchWins(start, env, { step = 8000, span = 76000, now = D
 }
 
 // ── Расписание (МСК): дневной розыгрыш в 12:00 и за три часа до итогов, недельный — в понедельник в 13:00 и в воскресенье в 15:00;
-// новые кейсы и игры — каждые полчаса; напоминание о сводке — в четверг в 18:00, при выключенной пересылке тоже.
+// новые кейсы и игры — каждые полчаса; напоминание о сводке — в четверг в 18:00, сама сводка — в пятницу к 18:00, при выключенной пересылке тоже.
 // Запас 15 минут на случай, если Cloudflare пропустит минуту.
 export async function schedule(start, env) {
   const d = new Date(start + MSK), h = d.getUTCHours(), m = d.getUTCMinutes(), dow = d.getUTCDay(), day = d.toISOString().slice(0, 10);
@@ -416,6 +457,10 @@ export async function schedule(start, env) {
   ].filter(([yes]) => yes);
   if (dow === 4 && h === 18 && m < 15 && (await store(env, "get", "done")) !== day && (await store(env, "once", `sum:${day}`))) {
     if (!(await remindSum(env, caller(env)))) await store(env, "del", `once:sum:${day}`);
+  }
+  const min = h * 60 + m;
+  if (dow === 5 && min >= SUM_AT && min < SUM_AT + 15 && (await store(env, "once", `friday:${day}`))) {
+    if (!(await fridaySum(env, caller(env), start))) await store(env, "del", `once:friday:${day}`);
   }
   const fresh = m % 30 === 5;
   if ((!due.length && !fresh)) return;

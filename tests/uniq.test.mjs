@@ -45,4 +45,7 @@ test("«Собрать»: до десяти полей, исходник из о
   const ready = { video: { file_id: "OUT", file_size: 9e6 }, text: undefined }; n = net(); await press(env, "ux:go:s1m1z1k1", ready); assert.equal(n.tg("editMessageText").length, 0); assert.equal(n.jobs()[0].client_payload.ack_id, 1);
   n = net(); await press(env, "ux:farm:0", ready); const [j] = n.jobs(); assert.equal(j.event_type, "tg_video");
   assert.deepEqual(j.client_payload, { chat_id: -100, message_id: 16, note: "", file_id: "OUT", file_size: 9e6, ack_id: 1, ack_chat: 42, album: true });
+  const big = { ...ready, video: { file_id: "OUT", file_size: 4e7 } }; n = net(); await press(env, "ux:farm:0", big); assert.equal(n.jobs().length, 0); assert.match(n.tg("answerCallbackQuery")[0].text, /20 МБ/);
+  n = net(); await press(env, "ux:farm:0", { ...big, caption: "Готово. Google Диск", caption_entities: [{ type: "text_link", offset: 8, length: 11, url: "https://drive.google.com/file/d/xyz/view" }] });
+  assert.equal(n.jobs()[0].client_payload.url, "https://drive.google.com/file/d/xyz/view"); assert.ok(!("file_id" in n.jobs()[0].client_payload));
 });

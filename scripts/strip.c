@@ -207,14 +207,14 @@ static void arcs(uint64_t seed) {
 static void balls(uint64_t seed) {
     Rng g = {seed}; static float x[NB], y[NB], px[NB], py[NB], r[NB]; static V3 col[NB]; float pc = u01(&g), k = H / 672.f; int n = 0; const float CS = 30 * k; int GW = (int)(W / CS) + 2, GH = (int)(H / CS) + 2;
     int *head = malloc(sizeof(int) * GW * GH), nx[NB]; float area = 0;
-    for (float yy = H - 14 * k; n < NB && area < W * (float)H * .50f; yy -= 25 * k) for (float xx = 16 * k + ((int)(yy / (25 * k)) & 1) * 12 * k; xx < W - 14 * k && n < NB; xx += 27 * k) {
+    for (float yy = H - 14 * k; n < NB && area < W * (float)H * .42f; yy -= 25 * k) for (float xx = 16 * k + ((int)(yy / (25 * k)) & 1) * 12 * k; xx < W - 14 * k && n < NB; xx += 27 * k) {
         r[n] = uni(&g, 9.5f, 14.f) * k; x[n] = px[n] = xx + uni(&g, -1, 1); y[n] = py[n] = yy; col[n] = pal(pc + .62f * xx / W + uni(&g, -.02f, .02f)); area += PI * r[n] * r[n] * 1.12f; n++;
     }
     float a = 0, om = 0, phase = uni(&g, 0, 6.28f), sg = u01(&g) < .5f ? -1 : 1; enum { SS = 10 }; float h = 1.f / FPS / SS;
     extern void flush_frame(void);
     for (int f = 0; f < N; f++) {
-        float t = f / (float)FPS; om = sg * (.34f + .30f * sinf(t * .23f + phase));                                 // «низ» плавно поворачивается, иногда почти замирает
-        if (t < 1.2f) om *= t / 1.2f;
+        float t = f / (float)FPS; om = sg * (.62f + .34f * sinf(t * .31f + phase));                                 // «низ» плавно поворачивается, иногда почти замирает
+        if (t < .5f) om *= t / .5f;
         for (int s = 0; s < SS; s++) {
             a += om * h; float gx = sinf(a) * 1500 * k, gy = cosf(a) * 1500 * k;
             for (int i = 0; i < n; i++) { float vx = (x[i] - px[i]) * .9994f, vy = (y[i] - py[i]) * .9994f, lim = 7 * k; vx = CL(vx, -lim, lim); vy = CL(vy, -lim, lim); px[i] = x[i]; py[i] = y[i]; x[i] += vx + gx * h * h; y[i] += vy + gy * h * h; }

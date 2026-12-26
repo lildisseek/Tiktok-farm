@@ -72,10 +72,12 @@ export async function uniqButton(cq, env, deps) {
   if (!isOwner(pm?.chat, cq.from, env)) return toast();
   const chat_id = pm.chat.id, edit = (body) => tg("editMessageText", { chat_id, message_id: pm.message_id, ...body });
   if (act === "farm") {                                                    // готовый ролик → карточка в «Описании» группы фермы
-    if (!pm.video) return toast("Не вижу здесь ролика.", true);
+    // Файл берём по ссылке на Диск из подписи: больше 20 МБ Телеграм ботам не отдаёт
+    const link = deps.videoLink(pm), small = pm.video && (pm.video.file_size || 0) <= 20 * 1024 * 1024;
+    if (!link && !small) return toast(pm.video ? "Ролик больше 20 МБ, а на Диск он не загрузился. Нажми «Другой вариант»." : "Не вижу здесь ролика.", true);
     await toast("Отправляю в ферму");
     const ack = (await tg("sendMessage", { chat_id, text: "⏳ Отправил в ферму. Карточка с текстом и обложкой появится в «Описании» через 2–4 минуты.", reply_parameters: { message_id: pm.message_id, allow_sending_without_reply: true } }))?.result?.message_id;
-    const gh = await startJob(env, "tg_video", { chat_id: Number(env.TG_CHAT_ID), message_id: pm.message_id, note: "", file_id: pm.video.file_id, file_size: pm.video.file_size || 0, ack_id: ack ?? null, ack_chat: chat_id, album: true });
+    const gh = await startJob(env, "tg_video", { chat_id: Number(env.TG_CHAT_ID), message_id: pm.message_id, note: "", ...(link ? { url: link.url } : { file_id: pm.video.file_id, file_size: pm.video.file_size || 0 }), ack_id: ack ?? null, ack_chat: chat_id, album: true });
     if (!gh.ok && ack) await tg("editMessageText", { chat_id, message_id: ack, text: `❌ GitHub отказал в запуске (${gh.status}), в ферму ролик не ушёл.` });
     return;
   }

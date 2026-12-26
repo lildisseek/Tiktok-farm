@@ -219,8 +219,8 @@ class Question(unittest.TestCase):
     def test_retry_button_keeps_the_settings(self):
         import re
         js = open(os.path.join(os.path.dirname(__file__), "..", "bot", "worker.js"), encoding="utf-8").read()
-        acc = re.findall(r'\{ key: "(\w+)", name: "[^"]+", tag:', js)
-        self.assertEqual(acc, list(vp.describe.accounts()))
+        acc = re.findall(r'\{ key: "(\w+)", name: "([^"]+)", user: "([\w.]+)", tag: "#(\w+)"', js)
+        self.assertEqual(acc, [(k, a["name"], a["username"], a.get("tag") or a["username"]) for k, a in vp.describe.accounts().items()])
         for k, want in (({"banner": "skip", "subs": False, "account": "town", "ai_label": False, "ad_label": False}, "00100"), ({"banner": "old", "account": "bit8"}, "11211"),
                         ({"banner": "new", "account": "main", "ai_label": True}, "41011")):
             self.assertEqual(vp.retry_button({"reply_to_id": 7, **k}, False)["inline_keyboard"][0][0]["callback_data"], f"pn:go:7:{want}")

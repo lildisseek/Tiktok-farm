@@ -9,6 +9,7 @@
 
 import { ownerChat, ownerButton, OWNER_DATA, watchWins, schedule, health, gate, caller, store } from "./windrop.js";
 import { autoTick, autoChat, autoButton, autoFail, autoDone, autoHeal, menu, manualPost } from "./auto.js";
+import { uniqChat, uniqButton } from "./uniq.js";
 import { ghFetch, ghHeaders, cardReader, startJob, runJobs } from "./github.js";
 export { Store } from "./windrop.js";
 
@@ -82,10 +83,11 @@ const FARM_BUTTONS = { inline_keyboard: [[{ text: "✅ В ферму", callback_
 //   аккаунт:  номер в PANEL_ACC; clean — без баннера по умолчанию выходит без #WinDrop и без пометки «рекламный контент»
 //   рекламный контент: 1 — пометка и #WinDrop, 0 — ни того ни другого. С баннером всегда 1: скрыть рекламу кнопкой нельзя
 const PANEL_ACC = [                                                        // как в config/tiktok-accounts.json
-  { key: "main", name: "SHM_PROJECT", tag: "#shm_project", clean: false, ai: "1" },
-  { key: "town", name: "Mogg City", tag: "#mogglox", clean: true, ai: "0" },
-  { key: "bit8", name: "8BitAnim", tag: "#8BitStories", clean: true, ai: "0" },
+  { key: "main", name: "SHM_PROJECT", user: "shm_project", tag: "#shm_project", clean: false, ai: "1" },
+  { key: "town", name: "Mogg City", user: "mogglox", tag: "#mogglox", clean: true, ai: "0" },
+  { key: "bit8", name: "8BitAnim", user: "8bitanim", tag: "#8BitStories", clean: true, ai: "0" },
 ];
+const UNIQ = { videoLink, users: PANEL_ACC.map((a) => a.user) };
 const PANEL_BAN = { 5: { act: "v", kind: "v2", name: "Новый баннер V2" }, 4: { act: "n", kind: "new", name: "Новый баннер" }, 1: { act: "o", kind: "old", name: "Старый баннер" } };
 function bannerWords(b) {
   if (PANEL_BAN[b]) return `${PANEL_BAN[b].name.replace(/^./u, (c) => c.toLowerCase())} в середине`;
@@ -343,6 +345,7 @@ export default {
     const cq = update.callback_query;
     if (cq && OWNER_DATA.test(String(cq.data || ""))) { await ownerButton(cq, env); return new Response("ok"); }
     if (cq && /^au:/.test(String(cq.data || ""))) { await autoButton(cq, env, AUTO); return new Response("ok"); }
+    if (cq && /^ux:/.test(String(cq.data || ""))) { await uniqButton(cq, env, UNIQ); return new Response("ok"); }
     if (cq) {
       const tgc = (method, body) =>
         fetch(`https://api.telegram.org/bot${env.TG_BOT_TOKEN}/${method}`, {
@@ -444,6 +447,7 @@ export default {
     let payload = base;
 
     if (await autoChat(m, text, cmd, env, AUTO)) return new Response("ok");
+    if (await uniqChat(m, text, env, UNIQ)) return new Response("ok");
     if (await ownerChat(m, text, cmd, env, tg)) return new Response("ok");
 
     if (cmd === "/start" || cmd === "/help") {

@@ -67,6 +67,6 @@ test("больше 20 МБ без ключей Телеграма — честн
   assert.equal(r.sent.length, 0);
   assert.match(r.said[0].text, /20 МБ/);
   assert.equal((await say(big, { big: "1" })).sent.length, 1);
-  r = await say({ ...video, ...topic("Maker.GPT") }, { gh: 500 });
+  r = await say({ ...video, ...topic("Maker.GPT") }, { gh: 403 });
   assert.match(r.said[1].text, /не ушло/);
 });

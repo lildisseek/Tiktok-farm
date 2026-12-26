@@ -73,10 +73,10 @@ def send_photo(chat, thread, path, caption):
                     caption=caption, parse_mode="HTML")
 
 
-def edit_text(chat, message_id, text):
+def edit_text(chat, message_id, text, reply_markup=None):
     try:
         call("editMessageText", chat_id=chat, message_id=int(message_id), text=text, parse_mode="HTML",
-             link_preview_options={"is_disabled": True})
+             link_preview_options={"is_disabled": True}, **({"reply_markup": reply_markup} if reply_markup else {}))
     except Exception as e:  # сообщение могли удалить — не повод валить задачу
         print(f"edit: {e}")
 

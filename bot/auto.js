@@ -5,6 +5,7 @@
 import { store, gate, isOwner, caller, KEY } from "./windrop.js";
 
 const MSK = 3 * 3600e3, MIN = 60e3, LATE = 180;      // LATE — на сколько минут можно опоздать, дальше ждём завтра
+const AGAIN = 15, TRIES = 3;                         // сбой до отправки ролика: ещё раз через AGAIN минут, всего не больше TRIES попыток в день
 
 // Очередь: [id серии, номер карточки в «Описании», название]. from — с какого дня (МСК); null — аккаунт ещё не подключён.
 // key — как в PANEL_ACC. banner — баннер V2 по умолчанию (true/false), переключается в настройках. Нет поля — баннер на этот канал не ставим:
@@ -43,14 +44,23 @@ const claimKey = (key, day) => `auto:${key}:${day}`;
 // Ручная публикация в этот аккаунт: автопубликация сегодня его не трогает
 export const manualPost = (env, key, now = Date.now()) => store(env, "put", `auto:man:${key}`, { d: dayOf(now) });
 
-// Следующая серия: { item, card }, { stuck: item }, { empty: true } или null, если GitHub не ответил
-async function pick(env, p, cards) {
+// Следующая серия: { item, card }, { stuck: item }, { empty: true } или null, если узнать не вышло.
+// strict — выбор для публикации: только свежие данные, а пропавшую карточку проверяем дважды, с перерывом в три минуты:
+// когда карточку обновляют, её файл на секунду исчезает, и без этого серии вышли бы не по порядку.
+async function pick(env, p, cards, strict = 0) {
   for (const item of p.queue) {
-    const [id, mid] = item;
+    const [id, mid] = item, gone = `auto:gone:${id}`;
     if (await store(env, "get", `auto:skip:${id}`)) continue;
     const card = await cards(mid);
-    if (card === null) return null;
-    if (card === undefined || card.posted) { await store(env, "put", `auto:skip:${id}`, { at: Date.now() }); continue; }
+    if (card === null || (strict && cards.old)) return null;
+    if (card === undefined) {
+      const g = strict && (await store(env, "get", gone));
+      if (strict && !g) await store(env, "put", gone, { at: strict });
+      if (strict && !(g && strict - g.at >= 3 * MIN)) return null;
+      continue;
+    }
+    if (strict) await store(env, "del", gone);
+    if (card.posted) { await store(env, "put", `auto:skip:${id}`, { at: Date.now() }); continue; }
     return (await store(env, "get", `auto:fired:${id}`)) ? { stuck: item } : { item, card };
   }
   return { empty: true };
@@ -62,7 +72,7 @@ export function stateFor(p, card, cfg, acc) {
   return b + (card.nosub_asset ? "1" : "2") + acc.findIndex((a) => a.key === p.key) + acc.find((a) => a.key === p.key).ai + (b === "0" ? "0" : "1");
 }
 
-// deps: cards() → функция «номер карточки → её данные | undefined (удалена) | null (GitHub не ответил)», launch, words, acc
+// deps: cards(env) → функция «номер карточки → её данные | undefined (удалена) | null (узнать не вышло)» (cardReader в github.js), launch, words, acc
 export async function autoTick(now, env, deps) {
   const cfg = await conf(env);
   if (!cfg.on) return;
@@ -82,35 +92,37 @@ export async function autoTick(now, env, deps) {
       if (now < cur.at) {
         const k = warns(cfg) ? dueWarns(cfg, cur.at, now) : 0;
         if (k <= (cur.sent || 0)) continue;
-        cards ||= await deps.cards(env);
-        const card = await cards(cur.mid);
-        if (card && (await warn(cur.at, cur.title, card))?.result) await store(env, "put", slot, { ...cur, sent: k });
+        if ((await warn(cur.at, cur.title, cur.card || {}))?.result) await store(env, "put", slot, { ...cur, sent: k });
         continue;
       }
       await store(env, "put", slot, { ...cur, st: "gone" });               // сначала запись, потом публикация: лучше не выложить, чем выложить дважды
-      if (now > cur.at + 60 * MIN) { await say(`⚠️ ${p.name}: бот проспал ${clock(cur.at)}, сегодня не выкладываю.`); continue; }
+      if (now > cur.at + 60 * MIN) {
+        await say(cur.err ? `❌ ${p.name}: «${cur.title}» сегодня не вышла, за час так и не запустилась (${cur.err}). Завтра в ${p.at} попробую снова.` : `⚠️ ${p.name}: бот проспал ${clock(cur.at)}, сегодня не выкладываю.`);
+        continue;
+      }
       if ((await store(env, "get", `auto:man:${p.key}`))?.d === day) { await say(`ℹ️ ${p.name}: сегодня ты уже выложил ролик сам, второй не выкладываю.`); continue; }
-      cards ||= await deps.cards(env);
-      const card = await cards(cur.mid);
-      if (!card || card.posted) { await say(`⚠️ ${p.name}: «${cur.title}» не выложил: ${card?.posted ? "она уже опубликована" : "карточка недоступна"}.`); continue; }
+      cards ||= deps.cards(env);
+      const fresh = await cards(cur.mid);
+      if (fresh === undefined && !cur.miss) { await store(env, "put", slot, { ...cur, miss: 1 }); continue; }      // файл карточки могли обновлять: проверим через минуту
+      if (fresh === undefined || fresh?.posted) { await say(`⚠️ ${p.name}: «${cur.title}» не выложил: ${fresh ? "она уже опубликована" : "карточку удалили"}.`); continue; }
+      const card = fresh || cur.card || {};                                       // GitHub молчит: хватает того, что узнали заранее
       if ((await gate(env, claimKey(p.key, day), "go")) !== "go") continue;
       await store(env, "put", `auto:fired:${cur.id}`, { d: day });
-      const r = await deps.launch(env, { mid: cur.mid, title: card.title || cur.title, st: stateFor(p, card, cfg, deps.acc) });
-      if (!r.ok) {
-        await store(env, "del", `auto:fired:${cur.id}`);
-        await say(`❌ ${p.name}: «${cur.title}» не запустилась (${r.status}). Попробую завтра, или выложи сам через 👍.`);
-      }
+      const r = await deps.launch(env, { mid: cur.mid, title: card.title || cur.title, st: stateFor(p, card, cfg, deps.acc), ack: cur.ack });
+      if (r.ok) { await store(env, "put", slot, { ...cur, st: "gone", ack: r.ack }); continue; }
+      await store(env, "del", `auto:fired:${cur.id}`);                      // точно не ушло: пробуем раз в минуту, пока не пройдёт час
+      await store(env, "put", slot, { ...cur, ack: r.ack ?? cur.ack, err: r.status });
       continue;
     }
     if (now < t - Math.max(15, warns(cfg) ? cfg.lead : 0) * MIN || now >= t + LATE * MIN) continue;
     if ((await store(env, "get", `auto:man:${p.key}`))?.d === day) continue;
-    cards ||= await deps.cards(env);
-    let next = await pick(env, p, cards);
+    cards ||= deps.cards(env);
+    let next = await pick(env, p, cards, now);
     if (next?.stuck && cfg.full) {                                          // спрашивать нельзя, выкладывать второй раз опасно: идём дальше
       const [id, , title] = next.stuck;
       await store(env, "put", `auto:skip:${id}`, { at: now });
       await say(`ℹ️ ${p.name}: «${title}» запускал, но она не отмечена как вышедшая. Повторять не стал, беру следующую. Если её нет в TikTok, выложи сам через 👍.`);
-      next = await pick(env, p, cards);
+      next = await pick(env, p, cards, now);
     }
     if (!next) continue;                                                    // GitHub молчит: повтор через минуту
     if (next.empty) {
@@ -128,8 +140,32 @@ export async function autoTick(now, env, deps) {
     const [id, mid, title] = next.item, w = warns(cfg);
     const at = w ? Math.max(t, now + Math.min(cfg.lead, 15) * MIN) : now > t ? now + 5 * MIN : t;      // включили поздно — всё равно есть время передумать
     if (w && !(await warn(at, title, next.card))?.result) continue;
-    await store(env, "put", slot, { d: day, at, id, mid, title, st: "wait", sent: w ? dueWarns(cfg, at, now) : 0 });
+    const card = { title: next.card.title, has_banner: next.card.has_banner, nosub_asset: Boolean(next.card.nosub_asset) };
+    await store(env, "put", slot, { d: day, at, id, mid, title, card, st: "wait", sent: w ? dueWarns(cfg, at, now) : 0 });
   }
+}
+
+// Ролик вышел: запоминаем сами, чтобы завтра не переспрашивать, если отметка в черновиках не сохранилась
+export async function autoDone(env, ack) {
+  for (const p of PLAN) {
+    const cur = await store(env, "get", `auto:day:${p.key}`);
+    if (ack && cur?.ack === ack) await store(env, "put", `auto:skip:${cur.id}`, { at: Date.now() });
+  }
+}
+// Публикация сорвалась до отправки ролика (scripts/voice_post.py → /gate, act: fail). Если её запускал таймер, ставим повтор.
+// Ответ: «ЧЧ:ММ», когда повторим, или null
+export async function autoFail(env, ack, now = Date.now()) {
+  const day = dayOf(now);
+  for (const p of PLAN) {
+    const slot = `auto:day:${p.key}`, cur = await store(env, "get", slot);
+    if (cur?.d !== day || cur.st !== "gone" || cur.ack !== ack || !ack) continue;
+    if (!(await conf(env)).on || (cur.tries || 1) >= TRIES || dayOf(now + AGAIN * MIN) !== day) return null;
+    const at = now + AGAIN * MIN;
+    await store(env, "del", `auto:fired:${cur.id}`);
+    await store(env, "put", slot, { ...cur, st: "wait", at, ack: null, err: null, tries: (cur.tries || 1) + 1, sent: 99 });
+    return clock(at);
+  }
+  return null;
 }
 
 const how = (cfg) => (cfg.full ? "Полная автоматизация: перед выходом ничего не спрашиваю и не пишу." : !cfg.warn ? "Предупреждения выключены."
@@ -149,22 +185,50 @@ function settings(cfg) {
   };
 }
 
-async function menu(env, deps, now) {
-  const cfg = await conf(env), day = dayOf(now), cards = await deps.cards(env), lines = [];
+// old: true — GitHub не ответил и меню собрано по копиям; такое сообщение бот обновит сам (autoHeal)
+export async function menu(env, deps, now = Date.now()) {
+  const cfg = await conf(env), day = dayOf(now), cards = deps.cards(env), lines = [];
+  let old = false;
   for (const p of PLAN) {
-    const next = await pick(env, p, cards), cur = await store(env, "get", `auto:day:${p.key}`);
+    let next = await pick(env, p, cards);
+    if (!next || cards.old) old = true;
+    if (!next) for (const q of p.queue) if (!next && !(await store(env, "get", `auto:skip:${q[0]}`))) next = { item: q };      // и копии нет: показываем по плану
+    next ||= { empty: true };
+    const cur = await store(env, "get", `auto:day:${p.key}`);
     const man = (await store(env, "get", `auto:man:${p.key}`))?.d === day, busy = cur?.d === day && ["gone", "off"].includes(cur.st);
     const first = p.from > day ? p.from : man || busy || now >= atMs(day, p.at) + LATE * MIN ? dayOf(now + 86400e3) : day;
     const when = first === day ? "сегодня" : first === dayOf(now + 86400e3) ? "завтра" : first.split("-").reverse().slice(0, 2).join(".");
-    lines.push(`${p.name}, ${p.at} МСК\n` + (!next ? "GitHub не ответил, открой ещё раз" : next.empty ? "очередь пуста" : next.stuck ? `ждёт решения: ${next.stuck[2]}` : `${when}: ${next.item[2]}`));
+    lines.push(`${p.name}, ${p.at} МСК\n` + (next.empty ? "очередь пуста" : next.stuck ? `ждёт решения: ${next.stuck[2]}` : `${when}: ${next.item[2]}`));
   }
   return {
-    text: `🤖 Автопубликация: ${cfg.on ? "ВКЛ 🟢" : "ВЫКЛ 🔴"}\n\n${lines.join("\n\n")}\n\nОдин ролик в день на аккаунт. ${how(cfg)}`,
+    old,
+    text: `🤖 Автопубликация: ${cfg.on ? "ВКЛ 🟢" : "ВЫКЛ 🔴"}\n\n${lines.join("\n\n")}\n\nОдин ролик в день на аккаунт. ${how(cfg)}\n\n`
+      + (old ? `🔄 GitHub сейчас молчит, показываю последние данные. Обновлю сам, как ответит.` : `🔄 Проверено в ${clock(now)}`),
     reply_markup: { inline_keyboard: [
       [{ text: cfg.on ? "🔴 Выключить" : "🟢 Включить", callback_data: `au:on:${cfg.on ? 0 : 1}` }],
-      [{ text: "⚙️ Настройки", callback_data: "au:set" }],
+      [{ text: "⚙️ Настройки", callback_data: "au:set" }, { text: "🔄 Обновить", callback_data: "au:ref" }],
     ] },
   };
+}
+const healKey = (chat, mid) => `heal:${chat}:${mid}`;
+// Показать меню: новым сообщением или на месте прежнего. Собрано по копиям — запоминаем, где оно висит
+async function showMenu(env, deps, now, chat_id, message_id) {
+  const { old, ...body } = await menu(env, deps, now);
+  const r = await caller(env)(message_id ? "editMessageText" : "sendMessage", { chat_id, ...(message_id ? { message_id } : {}), ...body });
+  const mid = message_id || r?.result?.message_id;
+  if (old && mid) await store(env, "put", healKey(chat_id, mid), { chat_id, mid, at: now });
+  return old;
+}
+// Раз в минуту: GitHub ожил — обновить меню, которые показали по старым данным
+export async function autoHeal(env, deps, now = Date.now()) {
+  const list = Object.entries((await store(env, "list", "heal:")) || {});
+  if (!list.length) return;
+  const { old, ...body } = await menu(env, deps, now);
+  for (const [key, v] of list) {
+    if (old && now - v.at < 6 * 60 * MIN) continue;
+    if (!old) await caller(env)("editMessageText", { chat_id: v.chat_id, message_id: v.mid, ...body });
+    await store(env, "del", key);
+  }
 }
 
 export async function autoChat(m, text, cmd, env, deps, now = Date.now()) {
@@ -177,11 +241,11 @@ export async function autoChat(m, text, cmd, env, deps, now = Date.now()) {
   if (text === KEY.tt) {
     const tg = caller(env), ack = (await tg("sendMessage", { chat_id: m.chat.id, text: "⏳ Собираю статистику, 1–2 минуты…" }))?.result?.message_id ?? null;
     const gh = await deps.stats(env, m.chat.id, ack).catch(() => ({ ok: false, status: "сеть" }));
-    if (!gh.ok) await tg("sendMessage", { chat_id: m.chat.id, text: `❌ GitHub не принял запуск (${gh.status}). Нажми ещё раз.` });
+    if (!gh.ok) await tg("sendMessage", { chat_id: m.chat.id, text: `❌ GitHub отказал в запуске (${gh.status}).` });
     return true;
   }
   if (text !== KEY.auto && cmd !== "/auto") return false;
-  await caller(env)("sendMessage", { chat_id: m.chat.id, ...(await menu(env, deps, now)) });
+  await showMenu(env, deps, now, m.chat.id);
   return true;
 }
 
@@ -190,8 +254,11 @@ export async function autoButton(cq, env, deps, now = Date.now()) {
   const toast = (text, show_alert = false) => tg("answerCallbackQuery", { callback_query_id: cq.id, ...(text ? { text, show_alert } : {}) });
   if (!allowed(pm?.chat, cq.from, env)) return toast();
   const edit = (body) => tg("editMessageText", { chat_id: pm.chat.id, message_id: pm.message_id, ...body });
+  const show = () => showMenu(env, deps, now, pm.chat.id, pm.message_id);
+  await store(env, "del", healKey(pm.chat.id, pm.message_id));              // сообщение сейчас сменится: старую пометку «обновить» убираем
   if (act === "set") { await toast(); return edit(settings(await conf(env))); }
-  if (act === "back") { await toast(); return edit(await menu(env, deps, now)); }
+  if (act === "back") { await toast(); return show(); }
+  if (act === "ref") return toast((await show()) ? "GitHub пока молчит. Обновлю сам, как ответит." : "Обновил");
   if (["on", "full", "warn", "lead", "times", "ban"].includes(act)) {
     const cfg = await conf(env), n = Number(a);
     if (act === "ban" ? !(a in cfg.ban) : act === "lead" ? !LEAD.includes(n) : act === "times" ? !TIMES.includes(n) : !["0", "1"].includes(a)) return toast("Это старое меню, открой заново.");
@@ -199,7 +266,7 @@ export async function autoButton(cq, env, deps, now = Date.now()) {
     await store(env, "put", "auto:cfg", next);
     if (act === "on" && !next.on) for (const p of PLAN) if ((await store(env, "get", `auto:day:${p.key}`))?.st === "wait") await store(env, "del", `auto:day:${p.key}`);
     await toast(act === "on" ? (next.on ? "Включил" : "Выключил") : "Сохранил");
-    return edit(act === "on" ? await menu(env, deps, now) : settings(next));
+    return act === "on" ? show() : edit(settings(next));
   }
   const p = PLAN.find((x) => x.key === a);
   if (!p) return toast();

@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import worker from "../bot/worker.js";
+import { runJobs } from "../bot/github.js";
 import { makeEnv, net, update } from "./fake.mjs";
 
 const MSG = { message_id: 500, chat: { id: -100, type: "supergroup" }, message_thread_id: 4 };
@@ -48,7 +49,22 @@ test("чужая группа, чужой секрет и битые запро�
   const env = makeEnv(); let n = net(); await press(env, "cx", "⏳", -200); assert.equal(n.tg("editMessageText").length, 0); assert.equal(await gate(env, "peek", { key: "-200:500" }), null);
   assert.equal(await gate(env, "go", { secret: "x" }), 403); assert.equal(await gate(env, "go", { key: "a:b" }), 400); assert.equal(await gate(env, "cancel"), 400);
   n = net(); const f = globalThis.fetch;
-  globalThis.fetch = async (u, o) => (String(u).endsWith("/dispatches") ? new Response("{}", { status: 500 }) : f(u, o));
+  globalThis.fetch = async (u, o) => (String(u).endsWith("/dispatches") ? new Response("{}", { status: 403 }) : f(u, o));
   await press(env, "pn:go:121:0100", PANEL);
-  const last = n.tg("editMessageText").at(-1); assert.match(last.text, /не принял запуск/); assert.ok(!last.reply_markup);
+  const last = n.tg("editMessageText").at(-1); assert.match(last.text, /не принял запуск/); const [b] = last.reply_markup.inline_keyboard.flat(); assert.match(b.text, /Повторить/);
+  assert.equal(await gate(env, "go"), "go"); n = net(); await press(env, b.callback_data, last.text);                               // место занял прошлый запуск, повтор его освобождает
+  assert.equal(n.jobs().length, 1); assert.match(n.tg("editMessageText")[0].text, /^⏳ Публикую «Свидетель — серия 8, «Под кроватью»»/); assert.equal(await gate(env, "peek"), null);
+});
+test("GitHub лежит — нажатие не пропадает: задание уходит само, когда он ожил", async () => {
+  const env = makeEnv(); let n = net(); const f = globalThis.fetch;
+  globalThis.fetch = async (u, o) => (String(u).endsWith("/dispatches") ? new Response("{}", { status: 503 }) : f(u, o));
+  await press(env, "pn:go:121:0100", PANEL); assert.ok(!n.tg("editMessageText").some((x) => /❌/.test(x.text)));
+  n = net(); await runJobs(env); assert.deepEqual(n.jobs().map((j) => [j.event_type, j.client_payload.reply_to_id]), [["tg_voice_post", 121]]); n = net(); await runJobs(env); assert.equal(n.jobs().length, 0);
+  const e2 = makeEnv(); globalThis.fetch = async (u, o) => (String(u).endsWith("/dispatches") ? new Response("{}", { status: 503 }) : f(u, o)); await press(e2, "pn:go:121:0100", PANEL);
+  n = net(); await runJobs(e2, Date.now() + 4 * 3600e3); assert.equal(n.jobs().length, 0); assert.match(n.said()[0].text, /три часа/);
+});
+test("GitHub принял задание дважды — публикует только первый запуск", async () => {
+  const env = makeEnv(), go = async (run) => (await (await worker.fetch(new Request("https://x/gate", { method: "POST", headers: { "X-Telegram-Bot-Api-Secret-Token": "s" }, body: JSON.stringify({ key: "-100:500", act: "go", run }) }), env, {})).json()).v;
+  assert.equal(await go("11"), "go:11"); assert.equal(await go("12"), "go:11"); assert.equal(await go("11"), "go:11"); assert.equal(await gate(env, "peek"), "go:11");
+  const n = net(); await press(env, "cx", "⏳ Публикую «Серия» в TikTok (SHM_PROJECT): …"); assert.match(n.tg("answerCallbackQuery")[0].text, /Поздно/);
 });

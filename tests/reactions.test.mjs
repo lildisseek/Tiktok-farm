@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import worker from "../bot/worker.js";
+import { fakeStore, cron } from "./fake.mjs";
 
 const env = { GH_REPO: "o/r", TG_CHAT_ID: "-100", TG_WEBHOOK_SECRET: "s", TG_BOT_TOKEN: "t", GH_PAT: "p" };
 const e = (...x) => x.map((emoji) => ({ type: "emoji", emoji }));
@@ -13,8 +14,9 @@ function net(calls, { status = "creator", gh = 204, card = CARD } = {}) {
     const body = opt.body ? JSON.parse(opt.body) : null;
     calls.push({ url: String(url), body });
     const ok = (j, s = 200) => new Response(s === 204 ? null : JSON.stringify(j), { status: s });
-    if (String(url).includes("/releases/tags/")) return ok({ assets: [121, 122].map((n) => ({ name: `msg_${n}.json`, browser_download_url: `https://dl/msg_${n}.json` })) });
-    if (String(url).startsWith("https://dl/")) return card ? ok(card) : ok({}, 500);
+    if (String(url).includes("/releases/tags/")) return ok({ assets: [121, 122].map((n) => ({ name: `msg_${n}.json`, id: n })) });
+    const mid = String(url).match(/voice-staging\/msg_(\d+)\.json$/)?.[1] || String(url).match(/releases\/assets\/(\d+)$/)?.[1];
+    if (mid) return !["121", "122"].includes(mid) ? ok({}, 404) : card ? ok(card) : ok({}, 500);
     if (String(url).endsWith("/getChatMember")) return ok({ ok: true, result: { status } });
     if (String(url).endsWith("/sendMessage")) return ok({ ok: true, result: { message_id: 500, message_thread_id: 4 } });
     if (String(url).endsWith("/dispatches")) return ok({}, gh);
@@ -206,7 +208,13 @@ test("уже опубликованная серия — панели нет; к
   const p = await panel({ card: { ...CARD, posted: true } });
   assert.equal(p.kb.length, 0);
   assert.match(p.text, /уже/);
-  assert.ok(btn((await panel({ card: null })).kb, /Опубликовать/));
+});
+test("карточка не прочиталась — панель приходит сама, как только GitHub ответит; на обычное сообщение ничего", async () => {
+  env.STORE = fakeStore();
+  try {
+    assert.equal((await panel({ card: null })).text, ""); const calls = []; net(calls); await cron(worker, env, Date.now());
+    assert.ok(calls.some((c) => /Ещё не опубликована/.test(c.body?.text || ""))); assert.ok(![...env.STORE.m.keys()].some((k) => k.startsWith("late:")));
+  } finally { delete env.STORE; }
 });
 test("кнопки из чужого чата и отказ GitHub", async () => {
   const go = btn((await panel()).kb, /Опубликовать/).callback_data;

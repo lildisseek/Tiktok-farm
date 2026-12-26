@@ -476,11 +476,33 @@ def download_url(url: str, dest: str) -> str:
     return got[0]
 
 
+class NotPosted(RuntimeError):
+    """Публикация не вышла, и ролик точно не ушёл в TikTok. again — сбой разовый, повтор имеет смысл."""
+
+    def __init__(self, text: str, again: bool = False):
+        super().__init__(text)
+        self.again = again
+
+
+def _steady(send, tries: int = 3):
+    """Запрос с повторами: обрыв связи, 5xx и 429 бывают разовыми. Только для того, что не страшно сделать дважды (сам пост так не шлём)."""
+    import time
+    for i in range(tries):
+        try:
+            r = send()
+            if getattr(r, "status_code", 200) < 500 and getattr(r, "status_code", 200) != 429 or i == tries - 1:
+                return r
+        except requests.RequestException:
+            if i == tries - 1:
+                raise
+        time.sleep(3 * (i + 1))
+
+
 def _refusal(err: str | None, base: str, hdr: dict, acc_id: str, user: str) -> RuntimeError:
     """Отказ TikTok понятными словами. «banned from making posts» бывает разовым: 24.12.2026 пост в @shm_project получил такой ответ,
     а через 20 минут TikTok отвечал, что постить можно. Поэтому сразу переспрашиваем (только чтение, сам бот не повторяет публикацию)."""
     if not re.search(r"banned from (making )?post", err or "", re.I):
-        return RuntimeError(f"Zernio TikTok FAILED: {err or 'причина не указана'}")
+        return NotPosted(f"Zernio TikTok FAILED: {err or 'причина не указана'}")
     try:
         r = requests.get(f"{base}/accounts/{acc_id}/tiktok/creator-info", headers=hdr, timeout=30)
         can = (r.json().get("creator") or {}).get("canPostMore") if r.ok else None
@@ -488,10 +510,10 @@ def _refusal(err: str | None, base: str, hdr: dict, acc_id: str, user: str) -> R
         can = None
     head = f"TikTok не принял пост и ответил, что @{user} запрещено публиковать."
     if can:
-        return RuntimeError(f"{head} Я переспросил: теперь отвечает, что можно. Сними 👍, поставь заново и нажми «Опубликовать». Если повторится, выложи ролик с телефона.")
+        return NotPosted(f"{head} Я переспросил: теперь отвечает, что можно.", again=True)
     if can is None:
-        return RuntimeError(f"{head} Перепроверить не вышло. Попробуй ещё раз через полчаса или выложи ролик с телефона.")
-    return RuntimeError(f"{head} И на повторную проверку тоже. Открой в приложении TikTok «Проверку аккаунта» и уведомления, а через бота попробуй завтра.")
+        return NotPosted(f"{head} Перепроверить не вышло. Попробуй ещё раз через полчаса или выложи ролик с телефона.")
+    return NotPosted(f"{head} И на повторную проверку тоже. Открой в приложении TikTok «Проверку аккаунта» и уведомления, а через бота попробуй завтра.")
 
 
 def zernio_publish(video_path: str, cover_path: str, caption: str, cover_ms: int = 1500, item_id: str = "", ad: bool = True, ai: bool = True,
@@ -512,8 +534,8 @@ def zernio_publish(video_path: str, cover_path: str, caption: str, cover_ms: int
     log(f"Zernio: аккаунт {acc_id} (@{account(name, acc)['username']})")
 
     def _upload(local_file: str, ctype: str) -> str:
-        pr = requests.post(f"{base}/media/presign", headers=hdr, timeout=30,
-                           json={"filename": os.path.basename(local_file), "contentType": ctype})
+        pr = _steady(lambda: requests.post(f"{base}/media/presign", headers=hdr, timeout=30,
+                                           json={"filename": os.path.basename(local_file), "contentType": ctype}))
         if not pr.ok:
             raise RuntimeError(f"Zernio /media/presign: HTTP {pr.status_code} {pr.text[:180]}")
         pj = pr.json()
@@ -521,8 +543,11 @@ def zernio_publish(video_path: str, cover_path: str, caption: str, cover_ms: int
         pub_url = pj.get("publicUrl") or (pj.get("data") or {}).get("publicUrl")
         if not up_url or not pub_url:
             raise RuntimeError("Zernio /media/presign не вернул uploadUrl/publicUrl")
-        with open(local_file, "rb") as fh:
-            put = requests.put(up_url, data=fh, headers={"Content-Type": ctype}, timeout=300)
+
+        def send():
+            with open(local_file, "rb") as fh:
+                return requests.put(up_url, data=fh, headers={"Content-Type": ctype}, timeout=300)
+        put = _steady(send)
         if not put.ok:
             raise RuntimeError(f"Zernio upload PUT: HTTP {put.status_code} {put.text[:180]}")
         return pub_url
@@ -557,7 +582,8 @@ def zernio_publish(video_path: str, cover_path: str, caption: str, cover_ms: int
         "publishNow": True,
     })
     if not cr.ok:
-        raise RuntimeError(f"Zernio /posts: HTTP {cr.status_code} {cr.text[:200]}")
+        text = f"Zernio /posts: HTTP {cr.status_code} {cr.text[:200]}"
+        raise NotPosted(text, again=cr.status_code == 429) if cr.status_code < 500 else RuntimeError(text)      # после 5xx пост мог и создаться
 
     def _inspect(obj: dict) -> tuple[str, str, str | None, str | None]:
         post = obj.get("post") or obj
@@ -576,7 +602,10 @@ def zernio_publish(video_path: str, cover_path: str, caption: str, cover_ms: int
         if st == "published" or not pid:
             break
         time.sleep(6)
-        chk = requests.get(f"{base}/posts/{pid}", headers=hdr, timeout=30)
+        try:
+            chk = requests.get(f"{base}/posts/{pid}", headers=hdr, timeout=30)
+        except requests.RequestException:      # пост уже создан, обрыв на проверке статуса — не провал публикации
+            continue
         if chk.ok:
             pid, st, post_url, err = _inspect(chk.json())
             if st == "failed":

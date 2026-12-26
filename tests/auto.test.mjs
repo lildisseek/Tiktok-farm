@@ -5,7 +5,8 @@ import { readFileSync } from "node:fs";
 import { autoTick, PLAN, stateFor } from "../bot/auto.js";
 import worker from "../bot/worker.js";
 import { KEY } from "../bot/windrop.js";
-import { makeEnv, net as base, say, press } from "./fake.mjs";
+import { cardReader } from "../bot/github.js";
+import { makeEnv, net as base, say, press, cron } from "./fake.mjs";
 
 const at = (s) => Date.parse(`2026-12-${s}:00+03:00`);
 const all = Object.fromEntries(PLAN.flatMap((p) => p.queue.map(([id, mid, title]) => [mid, { id, title, has_banner: false }])));
@@ -14,8 +15,10 @@ function net(cards = all, { gh = 204, down = false } = {}) {
   const n = base(), inner = globalThis.fetch;
   globalThis.fetch = async (url, opt) => {
     url = String(url);
-    if (url.includes("/releases/tags/voice-staging")) return down ? new Response("", { status: 502 }) : Response.json({ id: 1, assets: Object.keys(cards).map((m) => ({ name: `msg_${m}.json`, browser_download_url: `https://dl/${m}` })) });
-    if (url.startsWith("https://dl/")) return Response.json(cards[url.slice(11)]);
+    const mid = url.match(/voice-staging\/msg_(\d+)\.json$/)?.[1];
+    if (down && /github\.com/.test(url)) { if (down === "cut") throw new TypeError("связь"); return new Response("", { status: 502 }); }
+    if (url.includes("/releases/tags/voice-staging")) return Response.json({ id: 1, assets: Object.keys(cards).map((m) => ({ name: `msg_${m}.json`, id: +m })) });
+    if (mid) return cards[mid] ? Response.json(cards[mid]) : new Response("", { status: 404 });
     const r = await inner(url, opt);
     return url.endsWith("/dispatches") && gh !== 204 ? new Response("", { status: gh }) : r;
   };
@@ -25,13 +28,14 @@ function net(cards = all, { gh = 204, down = false } = {}) {
 const run = async (env, when) => {
   const jobs = [];
   await autoTick(at(when), env, {
-    acc: [{ key: "main", ai: "1" }, { key: "town", ai: "0" }, { key: "bit8", ai: "0" }], words: (st) => st,
-    cards: async () => { const r = await fetch("https://api.github.com/repos/o/r/releases/tags/voice-staging"); const a = r.ok ? (await r.json()).assets.map((x) => x.name) : [];
-      return async (mid) => (!a.length ? null : a.includes(`msg_${mid}.json`) ? (await fetch(`https://dl/${mid}`)).json() : undefined); },
-    launch: async (e, j) => { jobs.push(j); return env.fail ? { ok: false, status: 500 } : { ok: true }; },
+    acc: [{ key: "main", ai: "1" }, { key: "town", ai: "0" }, { key: "bit8", ai: "0" }], words: (st) => st, cards: cardReader,
+    launch: async (e, j) => { jobs.push(j); return env.fail ? { ok: false, status: "GitHub ответил 401", ack: 900 } : { ok: true, ack: 900 }; },
   });
   return jobs;
 };
+// То же настоящим воркером: вся минута cron вместе с очередью заданий и обновлением меню
+const minute = (env, when) => cron(worker, env, at(when));
+const at0 = async (when, f) => { const RealNow = Date.now; Date.now = () => at(when); try { return await f(); } finally { Date.now = RealNow; } };
 const on = async (over = {}) => { const env = Object.assign(makeEnv(), over); net(); await press(worker, env, "au:on:1"); return env; };
 
 test("по умолчанию выключена: ничего не пишет и не публикует", async () => {
@@ -80,14 +84,49 @@ test("выложил руками сегодня — бот второй раз 
   await env.STORE.get().fetch("https://s/", { method: "POST", body: JSON.stringify({ op: "put", key: "auto:man:main", value: { d: "2026-12-26" } }) });
   assert.deepEqual(await run(env, "26T10:30"), []);
 });
-test("GitHub молчит — очередь не теряется; удалённая карточка пропускается", async () => {
-  const env = await on(); net(all, { down: true }); await run(env, "26T10:15");
-  let n = net(); await run(env, "26T10:16"); assert.match(n.said()[0].text, /В 10:31 .*Свидетель 9/);
-  const cards = structuredClone(all); delete cards[205]; const e2 = await on(); n = net(cards); await run(e2, "26T10:15"); assert.match(n.said()[0].text, /Свидетель 10/);
+test("GitHub молчит при выборе — молча повторяет через минуту; пропавшую карточку проверяет дважды, потом берёт следующую", async () => {
+  const env = await on(); let n = net(all, { down: true }); await run(env, "26T10:15"); assert.equal(n.said().length, 0);
+  n = net(); await run(env, "26T10:16"); assert.match(n.said()[0].text, /В 10:31 .*Свидетель 9/);
+  const cards = structuredClone(all); delete cards[205]; const e2 = await on(); n = net(cards);
+  await run(e2, "26T10:15"); await run(e2, "26T10:16"); assert.equal(n.said().length, 0); await run(e2, "26T10:18"); assert.match(n.said()[0].text, /Свидетель 10/);
+  const e3 = await on(); net(cards); await run(e3, "26T10:15"); n = net(); await run(e3, "26T10:16"); assert.match(n.said()[0].text, /Свидетель 9/);      // файл просто обновляли
 });
-test("публикацию не приняли — говорит об этом и завтра пробует снова", async () => {
-  const env = await on({ fail: true }); const n = net(); await run(env, "26T10:15"); await run(env, "26T10:30"); assert.match(n.said().at(-1).text, /не запустилась/);
-  const m = net(); await run(env, "27T10:15"); assert.match(m.said()[0].text, /выложу в SHM_PROJECT: «Свидетель 9/);
+test("GitHub лёг в момент выхода — серия всё равно запускается по тому, что узнали заранее", async () => {
+  const env = await on(); net(); await run(env, "26T10:15"); const n = net(all, { down: "cut" });
+  assert.deepEqual((await run(env, "26T10:30")).map((x) => [x.mid, x.st]), [[205, "52011"]]); assert.equal(n.said().filter((x) => /SHM/.test(x.text)).length, 0);
+  const e2 = await on(); net(); await run(e2, "26T10:15"); const cards = structuredClone(all); delete cards[205]; const m = net(cards);
+  assert.deepEqual(await run(e2, "26T10:30"), []); assert.deepEqual(await run(e2, "26T10:31"), []); assert.match(m.said().at(-1).text, /карточку удалили/);
+});
+test("запуск не приняли — пробует раз в минуту в том же сообщении; через час говорит, завтра снова", async () => {
+  const env = await on({ fail: true }); const n = net(); await run(env, "26T10:15");
+  assert.deepEqual((await run(env, "26T10:30")).map((x) => x.ack), [undefined]); assert.deepEqual((await run(env, "26T10:31")).map((x) => x.ack), [900]);
+  env.fail = false; assert.equal((await run(env, "26T10:32")).length, 1); assert.deepEqual(await run(env, "26T10:33"), []); assert.equal(n.said().filter((x) => /SHM/.test(x.text)).length, 1);
+  const e2 = await on({ fail: true }); const m = net(); await run(e2, "26T10:15"); await run(e2, "26T10:30"); await run(e2, "26T11:31"); assert.ok(m.said().some((x) => /SHM_PROJECT.*за час так и не запустилась \(GitHub ответил 401\)/.test(x.text)));
+  assert.deepEqual(await run(e2, "26T11:40"), []); const k = net(); await run(e2, "27T10:15"); assert.match(k.said()[0].text, /выложу в SHM_PROJECT: «Свидетель 9/);
+});
+test("настоящий воркер: GitHub лежит в 10:30 — задание уходит само, когда он ожил, и только один раз", async () => {
+  const env = await on(); net(); await minute(env, "26T10:15"); let n = net(all, { down: true });
+  await minute(env, "26T10:30"); assert.equal(n.said().filter((x) => /^⏳ Публикую/.test(x.text)).length, 1);
+  await minute(env, "26T10:31"); await minute(env, "26T10:34"); await minute(env, "26T10:35"); assert.equal(n.said().filter((x) => /запущу сам/.test(x.text)).length, 1);
+  n = net(); await minute(env, "26T10:36"); await minute(env, "26T10:37"); const j = n.jobs().filter((x) => x.event_type === "tg_voice_post");
+  assert.equal(j.length, 1); assert.equal(j[0].client_payload.reply_to_id, 205); assert.equal(n.said().filter((x) => /Публикую/.test(x.text)).length, 0);
+});
+test("сорвалось до отправки ролика — таймер повторяет через 15 минут, не больше трёх попыток; чужое сообщение не трогает", async () => {
+  const env = await on(); net(); await run(env, "26T10:15"); await run(env, "26T10:30");
+  const fail = (when, key = "-100:900", secret = "s") => at0(when, async () => { const r = await worker.fetch(new Request("https://x/gate", { method: "POST", headers: { "X-Telegram-Bot-Api-Secret-Token": secret }, body: JSON.stringify({ key, act: "fail" }) }), env, {}); return r.ok ? (await r.json()).again : r.status; });
+  assert.equal(await fail("26T10:33", "-100:901"), null); assert.equal(await fail("26T10:33", "-100:900", "x"), 403);
+  assert.equal(await fail("26T10:33"), "10:48"); assert.equal(await fail("26T10:34"), null); assert.deepEqual(await run(env, "26T10:47"), []);
+  assert.deepEqual((await run(env, "26T10:48")).map((x) => [x.mid, x.ack]), [[205, null]]); assert.equal(await fail("26T10:50"), "11:05");
+  assert.equal((await run(env, "26T11:05")).filter((x) => x.mid === 205).length, 1); assert.equal(await fail("26T11:07"), null);
+});
+test("меню: «Обновить» есть, GitHub лежит — вместо ошибки последние данные, и бот обновит их сам", async () => {
+  const env = await on(); let n = net(all, { down: true }); await say(worker, env, KEY.auto); let [m] = n.said();
+  assert.ok(!/не ответил/.test(m.text)); assert.match(m.text, /Свидетель 9[\s\S]*Как наушники[\s\S]*Соседний робот[\s\S]*Обновлю сам/); assert.ok(m.reply_markup.inline_keyboard.flat().some((x) => x.callback_data === "au:ref"));
+  n = net(all, { down: true }); await minute(env, "26T06:20"); assert.equal(n.tg("editMessageText").length, 0);
+  n = net(); await minute(env, "26T06:21"); assert.match(n.tg("editMessageText")[0].text, /Проверено в 06:2/); n = net(); await minute(env, "26T06:22"); assert.equal(n.tg("editMessageText").length, 0);
+  n = net(all, { down: true }); await press(worker, env, "au:ref"); assert.match(n.tg("answerCallbackQuery")[0].text, /Обновлю сам/);
+  n = net(); await press(worker, env, "au:set"); await minute(env, "26T06:30"); assert.equal(n.tg("editMessageText").length, 1);      // ушёл в настройки — меню поверх них не вылезет
+  n = net(); await press(worker, env, "au:ref"); assert.match(n.tg("answerCallbackQuery")[0].text, /^Обновил$/); assert.ok(!n.tg("editMessageText")[0].old);
 });
 test("Mogg City молчит до 30.12", async () => {
   const env = await on(); let n = net(); await run(env, "29T11:15"); assert.ok(!n.said().some((x) => /Mogg/.test(x.text)));
@@ -101,11 +140,8 @@ test("меню только у владельца; баннер выключае
   assert.equal(stateFor(p, c, { ban: { main: true } }, acc), "52011"); assert.equal(stateFor(p, c, { ban: { main: false } }, acc), "02010");
 });
 test("настоящий запуск из worker: сообщение с «Отменить» и не больше 10 полей", async () => {
-  const env = await on(), RealSet = globalThis.setTimeout; const n = net();
-  for (const t of ["26T10:15", "26T10:30"]) {
-    const w = []; globalThis.setTimeout = (f) => (f(), 0); const now = Date.now; let k = at(t); Date.now = () => (k += 30000);
-    try { await worker.scheduled({ cron: "* * * * *", scheduledTime: at(t) }, env, { waitUntil: (p) => w.push(p) }); await Promise.all(w); } finally { globalThis.setTimeout = RealSet; Date.now = now; }
-  }
+  const env = await on(); const n = net();
+  for (const t of ["26T10:15", "26T10:30"]) await minute(env, t);
   const [job] = n.jobs().filter((j) => j.event_type === "tg_voice_post");
   assert.equal(job.client_payload.reply_to_id, 205); assert.equal(job.client_payload.banner, "v2"); assert.equal(job.client_payload.ad_label, true);
   assert.ok(Object.keys(job.client_payload).length <= 10);

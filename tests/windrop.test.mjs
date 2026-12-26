@@ -1,6 +1,7 @@
 // Канал WinDrop: личка владельца, пороги, статус, расписание, новинки, отметки под постами
 import test from "node:test";
 import assert from "node:assert/strict";
+import { runJobs } from "../bot/github.js";
 import worker from "../bot/worker.js";
 import { KEY, parsePay, parsePromo, parseSum, watchWins, schedule, health } from "../bot/windrop.js";
 import { makeEnv, net, say, press } from "./fake.mjs";
@@ -171,8 +172,11 @@ test("пятница без цифр: предупреждение, потом �
 });
 test("GitHub не принял задание в пятницу — пробуем через минуту, цифры целы", async () => {
   const env = makeEnv(); env.STORE.m.set("plan", SUM1); const n = net(), ok = globalThis.fetch;
-  globalThis.fetch = async (u, o) => (String(u).endsWith("/dispatches") ? new Response("", { status: 502 }) : ok(u, o)); await schedule(at("2027-01-01T17:55"), env);
+  globalThis.fetch = async (u, o) => (String(u).endsWith("/dispatches") ? new Response("", { status: 403 }) : ok(u, o)); await schedule(at("2027-01-01T17:55"), env);
   assert.deepEqual(env.STORE.m.get("plan"), SUM1); assert.deepEqual(specs(await thu(env, "2027-01-01T17:56")), [SUM1]);
+  const e2 = makeEnv(); e2.STORE.m.set("plan", SUM1); net(); const f = globalThis.fetch;                                              // не отказал, а лежит: задание записано и уйдёт само
+  globalThis.fetch = async (u, o) => (String(u).endsWith("/dispatches") ? new Response("", { status: 502 }) : f(u, o)); await schedule(at("2027-01-01T17:55"), e2);
+  const m = net(); await runJobs(e2); assert.deepEqual(specs(m), [SUM1]);
 });
 test("кнопки под записанными цифрами: сделать сейчас, отменить; напоминание, когда цифры уже есть, без закрепа", async () => {
   await clock("2026-12-28T10:00", async () => {

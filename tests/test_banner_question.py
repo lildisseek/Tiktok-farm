@@ -176,18 +176,55 @@ class Question(unittest.TestCase):
         """Перед самой отправкой занимаем сообщение: дальше отменить нельзя, и кнопка пропадает."""
         self.known = False
         self.go()
-        self.assertEqual(self.gates, [(CHAT, ACK, "peek"), (CHAT, ACK, "go")])
+        self.assertEqual(self.gates, [(CHAT, ACK, "peek"), (CHAT, ACK, "go"), (CHAT, ACK, "done")])
         self.assertIn("отменить уже нельзя", self.edits()[0])
         self.assertIn("Загружено в TikTok", self.edits()[-1])
 
     def test_cancelled(self):
         """Отменили до начала или в последний момент — не публикуем и сообщение «Отменено» не трогаем."""
         self.known = False
-        for when in ("peek", "go"):
-            self.answers = {when: "cancel"}
-            self.go("v2")
-            self.assertEqual((self.published, self.edits()), ([], []), when)
-        self.assertEqual(len(self.inserted), 1)          # отмена до начала — баннер даже не вставляли
+        for v in ("cancel", "other"):                    # other — GitHub принял задание дважды, публикует первый запуск
+            for when in ("peek", "go"):
+                self.answers = {when: v}
+                self.go("v2")
+                self.assertEqual((self.published, self.edits()), ([], []), when)
+        self.assertEqual(len(self.inserted), 2)          # отмена до начала — баннер даже не вставляли
+
+    def fail(self, err, off=False, **k):
+        """Публикация упала. off — после того, как ролик отдали на отправку. Возвращает текст и кнопку под ним."""
+        def publish(*a, before_post=None, **kw):
+            if off and before_post:
+                before_post()
+            raise err
+        self.calls.clear()
+        with mock.patch.object(vp.describe, "zernio_publish", publish), self.assertRaises(type(err)):
+            self.go(k.pop("banner", "v2"), **k)
+        last = [p for m, p in self.calls if m == "editMessageText"][-1]
+        return last["text"], ((last.get("reply_markup") or {}).get("inline_keyboard") or [[{}]])[0][0].get("callback_data")
+
+    def test_failure_needs_no_hands(self):
+        """Сорвалось: автопубликация повторит сама, иначе под текстом кнопка с теми же настройками. Непонятно, вышел ли, — просим посмотреть."""
+        self.known, no = False, vp.describe.NotPosted
+        text, b = self.fail(OSError("обрыв"))
+        self.assertRegex(text, r"^🎬 Серия\n❌ Не вышло опубликовать: обрыв$")
+        self.assertRegex(b, rf"^pn:go:{CARD}:51\d1[01]$")
+        self.answers = {"fail": "10:48"}
+        self.assertEqual((self.fail(no("разовое", again=True), off=True)[1], "Повторю сам в 10:48" in self.fail(OSError("обрыв"))[0]), (None, True))
+        self.assertNotIn("Повторю", self.fail(no("ролик длинный"), off=True)[0])      # отказ по делу сам не повторяем
+        text, b = self.fail(RuntimeError("HTTP 502"), off=True)
+        self.assertIn("посмотри в TikTok", text)
+        self.assertNotIn("Повторю", text)
+        self.assertTrue(b)
+
+    def test_retry_button_keeps_the_settings(self):
+        import re
+        js = open(os.path.join(os.path.dirname(__file__), "..", "bot", "worker.js"), encoding="utf-8").read()
+        acc = re.findall(r'\{ key: "(\w+)", name: "[^"]+", tag:', js)
+        self.assertEqual(acc, list(vp.describe.accounts()))
+        for k, want in (({"banner": "skip", "subs": False, "account": "town", "ai_label": False, "ad_label": False}, "00100"), ({"banner": "old", "account": "bit8"}, "11211"),
+                        ({"banner": "new", "account": "main", "ai_label": True}, "41011")):
+            self.assertEqual(vp.retry_button({"reply_to_id": 7, **k}, False)["inline_keyboard"][0][0]["callback_data"], f"pn:go:7:{want}")
+        self.assertIn(":21", vp.retry_button({"reply_to_id": 7, "banner": "skip"}, True)["inline_keyboard"][0][0]["callback_data"])
 
     def test_gate_is_down(self):
         """Не узнали, отменил ли владелец, — не публикуем: повторить легко, вернуть пост нельзя."""
@@ -204,7 +241,7 @@ class Question(unittest.TestCase):
         self.gates.clear()
         self.has_banner = False
         self.answer("skip")                              # а у ответа на вопрос про баннер — есть, на самом вопросе
-        self.assertEqual(self.gates, [(CHAT, 140, "peek"), (CHAT, 140, "go")])
+        self.assertEqual(self.gates, [(CHAT, 140, "peek"), (CHAT, 140, "go"), (CHAT, 140, "done")])
 
     def test_panel_without_subtitles(self):
         self.known = False
@@ -297,6 +334,10 @@ class Gate(unittest.TestCase):
         self.assertEqual((url, kw["json"]), ("https://bot.example/gate", {"key": "-100:500", "act": "go"}))
         self.assertEqual(kw["headers"], {"X-Telegram-Bot-Api-Secret-Token": hashlib.sha256(b"1:t:webhook").hexdigest()[:48]})
         self.assertIsNone(self.ask("peek", (200, None)))
+        with mock.patch.dict(os.environ, {"GITHUB_RUN_ID": "11"}):
+            self.assertEqual([self.ask("go", (200, "go:11")), self.ask("go", (200, "go:12")), self.ask("peek", (200, "go:12"))], ["go", "other", "other"])
+            self.assertEqual(self.sent[0][1]["json"]["act"], "peek")
+        self.assertIsNone(self.ask("done", *[OSError("нет сети")] * 3))      # ролик уже вышел: молчание бота публикацию не портит
 
     def test_bot_is_silent(self):
         self.assertEqual(self.ask("go", (500, None), OSError("https://bot.example/gate"), (200, "go")), "go")
@@ -446,7 +487,7 @@ class Zernio(unittest.TestCase):
             return str(cm.exception)
         ban = "This account has been banned from making posts on TikTok. Check the account in the TikTok app, then try again later or use another account."
         t = run(ban, True)
-        self.assertRegex(t, r"@shm_project.*отвечает, что можно.*поставь заново.*с телефона")
+        self.assertRegex(t, r"@shm_project.*отвечает, что можно")
         self.assertTrue(asked[-1].endswith(vp.describe.accounts()["main"]["id"] + "/tiktok/creator-info"))
         self.assertLessEqual(len(t), 300)                 # voice_post показывает 300 знаков
         self.assertRegex(run(ban, False), "на повторную проверку тоже")

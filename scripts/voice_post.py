@@ -215,30 +215,56 @@ def ask_banner(chat, thread, reply_to_id: int, ack, title: str, clean: bool = Fa
 
 
 class Cancelled(Exception):
-    """Владелец нажал «Отменить» под «Публикую…»."""
+    """Владелец нажал «Отменить» под «Публикую…», или ту же публикацию уже ведёт другой запуск."""
 
 
 def gate(chat, ack, act: str) -> str | None:
-    """Отменена ли публикация (bot/worker.js, /gate). act: peek — посмотреть, go — занять сообщение, после этого отменить уже нельзя.
-    Вернёт cancel, go или None. Если бот не ответил: peek молчит, go — ошибка, потому что вышедший пост назад не вернуть.
+    """Разговор с ботом о публикации (bot/worker.js, /gate). act: peek — посмотреть, go — занять сообщение, после этого отменить уже нельзя.
+    Вернёт cancel, go, other (место занял другой запуск: GitHub принял задание дважды) или None.
+    Если бот не ответил: peek молчит, go — ошибка, потому что вышедший пост назад не вернуть.
+    done — ролик вышел; fail — не вышел и точно не ушёл: ответ «ЧЧ:ММ», если это автопубликация и бот повторит её сам. Обе молчат при сбое.
     Адрес бота в журнал не пишем: он публичный."""
-    err = ""
+    err, run = "", (os.environ.get("GITHUB_RUN_ID") or "").strip()
     for i in range(1 if act == "peek" else 3):
         try:
             url = tg.call("getWebhookInfo")["url"].rstrip("/") + "/gate"
             secret = hashlib.sha256((os.environ["TG_BOT_TOKEN"].strip() + ":webhook").encode()).hexdigest()[:48]      # как в deploy-bot.yml
-            r = requests.post(url, json={"key": f"{chat}:{ack}", "act": act}, headers={"X-Telegram-Bot-Api-Secret-Token": secret}, timeout=15)
+            r = requests.post(url, json={"key": f"{chat}:{ack}", "act": act, **({"run": run} if run and act == "go" else {})}, headers={"X-Telegram-Bot-Api-Secret-Token": secret}, timeout=15)
             if r.ok:
-                return r.json()["v"]
+                j = r.json()
+                v = j.get("v")
+                return j.get("again") if act == "fail" else "go" if v == f"go:{run}" else "other" if str(v).startswith("go:") else v
             err = f"HTTP {r.status_code}"
         except Exception as e:  # noqa: BLE001
             err = type(e).__name__
         if act != "peek":
             time.sleep(2 * (i + 1))
-    if act == "peek":
-        log(f"отмена: бот не ответил ({err}), проверю ещё раз перед отправкой")
+    if act != "go":
+        log(f"бот не ответил на {act} ({err})")
         return None
-    raise RuntimeError(f"не смог проверить, не отменил ли ты публикацию ({err}), поэтому ничего не выложил. Сними 👍 и поставь заново.")
+    raise RuntimeError(f"не смог проверить, не отменил ли ты публикацию ({err}), поэтому ничего не выложил.")
+
+
+def say_failed(p: dict, title: str, e: Exception, sure: bool, inside: bool):
+    """Неудача под «Публикую…». sure — ролик точно не ушёл в TikTok: тогда либо таймер повторит сам, либо под текстом кнопка «Повторить»."""
+    chat, ack = p.get("chat_id"), p.get("ack_id")
+    text = (f"🎬 {tg.esc(title)}\n" if title else "") + f"❌ Не вышло опубликовать: {tg.esc(str(e)[:300])}"
+    if not p.get("panel"):
+        return tg.edit_text(chat, ack, text)
+    if not sure:
+        return tg.edit_text(chat, ack, text + "\n\nРолик мог и выйти: сначала посмотри в TikTok.", retry_button(p, inside))
+    again = gate(chat, ack, "fail") if getattr(e, "again", True) else None
+    if again:
+        return tg.edit_text(chat, ack, text + f"\n\n🔁 Повторю сам в {again}, делать ничего не нужно.")
+    tg.edit_text(chat, ack, text, retry_button(p, inside))
+
+
+def retry_button(p: dict, inside: bool) -> dict:
+    """«Повторить» с теми же настройками: состояние панели из bot/worker.js — баннер, субтитры, аккаунт, ИИ, реклама."""
+    keys = list(describe.accounts())      # порядок как в PANEL_ACC, проверяет tests/test_banner_question.py
+    st = "".join(({"v2": "5", "new": "4", "old": "1"}.get(p.get("banner")) or ("2" if inside else "0"), "0" if p.get("subs") is False else "1",
+                  str(keys.index(p["account"]) if p.get("account") in keys else 0), "0" if p.get("ai_label") is False else "1", "0" if p.get("ad_label") is False else "1"))
+    return {"inline_keyboard": [[{"text": "🔁 Повторить", "callback_data": f"pn:go:{int(p.get('reply_to_id') or 0)}:{st}"}]]}
 
 
 def run_telegram_voice(payload_json: str):
@@ -259,9 +285,10 @@ def run_telegram_voice(payload_json: str):
     reply_to_id = int(p.get("reply_to_id") or 0)
     work = tempfile.mkdtemp(prefix="voicepost-")
     can_cancel = bool(ack) and (asked or bool(p.get("panel")))      # под этими сообщениями бот ставит кнопку «Отменить»
+    title, inside, sent_off = "", False, False                       # sent_off — ролик уже отдан на публикацию
 
     try:
-        if can_cancel and gate(chat, ack, "peek") == "cancel":
+        if can_cancel and gate(chat, ack, "peek") in ("cancel", "other"):
             raise Cancelled
         subs = p.get("subs") is not False
         staged = voice_stage.fetch_staged(reply_to_id, work, subs=subs)
@@ -348,10 +375,14 @@ def run_telegram_voice(payload_json: str):
         ai = p["ai_label"] is not False if p.get("ai_label") is not None else describe.accounts()[acc].get("ai") is not False
 
         def last_call():
-            if gate(chat, ack, "go") == "cancel":
+            nonlocal sent_off
+            if gate(chat, ack, "go") in ("cancel", "other"):
                 raise Cancelled
+            sent_off = True
             tg.edit_text(chat, ack, f"🚀 «{tg.esc(title)}» уходит в TikTok ({describe.accounts()[acc]['name']}), отменить уже нельзя.")
         zr = describe.zernio_publish(final_video, cover, caption, cover_ms=100 if audio_id else 1500, item_id=item_id or "", ad=ad, ai=ai, acc=acc, before_post=last_call if can_cancel else None)
+        if can_cancel:
+            gate(chat, ack, "done")               # автопубликация запомнит, что серия вышла, даже если отметка в черновиках не сохранится
         link = f' (<a href="{tg.esc(zr["postUrl"])}">открыть пост</a>)' if zr.get("postUrl") else ""
         badge = f"🎙 Озвученная обложка: {intro_sec} с" if audio_id else "📥 Без озвучки обложки"
         how = [x for x in (f"👤 {describe.accounts()[acc]['name']}", f"🟩 {banner.NAMES[kind]} вставлен" if insert else "баннер уже был в ролике" if inside and p.get("panel") else "",
@@ -415,10 +446,10 @@ def run_telegram_voice(payload_json: str):
                 with open(idx_path, "w", encoding="utf-8") as fh:
                     json.dump(items, fh, ensure_ascii=False, indent=2)
     except Cancelled:
-        log("отменено кнопкой, не публикую")      # «Отменено» в чате уже написал бот
+        log("отменено кнопкой или публикацию ведёт другой запуск, не публикую")      # «Отменено» в чате уже написал бот
     except Exception as e:
         if ack:
-            tg.edit_text(chat, ack, f"❌ Не вышло опубликовать: {tg.esc(str(e)[:300])}")
+            say_failed(p, title, e, isinstance(e, describe.NotPosted) or not sent_off, inside)
         raise
 
 
@@ -435,11 +466,13 @@ def main():
         chat, fake = os.environ["TG_CHAT_ID"].strip(), int(time.time())
         got = [gate(chat, fake, "peek"), gate(chat, fake, "go"), gate(chat, fake, "peek")]
         print("бот ответил:", got)
-        r = requests.get(tg.call("getWebhookInfo")["url"].rstrip("/") + "/auto-health?n=9", timeout=120, headers={
+        r = requests.get(tg.call("getWebhookInfo")["url"].rstrip("/") + "/auto-health?cards=205,167,119", timeout=120, headers={
             "X-Telegram-Bot-Api-Secret-Token": hashlib.sha256((os.environ["TG_BOT_TOKEN"].strip() + ":webhook").encode()).hexdigest()[:48]})
         print("связь автопубликации с GitHub:", r.status_code)
-        for s in r.json()["steps"] if r.ok else [r.text[:300]]: print("  ", json.dumps(s, ensure_ascii=False))
-        sys.exit(0 if got == [None, "go", "go"] else 1)
+        for k, v in (r.json() if r.ok else {"ответ": r.text[:300]}).items():
+            for x in v if isinstance(v, list) else str(v).split("\n"):
+                print(f"  {k}:", x)
+        sys.exit(0 if got == [None, "go", "go"] and r.ok else 1)
     if a.local_test:
         os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
         sec = prepend_voiced_cover(a.local_test, a.cover, a.audio, a.out)

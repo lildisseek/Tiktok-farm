@@ -1,5 +1,6 @@
 // Общие заглушки для тестов бота: хранилище в памяти и подмена сети
 import { Store } from "../bot/windrop.js";
+const wait = globalThis.setTimeout; globalThis.setTimeout = (f, ms, ...a) => wait(f, Math.min(ms, 1), ...a);      // паузы между повторами в тестах не ждём
 export function fakeStore() {
   const m = new Map(), copy = (v) => (v === undefined ? v : structuredClone(v));
   const s = new Store({ storage: {
@@ -30,3 +31,8 @@ export const say = (worker, env, text, { id = 42, type = "private", ...more } = 
   update(worker, env, { message: { message_id: 5, chat: { id: type === "private" ? id : -100, type }, from: { id }, ...(text === null ? {} : { text }), ...more } });
 export const press = (worker, env, data, { id = 42, text = "☝️ ЗАНОС" } = {}) =>
   update(worker, env, { callback_query: { id: "q", from: { id }, data, message: { message_id: 16, chat: { id, type: "private" }, text } } });
+// Одна минута таймера настоящим воркером: часы идут по пять секунд за взгляд, паузы пропускаем
+export const cron = async (worker, env, t) => {
+  const set = globalThis.setTimeout, now = Date.now, w = []; let k = t; globalThis.setTimeout = (f) => (f(), 0); Date.now = () => (k += 5000);
+  try { await worker.scheduled({ cron: "* * * * *", scheduledTime: t }, env, { waitUntil: (p) => w.push(p) }); await Promise.all(w); } finally { globalThis.setTimeout = set; Date.now = now; }
+};

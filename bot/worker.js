@@ -7,8 +7,9 @@
 // Переменные: GH_REPO ("owner/repo"), TG_CHAT_ID ("none", пока группа не привязана),
 //   BIG_FILES ("1", если в GitHub есть TG_API_ID/TG_API_HASH — тогда файлы >20 МБ качаются через MTProto)
 
-import { ownerChat, ownerButton, OWNER_DATA, watchWins, schedule, health, gate, caller } from "./windrop.js";
-import { autoTick, autoChat, autoButton, manualPost } from "./auto.js";
+import { ownerChat, ownerButton, OWNER_DATA, watchWins, schedule, health, gate, caller, store } from "./windrop.js";
+import { autoTick, autoChat, autoButton, autoFail, autoDone, autoHeal, menu, manualPost } from "./auto.js";
+import { ghFetch, ghHeaders, cardReader, startJob, runJobs } from "./github.js";
 export { Store } from "./windrop.js";
 
 const MAX_BYTES = 2000 * 1024 * 1024;
@@ -45,15 +46,11 @@ function cameFrom(m) {
   return [topicName(m), who(m.sender_chat), who(m.from), who(o.sender_user), o.sender_user_name, who(o.sender_chat), who(o.chat)].filter(Boolean).join(" | ");
 }
 let SRC_CACHE = { at: 0, list: null, sha: null };
-const ghHeaders = (env) => ({
-  authorization: `Bearer ${env.GH_PAT}`, accept: "application/vnd.github+json",
-  "user-agent": "tiktok-farm-bot", "content-type": "application/json",
-});
 async function loadSources(env, fresh = false) {
   if (!fresh && SRC_CACHE.list && Date.now() - SRC_CACHE.at < 60000) return SRC_CACHE;
-  const r = await fetch(`https://api.github.com/repos/${env.GH_REPO}/contents/bot/sources.json`, { headers: ghHeaders(env) });
-  if (r.status === 404) return (SRC_CACHE = { at: Date.now(), list: [], sha: null });
-  if (!r.ok) return SRC_CACHE.list ? SRC_CACHE : { at: 0, list: [], sha: null };
+  const r = await ghFetch(env, `https://api.github.com/repos/${env.GH_REPO}/contents/bot/sources.json`, { headers: ghHeaders(env) });
+  if (r?.status === 404) return (SRC_CACHE = { at: Date.now(), list: [], sha: null });
+  if (!r?.ok) return SRC_CACHE.list ? SRC_CACHE : { at: 0, list: [], sha: null };
   const j = await r.json();
   const bytes = Uint8Array.from(atob(String(j.content || "").replace(/\n/g, "")), (c) => c.charCodeAt(0));
   let list = [];
@@ -64,34 +61,18 @@ async function saveSources(env, list, sha, message) {
   const bytes = new TextEncoder().encode(JSON.stringify(list, null, 1) + "\n");
   let bin = "";
   for (const b of bytes) bin += String.fromCharCode(b);
-  const r = await fetch(`https://api.github.com/repos/${env.GH_REPO}/contents/bot/sources.json`, {
+  const r = await ghFetch(env, `https://api.github.com/repos/${env.GH_REPO}/contents/bot/sources.json`, {
     method: "PUT", headers: ghHeaders(env),
     body: JSON.stringify({ message, content: btoa(bin), ...(sha ? { sha } : {}) }),
   });
   SRC_CACHE = { at: 0, list: null, sha: null };
-  return r.ok;
+  return Boolean(r?.ok);
 }
 function isSource(list, chatId, threadId) {
   return list.some((x) => String(x.chat_id) === String(chatId) &&
     (!x.forum || String(x.thread_id ?? "") === String(threadId ?? "")));
 }
 const FARM_BUTTONS = { inline_keyboard: [[{ text: "✅ В ферму", callback_data: "farm:yes" }, { text: "✖️ Не надо", callback_data: "farm:no" }]] };
-
-// Файлы черновиков (релиз voice-staging). Когда их больше сотни, список дочитывается постранично.
-async function stagedAssets(env) {
-  const get = (u) => fetch(u, { headers: ghHeaders(env) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-  const rel = await get(`https://api.github.com/repos/${env.GH_REPO}/releases/tags/voice-staging`);
-  let list = rel?.assets || [];
-  if (list.length >= 100 && rel.id) {
-    list = [];
-    for (let page = 1; page <= 10; page++) {
-      const part = (await get(`https://api.github.com/repos/${env.GH_REPO}/releases/${rel.id}/assets?per_page=100&page=${page}`)) || [];
-      list.push(...part);
-      if (part.length < 100) break;
-    }
-  }
-  return new Map(list.map((a) => [a.name, a]));
-}
 
 // Панель перед публикацией: 👍 на карточке → баннеры, субтитры, пометка ИИ, аккаунт, «Опубликовать». Пока не нажато «Опубликовать», ничего не выходит.
 // Выбор хранится в самих кнопках: pn:<действие>:<id сообщения карточки>:<баннер><субтитры><аккаунт><пометка ИИ><рекламный контент>
@@ -136,12 +117,11 @@ function panelKeyboard(mid, st) {
 }
 const escHtml = (x) => String(x ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-async function openPanel(chatId, mid, assets, env) {
+async function openPanel(chatId, mid, card, env) {
   const tg = (method, body) =>
     fetch(`https://api.telegram.org/bot${env.TG_BOT_TOKEN}/${method}`, {
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
     }).then((r) => r.json()).catch(() => ({}));
-  const card = (await fetch(assets.get(`msg_${mid}.json`).browser_download_url).then((r) => (r.ok ? r.json() : null)).catch(() => null)) || {};
   const say = (text, reply_markup) => tg("sendMessage", {
     chat_id: chatId, text, parse_mode: "HTML", reply_markup, reply_parameters: { message_id: mid, allow_sending_without_reply: true },
   });
@@ -174,72 +154,50 @@ async function cancelButton(cq, env, tgc) {
     text: `✖️ Отменено: ${title ? `«${title}»` : "Серия"} не опубликована. Чтобы выложить, сними 👍 с карточки и поставь заново.`,
   });
 }
+// run — номер запуска воркфлоу: если GitHub принял задание дважды, публикует только первый запуск, второй видит чужой номер.
+// act: done — ролик вышел; fail — не вышел, и точно не ушёл. Ответ again: «ЧЧ:ММ», если это автопубликация и бот повторит её сам.
 async function gateRoute(req, env) {
   if (req.headers.get("X-Telegram-Bot-Api-Secret-Token") !== env.TG_WEBHOOK_SECRET) return new Response("forbidden", { status: 403 });
-  const { key, act } = await req.json().catch(() => ({}));
-  if (!/^-?\d+:\d+$/.test(key || "") || !["peek", "go"].includes(act)) return new Response("bad request", { status: 400 });
-  return Response.json({ v: await gate(env, key, act) });
+  const { key, act, run } = await req.json().catch(() => ({}));
+  if (!/^-?\d+:\d+$/.test(key || "") || !["peek", "go", "fail", "done"].includes(act) || !/^\d{0,20}$/.test(run ?? "")) return new Response("bad request", { status: 400 });
+  const ack = Number(key.split(":")[1]);
+  if (act === "fail") return Response.json({ v: act, again: await autoFail(env, ack) });
+  if (act === "done") { await autoDone(env, ack); return Response.json({ v: act }); }
+  return Response.json({ v: await gate(env, key, act === "go" && run ? `go:${run}` : act) });
 }
 
 const stateWords = ([b, s, , ai, ad]) => `${b === "3" ? "без вставки баннера" : bannerWords(b)}, ${s === "0" ? "без субтитров" : "с субтитрами"}, ${ai === "1" ? "с пометкой" : "без пометки"} «создано ИИ», ${ad === "1" ? "с пометкой" : "без пометки"} «рекламный контент»`;
 const launchText = (title, st, by = "") => `⏳ Публикую «${title}» в TikTok (${PANEL_ACC[st[2]].name}): ${stateWords(st)}. Обычно 1–3 минуты.${by ? ` (${by})` : ""}`;
-const launchJob = (env, { chat_id, thread_id, mid, ack_id, st }) => fetch(`https://api.github.com/repos/${env.GH_REPO}/dispatches`, {
-  method: "POST", headers: ghHeaders(env),
-  body: JSON.stringify({ event_type: "tg_voice_post", client_payload: {
-    panel: true, chat_id, thread_id, reply_to_id: Number(mid), ack_id,
-    banner: PANEL_BAN[st[0]] ? PANEL_BAN[st[0]].kind : "skip",             // не больше 10 полей: предел GitHub для client_payload
-    subs: st[1] !== "0", ai_label: st[3] === "1", account: PANEL_ACC[st[2]].key, ad_label: st[4] === "1",
-  } }),
+const launchJob = (env, { chat_id, thread_id, mid, ack_id, st }) => startJob(env, "tg_voice_post", {
+  panel: true, chat_id, thread_id, reply_to_id: Number(mid), ack_id,
+  banner: PANEL_BAN[st[0]] ? PANEL_BAN[st[0]].kind : "skip",               // не больше 10 полей: предел GitHub для client_payload
+  subs: st[1] !== "0", ai_label: st[3] === "1", account: PANEL_ACC[st[2]].key, ad_label: st[4] === "1",
 });
-
-// Автопубликация (auto.js): те же карточки и та же публикация, что с панели, только запускает таймер
+// Автопубликация (bot/auto.js) выкладывает той же дорогой, что и панель
 const AUTO = {
-  acc: PANEL_ACC, words: stateWords,
-  async cards(env) {
-    const assets = await stagedAssets(env);
-    return async (mid) => {
-      if (!assets.size) return null;                                       // GitHub не ответил, а не «карточек нет»
-      const a = assets.get(`msg_${mid}.json`);
-      return a ? fetch(a.browser_download_url).then((r) => (r.ok ? r.json() : null)).catch(() => null) : undefined;
-    };
-  },
-  stats: (env, chat_id, ack_id) => fetch(`https://api.github.com/repos/${env.GH_REPO}/dispatches`, {
-    method: "POST", headers: ghHeaders(env), body: JSON.stringify({ event_type: "tg_statvideo", client_payload: { chat_id, ack_id, private: true } }),
-  }),
-  async launch(env, { mid, title, st }) {
+  acc: PANEL_ACC, words: stateWords, cards: cardReader,
+  stats: (env, chat_id, ack_id) => startJob(env, "tg_statvideo", { chat_id, ack_id, private: true }),
+  // ack — сообщение прошлой попытки: повторяем в нём же, а не шлём новое. Ответ: { ok, status, ack }
+  async launch(env, { mid, title, st, ack }) {
     const chat_id = Number(env.TG_CHAT_ID), tg = caller(env), text = launchText(escHtml(title), st, "автопубликация");
-    const ack = (await tg("sendMessage", { chat_id, text, parse_mode: "HTML", reply_markup: CANCEL, reply_parameters: { message_id: Number(mid) } }))?.result;
-    if (!ack) return { ok: false, status: "Telegram" };                    // без сообщения не будет кнопки «Отменить»
-    const gh = await launchJob(env, { chat_id, thread_id: ack.message_thread_id ?? null, mid, ack_id: ack.message_id, st }).catch(() => ({ ok: false, status: "сеть" }));
-    if (!gh.ok) await tg("editMessageText", { chat_id, message_id: ack.message_id, text: `❌ Автопубликация: GitHub не принял запуск (${gh.status}).` });
-    return gh;
+    if (ack && (await gate(env, `${chat_id}:${ack}`, "peek")) === "cancel") return { ok: true, ack };      // между попытками нажали «Отменить»
+    const sent = ack ? null : (await tg("sendMessage", { chat_id, text, parse_mode: "HTML", reply_markup: CANCEL, reply_parameters: { message_id: Number(mid) } }))?.result;
+    if (!ack && !sent) return { ok: false, status: "Telegram не ответил" };                                 // без сообщения не будет кнопки «Отменить»
+    ack ||= sent.message_id;
+    const gh = await launchJob(env, { chat_id, thread_id: sent?.message_thread_id ?? null, mid, ack_id: ack, st });
+    if (!gh.ok) await tg("editMessageText", { chat_id, message_id: ack, reply_markup: CANCEL, text: `⏳ «${title}»: GitHub отказал в запуске (${gh.status}). Пробую сам раз в минуту, ещё час.` });
+    return { ok: gh.ok, status: `GitHub ответил ${gh.status}`, ack };
   },
 };
-
-// Проверка связи автопубликации с GitHub изнутри воркера (ручной запуск tg-voice-post). Ничего не публикует и в чат не пишет.
+// Состояние связи с GitHub изнутри бота (ручной запуск tg-voice-post показывает его в журнале). Ничего не публикует и в чат не пишет.
 async function autoHealth(req, env) {
   if (req.headers.get("X-Telegram-Bot-Api-Secret-Token") !== env.TG_WEBHOOK_SECRET) return new Response("forbidden", { status: 403 });
-  const steps = [], base = `https://api.github.com/repos/${env.GH_REPO}`;
-  const go = async (name, url, headers, json = true) => {
-    const t = Date.now();
-    try {
-      const r = await fetch(url, { headers }), body = await r.text();
-      let data = null;
-      if (json) try { data = JSON.parse(body); } catch {}
-      steps.push({ name, status: r.status, ms: Date.now() - t, bytes: body.length, left: r.headers.get("x-ratelimit-remaining"), ...(r.ok ? {} : { body: body.slice(0, 200) }) });
-      return r.ok ? data : null;
-    } catch (e) { steps.push({ name, error: String(e).slice(0, 200), ms: Date.now() - t }); return null; }
-  };
-  for (let k = Math.min(9, Number(new URL(req.url).searchParams.get("n")) || 1); k; k--) {      // до 9 кругов: больше не влезет в лимит запросов воркера
-    const rel = await go("релиз", `${base}/releases/tags/voice-staging`, ghHeaders(env));
-    const a = (rel?.assets || []).find((x) => /^msg_\d+\.json$/.test(x.name));
-    if (rel?.id) await go("страница файлов", `${base}/releases/${rel.id}/assets?per_page=100&page=1`, ghHeaders(env));
-    if (a) {
-      await go("карточка с github.com", a.browser_download_url, {});
-      await go("карточка через API", `${base}/releases/assets/${a.id}`, { ...ghHeaders(env), accept: "application/octet-stream" });
-    }
+  const t = Date.now(), cards = cardReader(env), out = {};
+  for (const mid of String(new URL(req.url).searchParams.get("cards") || "").split(",").filter((x) => /^\d+$/.test(x)).slice(0, 5)) {
+    const c = await cards(Number(mid)); out[mid] = c ? { id: c.id, posted: !!c.posted } : c === undefined ? "нет карточки" : "не ответил";
   }
-  return Response.json({ steps });
+  return Response.json({ cards: out, ms: Date.now() - t, copies: cards.old ? new Date(cards.old).toISOString() : null, menu: (await menu(env, AUTO)).text,
+    waiting: Object.values((await store(env, "list", "job:")) || {}).map((j) => j.event_type), fails: (await store(env, "get", "gh:fails")) || [] });
 }
 
 async function panelButton(cq, env, tgc) {
@@ -272,19 +230,19 @@ async function panelButton(cq, env, tgc) {
   }
   if (act !== "go") return toast();
   const who = escHtml([cq.from?.first_name, cq.from?.last_name].filter(Boolean).join(" ") || cq.from?.username || "");
+  await store(env, "del", `gate:${pm.chat.id}:${pm.message_id}`).catch(() => {});      // «🔁 Повторить» под неудачей: место прошлого запуска свободно
   await toast("Публикую");
   await edit(launchText(title, st, who ? `нажал ${who}` : ""), CANCEL);
   const gh = await launchJob(env, { chat_id: pm.chat.id, thread_id: pm.message_thread_id ?? null, mid, ack_id: pm.message_id, st });
   if (gh.ok) await manualPost(env, PANEL_ACC[t].key).catch(() => {});     // сегодня автопубликация этот аккаунт не трогает
-  if (!gh.ok) await edit(`❌ GitHub не принял запуск (${gh.status}). «${title}» не опубликована: сними 👍 и поставь заново.`);
+  if (!gh.ok) await edit(`🎬 ${title}\n❌ GitHub не принял запуск (${gh.status}), серия не опубликована.`, { inline_keyboard: [[{ text: "🔁 Повторить", callback_data: `pn:go:${mid}:${st}` }]] });
 }
 
 // 👎 на карточке серии в «Описании» = убрать серию: карточку и черновик — из фермы, файлы — в корзину Google Диска.
 // Саму работу делает воркфлоу tg-delete. Срабатывает только на точное сообщение карточки (соседние не трогаем)
 // и только от админа группы.
-async function removeByReaction(mr, env) {
+async function removeByReaction(mr, env) {                                  // карточка ли это, уже проверил onReaction
   const mid = Number(mr.message_id);
-  if (!(await stagedAssets(env)).has(`msg_${mid}.json`)) return new Response("ok");
   const tg = (method, body) =>
     fetch(`https://api.telegram.org/bot${env.TG_BOT_TOKEN}/${method}`, {
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
@@ -298,21 +256,33 @@ async function removeByReaction(mr, env) {
     const mem = await tg("getChatMember", { chat_id: mr.chat.id, user_id: mr.user?.id });
     if (!["creator", "administrator"].includes(mem?.result?.status)) {
       await say("🔒 Удалять серии реакцией 👎 могут только админы группы.");
-      return new Response("ok");
+      return;
     }
   }
   const ack = await say("⏳ Принял 👎 — удаляю серию из фермы и с Google Диска…");
-  const gh = await fetch(`https://api.github.com/repos/${env.GH_REPO}/dispatches`, {
-    method: "POST", headers: ghHeaders(env),
-    body: JSON.stringify({
-      event_type: "tg_delete",
-      client_payload: { chat_id: mr.chat.id, message_id: mid, ack_id: ack?.result?.message_id ?? null },
-    }),
-  });
+  const gh = await startJob(env, "tg_delete", { chat_id: mr.chat.id, message_id: mid, ack_id: ack?.result?.message_id ?? null });
   if (!gh.ok && ack?.result?.message_id) {
     await tg("editMessageText", { chat_id: mr.chat.id, message_id: ack.result.message_id, text: `❌ GitHub не принял запуск (${gh.status}) — ничего не удалено.` });
   }
-  return new Response("ok");
+}
+
+// Реакция на карточку серии в «Описании»: 👎 = удалить, 👍 / 🔥 / ❤ и др. = панель публикации. Только точное сообщение карточки:
+// обычные сообщения чата и соседние карточки не трогаем. false — GitHub не ответил, карточка ли это, неизвестно: повторит таймер.
+async function onReaction(mr, env) {
+  const oldList = Array.isArray(mr.old_reaction) ? mr.old_reaction : [], newList = Array.isArray(mr.new_reaction) ? mr.new_reaction : [];
+  const down = (l) => l.some((x) => x?.type === "emoji" && x.emoji === "👎"), kill = down(newList) && !down(oldList);      // в том числе когда 👍 сменили на 👎
+  const added = newList[newList.length - 1], neg = new Set(["👎", "❌", "💩", "🤬", "🤮"]);
+  if (!kill && (newList.length <= oldList.length || !newList.length || (added?.type === "emoji" && neg.has(added.emoji)))) return true;
+  const mid = Number(mr.message_id), card = await cardReader(env)(mid);
+  if (card === null) return false;
+  if (card) await (kill ? removeByReaction(mr, env) : openPanel(mr.chat.id, mid, card, env));
+  return true;
+}
+async function lateReactions(env, now) {
+  for (const [key, v] of Object.entries((await store(env, "list", "late:")) || {})) {
+    if (now - v.at > 30 * 60e3 || (await onReaction(v.mr, env))) await store(env, "del", key);
+    else break;
+  }
 }
 
 const PAGES_ORIGIN = "https://lildisseek.github.io";
@@ -327,14 +297,7 @@ async function tiktokCode(req, env) {
   if (code.length < 10 || code.length > 1000 || !/^[1-5]$/.test(slot)) {
     return new Response(JSON.stringify({ ok: false, error: "bad request" }), { status: 400, headers: cors });
   }
-  const gh = await fetch(`https://api.github.com/repos/${env.GH_REPO}/dispatches`, {
-    method: "POST",
-    headers: {
-      authorization: `Bearer ${env.GH_PAT}`, accept: "application/vnd.github+json",
-      "user-agent": "tiktok-farm-bot", "content-type": "application/json",
-    },
-    body: JSON.stringify({ event_type: "tt_auth", client_payload: { code, slot } }),
-  });
+  const gh = await startJob(env, "tt_auth", { code, slot }, { keep: false });      // код живёт минуты, потом он бесполезен
   return new Response(JSON.stringify({ ok: gh.ok, status: gh.status }), { status: gh.ok ? 200 : 502, headers: cors });
 }
 
@@ -346,20 +309,14 @@ export default {
       ctx.waitUntil(watchWins(event.scheduledTime, env));
       ctx.waitUntil(schedule(event.scheduledTime, env));
       ctx.waitUntil(autoTick(event.scheduledTime, env, AUTO));
+      ctx.waitUntil(runJobs(env, event.scheduledTime));                    // то, что GitHub не принял
+      ctx.waitUntil(autoHeal(env, AUTO, event.scheduledTime));             // меню, показанные по старым данным
+      ctx.waitUntil(lateReactions(env, event.scheduledTime));
       return;
     }
-    const dispatch = (event_type, client_payload) =>
-      fetch(`https://api.github.com/repos/${env.GH_REPO}/dispatches`, {
-        method: "POST",
-        headers: {
-          authorization: `Bearer ${env.GH_PAT}`, accept: "application/vnd.github+json",
-          "user-agent": "tiktok-farm-bot", "content-type": "application/json",
-        },
-        body: JSON.stringify({ event_type, client_payload }),
-      });
-    ctx.waitUntil(dispatch("tg_drive", { auto: true }));
+    ctx.waitUntil(startJob(env, "tg_drive", { auto: true }, { keep: false }));      // через час проверит снова
     if (new Date(event.scheduledTime).getUTCHours() === 21) {
-      ctx.waitUntil(dispatch("tg_statvideo", { auto: true, daily: true }));
+      ctx.waitUntil(startJob(env, "tg_statvideo", { auto: true, daily: true }));
     }
   },
 
@@ -374,24 +331,11 @@ export default {
     }
     const update = await req.json().catch(() => ({}));
 
-    // Реакция на карточку серии в «Описании»: 👎 = удалить, 👍 / 🔥 / ❤ и др. = панель публикации (баннер, субтитры)
     const mr = update.message_reaction;
     if (mr && mr.chat && mr.message_id && !mr.user?.is_bot) {
       const bound = env.TG_CHAT_ID && env.TG_CHAT_ID !== "none" ? String(env.TG_CHAT_ID) : "";
       if (bound && bound !== String(mr.chat.id)) return new Response("ok");
-      const oldList = Array.isArray(mr.old_reaction) ? mr.old_reaction : [];
-      const newList = Array.isArray(mr.new_reaction) ? mr.new_reaction : [];
-      const down = (l) => l.some((x) => x?.type === "emoji" && x.emoji === "👎");
-      if (down(newList) && !down(oldList)) return removeByReaction(mr, env); // в том числе когда 👍 сменили на 👎
-      if (newList.length <= oldList.length || newList.length === 0) return new Response("ok");
-      const added = newList[newList.length - 1];
-      const neg = new Set(["👎", "❌", "💩", "🤬", "🤮"]);
-      if (added?.type === "emoji" && neg.has(added.emoji)) return new Response("ok");
-
-      // Только точное сообщение карточки: обычные сообщения чата и соседние карточки не трогаем
-      const mid = Number(mr.message_id);
-      const assets = await stagedAssets(env);
-      if (assets.has(`msg_${mid}.json`)) await openPanel(mr.chat.id, mid, assets, env);
+      if (!(await onReaction(mr, env))) await store(env, "put", `late:${mr.chat.id}:${mr.message_id}`, { at: Date.now(), mr });
       return new Response("ok");
     }
 
@@ -429,10 +373,7 @@ export default {
           chat_id: pm.chat.id, message_id: pm.message_id, parse_mode: "HTML", reply_markup: CANCEL,
           text: (add ? `⏳ Вставляю ${{ old: "старый баннер", new: "новый баннер", v2: "новый баннер V2" }[kind]} в середину и публикую в TikTok…` : "⏳ Публикую в TikTok без баннера…") + (who ? ` (выбрал ${who})` : ""),
         });
-        const gh = await fetch(`https://api.github.com/repos/${env.GH_REPO}/dispatches`, {
-          method: "POST", headers: ghHeaders(env),
-          body: JSON.stringify({ event_type: "tg_voice_post", client_payload: { banner_q: pm.message_id, banner: kind || "skip", chat_id: pm.chat.id } }),
-        });
+        const gh = await startJob(env, "tg_voice_post", { banner_q: pm.message_id, banner: kind || "skip", chat_id: pm.chat.id });
         if (!gh.ok) await tgc("editMessageText", { chat_id: pm.chat.id, message_id: pm.message_id, text: `❌ GitHub не принял запуск (${gh.status}).` });
         return new Response("ok");
       }
@@ -470,16 +411,10 @@ export default {
       await tgc("answerCallbackQuery", { callback_query_id: cq.id, text: "Отправляю в ферму" });
       await edit(`⏳ В ферме (отправил ${who.replace(/[<>&]/g, "")}). Текст, хештеги и обложка придут сюда через 2–4 минуты.`);
       const snote = smedia ? src.caption || "" : (src.text || src.caption || "").replace(slink.raw, " ").replace(/\s+/g, " ").trim();
-      const gh = await fetch(`https://api.github.com/repos/${env.GH_REPO}/dispatches`, {
-        method: "POST", headers: ghHeaders(env),
-        body: JSON.stringify({
-          event_type: "tg_video",
-          client_payload: {
-            chat_id: pm.chat.id, thread_id: pm.message_thread_id ?? null, message_id: src.message_id,
-            note: snote.slice(0, 300), ack_id: pm.message_id, external: true,
-            ...(smedia ? { file_id: smedia.file_id, file_size: ssize } : { url: slink.url }),
-          },
-        }),
+      const gh = await startJob(env, "tg_video", {
+        chat_id: pm.chat.id, thread_id: pm.message_thread_id ?? null, message_id: src.message_id,
+        note: snote.slice(0, 300), ack_id: pm.message_id, external: true,
+        ...(smedia ? { file_id: smedia.file_id, file_size: ssize } : { url: slink.url }),
       });
       if (!gh.ok) await edit(`❌ GitHub не принял запуск (${gh.status}).`);
       return new Response("ok");
@@ -584,12 +519,9 @@ export default {
         const account = named ? "bit8" : src.account;
         const ack = await reply(`⏳ Забрал в ферму${account === "bit8" ? " (8BitAnim)" : ""}.`);
         const note = media ? m.caption || "" : (m.text || m.caption || "").replace(link.raw, " ").replace(/\s+/g, " ").trim();
-        const gh = await fetch(`https://api.github.com/repos/${env.GH_REPO}/dispatches`, {
-          method: "POST", headers: ghHeaders(env),
-          body: JSON.stringify({ event_type: "tg_video", client_payload: {                 // не больше 10 полей
-            ...base, note: note.slice(0, 300), ack_id: ack?.result?.message_id ?? null, external: true, quiet: true, ...(account ? { account } : {}),
-            ...(media ? { file_id: media.file_id, file_size: size } : { url: link.url }),
-          } }),
+        const gh = await startJob(env, "tg_video", {                                       // не больше 10 полей
+          ...base, note: note.slice(0, 300), ack_id: ack?.result?.message_id ?? null, external: true, quiet: true, ...(account ? { account } : {}),
+          ...(media ? { file_id: media.file_id, file_size: size } : { url: link.url }),
         });
         if (!gh.ok) await reply(`❌ GitHub не принял запуск (${gh.status}), видео в ферму не ушло.`);
         return new Response("ok");
@@ -681,19 +613,9 @@ export default {
     }
     if (!event) return new Response("ok");
 
-    const gh = await fetch(`https://api.github.com/repos/${env.GH_REPO}/dispatches`, {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${env.GH_PAT}`,
-        accept: "application/vnd.github+json",
-        "user-agent": "tiktok-farm-bot",
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({ event_type: event, client_payload: payload }),
-    });
+    const gh = await startJob(env, event, payload);
     if (!gh.ok) {
-      const t = await gh.text();
-      await reply(`❌ GitHub не принял запуск (${gh.status}). Проверь у токена GH_PAT права Contents: Read and write.\n<code>${t.slice(0, 200).replace(/</g, "&lt;")}</code>`);
+      await reply(`❌ GitHub не принял запуск (${gh.status}). Проверь у токена GH_PAT права Contents: Read and write.\n<code>${gh.text.slice(0, 200).replace(/</g, "&lt;")}</code>`);
     }
     return new Response("ok");
   },

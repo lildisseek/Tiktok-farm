@@ -1,5 +1,6 @@
 // Канал WinDrop: личка владельца, слежка за сайтом, расписание, хранилище.
 // Тексты и картинки делает GitHub Actions: событие tg_make → .github/workflows/tg-make.yml → scripts/channel_make.py.
+import { ghFetch, ghHeaders, startJob } from "./github.js";
 const SITE = "https://windrop.pro";
 const UA = { headers: { "user-agent": "windrop-farm" } };
 const MSK = 3 * 3600e3, MIN = 60e3, DAY = 86400e3;
@@ -23,9 +24,12 @@ export class Store {
     const run = {
       get: () => this.s.get(key), put: () => this.s.put(key, value), del: () => this.s.delete(key),
       once: () => this.once(key), claim: () => this.claim(key, value), tick: () => this.tick(value), stats: () => this.stats(value),
+      list: async () => Object.fromEntries(await this.s.list({ prefix: key, limit: 100 })), log: () => this.log(key, value),
     }[op];
     return Response.json((await run()) ?? null);
   }
+  // Журнал: последние 40 записей
+  async log(key, v) { await this.s.put(key, [...((await this.s.get(key)) || []), v].slice(-40)); return true; }
   // true — первый раз; повтор с тем же именем вернёт false
   async once(key) {
     if (await this.s.get(`once:${key}`)) return false;
@@ -50,7 +54,7 @@ export class Store {
     if (!(await this.s.get("since"))) await this.s.put("since", t);
     if (t - ((await this.s.get("swept")) || 0) < DAY) return;
     await this.s.put("swept", t);
-    for (const prefix of ["h:", "once:", "post:", "gate:"]) {
+    for (const prefix of ["h:", "once:", "post:", "gate:", "card:"]) {
       for (const [k, v] of await this.s.list({ prefix })) if (t - (v?.at || 0) > 14 * DAY) await this.s.delete(k);
     }
   }
@@ -72,14 +76,11 @@ const CHOICE = { real: [10, 25, 50, 100], bot: [25, 50, 100, 0] };
 const settings = async (env) => ({ ...LIMITS, ...(await store(env, "get", "cfg")) });
 
 // ── GitHub: включена ли пересылка (channel/state.json) и запуск задач
-const ghHeaders = (env) => ({
-  authorization: `Bearer ${env.GH_PAT}`, accept: "application/vnd.github+json", "user-agent": "tiktok-farm-bot", "content-type": "application/json",
-});
 const stateUrl = (env) => `https://api.github.com/repos/${env.GH_REPO}/contents/channel/state.json`;
 async function readForward(env) {
-  const r = await fetch(stateUrl(env), { headers: ghHeaders(env) });
-  if (r.status === 404) return { on: false, sha: null };
-  if (!r.ok) return null;
+  const r = await ghFetch(env, stateUrl(env), { headers: ghHeaders(env) });
+  if (r?.status === 404) return { on: false, sha: null };
+  if (!r?.ok) return null;
   const j = await r.json();
   try { return { on: JSON.parse(atob(String(j.content || "").replace(/\n/g, ""))).on === true, sha: j.sha }; } catch { return { on: false, sha: j.sha }; }
 }
@@ -88,22 +89,19 @@ async function writeForward(env, on) {
     const cur = await readForward(env);
     if (!cur) return false;
     if (cur.on === on && cur.sha) return true;
-    const r = await fetch(stateUrl(env), {
+    const r = await ghFetch(env, stateUrl(env), {
       method: "PUT", headers: ghHeaders(env),
       body: JSON.stringify({ message: `bot: пересылка постов ${on ? "включена" : "отключена"}`, content: btoa(JSON.stringify({ on }) + "\n"), ...(cur.sha ? { sha: cur.sha } : {}) }),
     });
-    if (r.ok) return true;
-    if (r.status !== 409) return false;
+    if (r?.ok) return true;
+    if (r?.status !== 409) return false;
   }
   return false;
 }
-const dispatch = (env, event_type, client_payload) => fetch(`https://api.github.com/repos/${env.GH_REPO}/dispatches`, {
-  method: "POST", headers: ghHeaders(env), body: JSON.stringify({ event_type, ...(client_payload ? { client_payload } : {}) }),
-});
 // Новый пост: данные — в хранилище (нужны кнопкам «Другой текст» и «Сторис») и в задачу
 async function make(env, spec, pid = Date.now().toString(36) + Math.random().toString(36).slice(2, 5)) {
   await store(env, "put", `post:${pid}`, { ...spec, at: Date.now() });
-  return dispatch(env, "tg_make", { act: "new", pid, spec });
+  return startJob(env, "tg_make", { act: "new", pid, spec });
 }
 
 // ── Разбор сообщений
@@ -319,7 +317,7 @@ export async function ownerChat(m, text, cmd, env, tg) {
     const on = text === KEY.on;
     if (!(await writeForward(env, on))) return say("❌ Не смог сохранить настройку (GitHub). Нажми ещё раз.");
     if (!on) return say("🔴 Пересылка отключена. Заносы, розыгрыши и новинки приходить не будут, пропущенное потом не пришлю. Посты по кнопкам делаю как обычно.");
-    const gh = await dispatch(env, "tg_channel"); // посты, которые ждали в channel/queue
+    const gh = await startJob(env, "tg_channel"); // посты, которые ждали в channel/queue
     return say(gh.ok ? "🟢 Пересылка включена. Новые посты придут сами." : `🟢 Пересылка включена, но GitHub не ответил (${gh.status}). Нажми ещё раз.`);
   }
   if (text === KEY.stat) return say(await statusText(env));
@@ -412,7 +410,7 @@ export async function ownerButton(cq, env) {
   if (a === "sto" && spec.t === "win" && spec.is_bot !== false) return toast("Для демо-поста сторис нет: в истории не видно пометки «демо».", true);
   const next = a === "alt" ? { ...spec, v: (spec.v || 0) + 1 } : spec;
   if (a === "alt") await store(env, "put", `post:${pid}`, next);
-  const r = await dispatch(env, "tg_make", { act: a === "alt" ? "alt" : "story", pid, spec: next, mid, ctl: pm.message_id });
+  const r = await startJob(env, "tg_make", { act: a === "alt" ? "alt" : "story", pid, spec: next, mid, ctl: pm.message_id });
   return r.ok ? toast(a !== "alt" ? "Рисую картинку, полминуты" : spec.t === "sum" ? "Меняю текст, минуты две" : "Меняю текст, полминуты") : toast("GitHub не ответил, нажми ещё раз.", true);
 }
 

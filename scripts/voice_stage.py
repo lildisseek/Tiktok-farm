@@ -23,11 +23,26 @@ def _headers(token: str) -> dict:
     return h
 
 
+def _get(url: str, **kw):
+    """GET с повторами: GitHub иногда отвечает 5xx или рвёт связь."""
+    for i in range(4):
+        try:
+            r = requests.get(url, **kw)
+            if r.status_code < 500 and r.status_code != 429 or i == 3:
+                return r
+        except requests.RequestException:
+            if i == 3:
+                raise
+        time.sleep(2 ** (i + 1))
+
+
 def _ensure_release(repo: str, token: str) -> dict:
     hdr = _headers(token)
-    r = requests.get(f"{API}/repos/{repo}/releases/tags/{TAG}", headers=hdr, timeout=30)
+    r = _get(f"{API}/repos/{repo}/releases/tags/{TAG}", headers=hdr, timeout=30)
     if r.status_code == 200:
         return r.json()
+    if r.status_code != 404:                  # GitHub не ответил — это не повод заводить релиз заново
+        r.raise_for_status()
     cr = requests.post(
         f"{API}/repos/{repo}/releases",
         headers=hdr,
@@ -66,7 +81,15 @@ def _upload_asset(repo: str, token: str, release: dict, name: str, data: bytes, 
             requests.delete(f"{API}/repos/{repo}/releases/assets/{a['id']}", headers=hdr, timeout=20)
     upload_base = release["upload_url"].split("{")[0]
     up_hdr = {**hdr, "Content-Type": content_type}
-    r = requests.post(f"{upload_base}?name={name}", headers=up_hdr, data=data, timeout=300)
+    for i in range(4):                        # старая запись уже удалена: не догрузить новую нельзя
+        try:
+            r = requests.post(f"{upload_base}?name={name}", headers=up_hdr, data=data, timeout=300)
+            if r.ok or r.status_code == 422 and i:      # 422 на повторе: прошлая попытка всё-таки загрузилась
+                return
+        except requests.RequestException:
+            if i == 3:
+                raise
+        time.sleep(2 ** (i + 1))
     r.raise_for_status()
 
 
@@ -205,12 +228,20 @@ def fetch_staged(reply_to_id: int, work_dir: str, subs: bool = True) -> dict | N
 
     def _dl(asset: dict, dest: str) -> str:
         dl_hdr = {**hdr, "Accept": "application/octet-stream"}
-        with requests.get(asset["url"], headers=dl_hdr, stream=True, timeout=300, allow_redirects=True) as resp:
-            resp.raise_for_status()
-            with open(dest, "wb") as out:
-                for chunk in resp.iter_content(1 << 20):
-                    out.write(chunk)
-        return dest
+        for i in range(4):
+            try:
+                with requests.get(asset["url"], headers=dl_hdr, stream=True, timeout=300, allow_redirects=True) as resp:
+                    resp.raise_for_status()
+                    with open(dest, "wb") as out:
+                        for chunk in resp.iter_content(1 << 20):
+                            out.write(chunk)
+                if not asset.get("size") or os.path.getsize(dest) == asset["size"]:
+                    return dest
+                err = RuntimeError(f"{asset.get('name')} скачался не целиком")
+            except requests.RequestException as e:
+                err = e
+            time.sleep(2 ** (i + 1))
+        raise err
 
     meta_file = _dl(meta_asset, os.path.join(work_dir, "meta.json"))
     meta = json.load(open(meta_file, encoding="utf-8"))
@@ -274,7 +305,7 @@ def load_json(name: str) -> dict | None:
     repo = (os.environ.get("GITHUB_REPOSITORY") or "").strip()
     token = (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_PAT") or "").strip()
     hdr = _headers(token)
-    r = requests.get(f"{API}/repos/{repo}/releases/tags/{TAG}", headers=hdr, timeout=30)
+    r = _get(f"{API}/repos/{repo}/releases/tags/{TAG}", headers=hdr, timeout=30)
     if r.status_code != 200:
         return None
     a = next((x for x in r.json().get("assets") or [] if x.get("name") == name), None)
@@ -290,7 +321,7 @@ def assets() -> dict:
     repo = (os.environ.get("GITHUB_REPOSITORY") or "").strip()
     token = (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_PAT") or "").strip()
     hdr = _headers(token)
-    r = requests.get(f"{API}/repos/{repo}/releases/tags/{TAG}", headers=hdr, timeout=30)
+    r = _get(f"{API}/repos/{repo}/releases/tags/{TAG}", headers=hdr, timeout=30)
     if r.status_code == 404:
         return {}
     r.raise_for_status()
@@ -299,8 +330,8 @@ def assets() -> dict:
     if len(lst) >= 100:                       # длинный список дочитываем постранично
         lst = []
         for page in range(1, 11):
-            q = requests.get(f"{API}/repos/{repo}/releases/{rel['id']}/assets", headers=hdr, timeout=30,
-                             params={"per_page": 100, "page": page})
+            q = _get(f"{API}/repos/{repo}/releases/{rel['id']}/assets", headers=hdr, timeout=30,
+                     params={"per_page": 100, "page": page})
             q.raise_for_status()
             lst += q.json()
             if len(q.json()) < 100:
@@ -310,7 +341,7 @@ def assets() -> dict:
 
 def read_json(asset: dict) -> dict:
     token = (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_PAT") or "").strip()
-    r = requests.get(asset["url"], headers={**_headers(token), "Accept": "application/octet-stream"}, timeout=60)
+    r = _get(asset["url"], headers={**_headers(token), "Accept": "application/octet-stream"}, timeout=60)
     r.raise_for_status()
     return r.json()
 

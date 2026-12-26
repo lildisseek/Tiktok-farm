@@ -15,6 +15,15 @@ const KEYBOARD = {
   resize_keyboard: true, is_persistent: true,
 };
 
+// Телеграм показывает новые кнопки только вместе с новым сообщением. Меню поменялось — бот обновляет его в личке владельца сам, раз в минуту сверяясь с хранилищем
+export async function freshKeyboard(env) {
+  const now = KEYBOARD.keyboard.flat().map((b) => b.text), old = await store(env, "get", "kb");
+  if (!env.OWNER_ID || (old && old.join() === now.join())) return;
+  const add = old ? now.filter((x) => !old.includes(x)) : [KEY.uq, KEY.sh];
+  const r = await caller(env)("sendMessage", { chat_id: env.OWNER_ID, text: add.length ? `🆕 Новые кнопки в меню: ${add.join(" и ")}` : "Меню обновлено.", reply_markup: KEYBOARD });
+  if (r?.result) await store(env, "put", "kb", now);
+}
+
 // ── Хранилище (Durable Object): пороги, счётчики по часам, данные постов.
 // Репозиторий публичный, поэтому промокоды и посты лежат здесь, а не в файлах.
 export class Store {

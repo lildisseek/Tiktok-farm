@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { runJobs } from "../bot/github.js";
+import { freshKeyboard } from "../bot/windrop.js";
 import worker from "../bot/worker.js";
 import { KEY, parsePay, parsePromo, parseSum, watchWins, schedule, health } from "../bot/windrop.js";
 import { makeEnv, net, say, press } from "./fake.mjs";
@@ -197,4 +198,9 @@ test("после кнопки «Выплата» строка без ника �
   const env = makeEnv(); let n = net(); await say(worker, env, KEY.pay); await say(worker, env, "817 ₽ 9400 просмотров");
   assert.equal(n.jobs().length, 0); assert.match(n.said()[1].text, /Не разобрал выплату/); assert.ok(!env.STORE.m.has("plan"));
   const e2 = makeEnv(); e2.STORE.m.set("fx", { x: 86, at: Date.now() }); n = net(); await say(worker, e2, "627 000 ₽ 60 891 просмотров"); assert.match(n.said()[0].text, /⚠️ Выходит 10 297 ₽/);
+});
+test("меню поменялось — бот сам присылает новые кнопки, один раз", async () => {
+  const env = makeEnv(); let n = net(); await freshKeyboard(env); const [m] = n.said(); assert.equal(m.chat_id, "42"); assert.match(m.text, /Уникализация и 🩺 Тень/); assert.ok(m.reply_markup.keyboard.flat().some((b) => b.text === KEY.sh));
+  n = net(); await freshKeyboard(env); assert.equal(n.said().length, 0);
+  env.STORE.m.set("kb", env.STORE.m.get("kb").filter((x) => x !== KEY.sh)); n = net(); await freshKeyboard(env); assert.equal(n.said()[0].text, `🆕 Новые кнопки в меню: ${KEY.sh}`);
 });

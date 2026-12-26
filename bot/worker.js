@@ -7,7 +7,7 @@
 // Переменные: GH_REPO ("owner/repo"), TG_CHAT_ID ("none", пока группа не привязана),
 //   BIG_FILES ("1", если в GitHub есть TG_API_ID/TG_API_HASH — тогда файлы >20 МБ качаются через MTProto)
 
-import { ownerChat, ownerButton, OWNER_DATA, watchWins, schedule, health, gate, caller, store } from "./windrop.js";
+import { ownerChat, ownerButton, OWNER_DATA, watchWins, schedule, health, gate, caller, store, freshKeyboard } from "./windrop.js";
 import { autoTick, autoChat, autoButton, autoFail, autoDone, autoHeal, menu, manualPost, people, checksOn } from "./auto.js";
 import { shadowChat, shadowButton, shadowLater, shadowTick } from "./shadow.js";
 import { uniqChat, uniqButton } from "./uniq.js";
@@ -205,7 +205,7 @@ async function autoHealth(req, env) {
     const c = await cards(Number(mid)); out[mid] = c ? { id: c.id, posted: !!c.posted } : c === undefined ? "нет карточки" : "не ответил";
   }
   return Response.json({ cards: out, ms: Date.now() - t, copies: cards.old ? new Date(cards.old).toISOString() : null, menu: (await menu(env, AUTO)).text,
-    waiting: Object.values((await store(env, "list", "job:")) || {}).map((j) => j.event_type), fails: (await store(env, "get", "gh:fails")) || [] });
+    waiting: Object.values((await store(env, "list", "job:")) || {}).map((j) => j.event_type), fails: (await store(env, "get", "gh:fails")) || [], keyboard: ((await store(env, "get", "kb")) || []).join(" | ") });
 }
 
 async function panelButton(cq, env, tgc) {
@@ -321,6 +321,7 @@ export default {
       ctx.waitUntil(autoHeal(env, AUTO, event.scheduledTime));             // меню, показанные по старым данным
       ctx.waitUntil(lateReactions(env, event.scheduledTime));
       ctx.waitUntil(shadowTick(env, people(env), event.scheduledTime));
+      ctx.waitUntil(freshKeyboard(env));
       return;
     }
     ctx.waitUntil(startJob(env, "tg_drive", { auto: true }, { keep: false }));      // через час проверит снова

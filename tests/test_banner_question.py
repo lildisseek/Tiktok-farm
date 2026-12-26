@@ -39,8 +39,9 @@ class Question(unittest.TestCase):
         self.post = None
         self.gates, self.answers = [], {}        # кнопка «Отменить»: что спросили у бота и что он ответил
 
-        def gate(chat, ack, act):
+        def gate(chat, ack, act, acc=""):
             self.gates.append((chat, ack, act))
+            self.done_acc = acc if act == "done" else ""
             v = self.answers.get(act)
             if isinstance(v, Exception):
                 raise v
@@ -177,6 +178,7 @@ class Question(unittest.TestCase):
         self.known = False
         self.go()
         self.assertEqual(self.gates, [(CHAT, ACK, "peek"), (CHAT, ACK, "go"), (CHAT, ACK, "done")])
+        self.assertEqual(self.done_acc, "town")              # по этому аккаунту бот через час проверит ролик на тень
         self.assertIn("отменить уже нельзя", self.edits()[0])
         self.assertIn("Загружено в TikTok", self.edits()[-1])
 

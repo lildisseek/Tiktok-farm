@@ -30,14 +30,15 @@ const LEAD = [5, 15, 30, 60, 120], TIMES = [1, 2, 3];                    // за
 async function conf(env) {
   const { banner, ...c } = (await store(env, "get", "auto:cfg")) || {};     // banner — переключатель SHM_PROJECT до появления настроек по каналам
   const ban = Object.fromEntries(PLAN.filter((p) => "banner" in p).map((p) => [p.key, p.banner]));
-  return { on: false, full: false, warn: true, lead: 15, times: 1, ...c, ban: { ...ban, ...(banner === false ? { main: false } : {}), ...c.ban } };
+  return { on: false, full: false, warn: true, lead: 15, times: 1, chk: true, ...c, ban: { ...ban, ...(banner === false ? { main: false } : {}), ...c.ban } };
 }
 const warns = (cfg) => cfg.warn && !cfg.full;
+export const checksOn = async (env) => (await conf(env)).chk;             // проверять ли посты на тень (bot/shadow.js)
 const mins = (n) => (n < 60 ? `${n} мин` : `${n / 60} ч`);
 // Сколько предупреждений уже должно было уйти: они делят время до выхода поровну (15 минут, 3 раза → за 15, 10 и 5)
 const dueWarns = (cfg, at, now) => Array.from({ length: cfg.times }, (_, i) => at - (cfg.lead * MIN * (cfg.times - i)) / cfg.times).filter((x) => now >= x).length;
 // Автопубликацией управляют владелец и люди из AUTO_IDS (wrangler.toml); предупреждения приходят всем
-const people = (env) => [String(env.OWNER_ID || ""), ...String(env.AUTO_IDS || "").split(",").map((x) => x.trim())].filter(Boolean);
+export const people = (env) => [String(env.OWNER_ID || ""), ...String(env.AUTO_IDS || "").split(",").map((x) => x.trim())].filter(Boolean);
 const allowed = (chat, from, env) => chat?.type === "private" && people(env).includes(String(from?.id));
 const claimKey = (key, day) => `auto:${key}:${day}`;
 
@@ -174,12 +175,14 @@ function settings(cfg) {
   const onoff = (v) => (v ? "ВКЛ" : "ВЫКЛ"), pick1 = (act, xs, cur, name) => xs.map((x) => ({ text: (x === cur ? "✅ " : "") + name(x), callback_data: `au:${act}:${x}` }));
   return {
     text: `⚙️ Настройки автопубликации\n\n${how(cfg)}\n\n` + (cfg.full ? "О сбоях всё равно напишу. Остановить ролик можно кнопкой «Отменить» в группе, пока он не ушёл."
-      : cfg.warn ? "Первый ряд с галочкой: за сколько до выхода. Второй: сколько раз. Несколько предупреждений делят это время поровну." : "Ролики выходят по расписанию молча. Если серия не вышла, на другой день спрошу, что с ней делать."),
+      : cfg.warn ? "Первый ряд с галочкой: за сколько до выхода. Второй: сколько раз. Несколько предупреждений делят это время поровну." : "Ролики выходят по расписанию молча. Если серия не вышла, на другой день спрошу, что с ней делать.")
+      + (cfg.chk ? "\n\n🩺 Каждый пост проверяю на тень через час и через четыре. Пишу, только если она есть." : ""),
     reply_markup: { inline_keyboard: [
       [{ text: `${cfg.full ? "🟢" : "⬜️"} Полная автоматизация: ${onoff(cfg.full)}`, callback_data: `au:full:${cfg.full ? 0 : 1}` }],
       ...(cfg.full ? [] : [[{ text: `${cfg.warn ? "🔔" : "🔕"} Предупреждения: ${onoff(cfg.warn)}`, callback_data: `au:warn:${cfg.warn ? 0 : 1}` }]]),
       ...(warns(cfg) ? [pick1("lead", LEAD, cfg.lead, mins), pick1("times", TIMES, cfg.times, (x) => (x === 1 ? "1 раз" : `${x} раза`))] : []),
       ...PLAN.filter((p) => "banner" in p).map((p) => [{ text: `${cfg.ban[p.key] ? "🟩" : "⬜️"} Баннер V2, ${p.name}: ${onoff(cfg.ban[p.key])}`, callback_data: `au:ban:${p.key}:${cfg.ban[p.key] ? 0 : 1}` }]),
+      [{ text: `${cfg.chk ? "🩺" : "⬜️"} Проверка на тень: ${onoff(cfg.chk)}`, callback_data: `au:chk:${cfg.chk ? 0 : 1}` }],
       [{ text: "‹ Назад", callback_data: "au:back" }],
     ] },
   };
@@ -259,7 +262,7 @@ export async function autoButton(cq, env, deps, now = Date.now()) {
   if (act === "set") { await toast(); return edit(settings(await conf(env))); }
   if (act === "back") { await toast(); return show(); }
   if (act === "ref") return toast((await show()) ? "GitHub пока молчит. Обновлю сам, как ответит." : "Обновил");
-  if (["on", "full", "warn", "lead", "times", "ban"].includes(act)) {
+  if (["on", "full", "warn", "lead", "times", "ban", "chk"].includes(act)) {
     const cfg = await conf(env), n = Number(a);
     if (act === "ban" ? !(a in cfg.ban) : act === "lead" ? !LEAD.includes(n) : act === "times" ? !TIMES.includes(n) : !["0", "1"].includes(a)) return toast("Это старое меню, открой заново.");
     const next = { ...cfg, ...(act === "ban" ? { ban: { ...cfg.ban, [a]: b === "1" } } : { [act]: act === "lead" || act === "times" ? n : a === "1" }) };

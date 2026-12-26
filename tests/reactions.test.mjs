@@ -212,7 +212,7 @@ test("уже опубликованная серия — панели нет; к
 test("карточка не прочиталась — панель приходит сама, как только GitHub ответит; на обычное сообщение ничего", async () => {
   env.STORE = fakeStore();
   try {
-    assert.equal((await panel({ card: null })).text, ""); const calls = []; net(calls); await cron(worker, env, Date.now());
+    assert.equal((await panel({ card: null })).text, ""); const calls = []; net(calls); await cron(worker, env, Date.parse("2026-12-26T06:20:00+03:00"));
     assert.ok(calls.some((c) => /Ещё не опубликована/.test(c.body?.text || ""))); assert.ok(![...env.STORE.m.keys()].some((k) => k.startsWith("late:")));
   } finally { delete env.STORE; }
 });

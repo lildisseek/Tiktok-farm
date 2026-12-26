@@ -187,7 +187,7 @@ test("баннер по каналам; у Mogg City переключателя 
   const old = makeEnv(); old.STORE.m.set("auto:cfg", { on: true, banner: false }); assert.ok(rows(await set(old, "set")).some((x) => /SHM_PROJECT: ВЫКЛ/.test(x.text)));
 });
 test("лишние строки настроек прячутся, данные кнопок влезают в 64 байта", async () => {
-  const env = await on(); assert.equal(rows(await set(env, "set")).length, 13); assert.equal(rows(await set(env, "warn:0")).length, 5); assert.equal(rows(await set(env, "full:1")).length, 4);
+  const env = await on(); assert.equal(rows(await set(env, "set")).length, 14); assert.equal(rows(await set(env, "warn:0")).length, 6); assert.equal(rows(await set(env, "full:1")).length, 5);
   assert.ok(rows(await set(env, "full:0", "warn:1")).every((x) => Buffer.byteLength(x.callback_data) <= 64));
   assert.match((await set(env, "back")).tg("editMessageText")[0].text, /Автопубликация: ВКЛ/);
   assert.equal((await set(env, "lead:7")).tg("editMessageText").length, 0);

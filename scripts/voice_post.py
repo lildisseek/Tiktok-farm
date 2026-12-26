@@ -218,18 +218,18 @@ class Cancelled(Exception):
     """Владелец нажал «Отменить» под «Публикую…», или ту же публикацию уже ведёт другой запуск."""
 
 
-def gate(chat, ack, act: str) -> str | None:
+def gate(chat, ack, act: str, acc: str = "") -> str | None:
     """Разговор с ботом о публикации (bot/worker.js, /gate). act: peek — посмотреть, go — занять сообщение, после этого отменить уже нельзя.
     Вернёт cancel, go, other (место занял другой запуск: GitHub принял задание дважды) или None.
     Если бот не ответил: peek молчит, go — ошибка, потому что вышедший пост назад не вернуть.
-    done — ролик вышел; fail — не вышел и точно не ушёл: ответ «ЧЧ:ММ», если это автопубликация и бот повторит её сам. Обе молчат при сбое.
+    done — ролик вышел в аккаунт acc, бот через час проверит его на тень; fail — не вышел и точно не ушёл: ответ «ЧЧ:ММ», если это автопубликация и бот повторит её сам. Обе молчат при сбое.
     Адрес бота в журнал не пишем: он публичный."""
     err, run = "", (os.environ.get("GITHUB_RUN_ID") or "").strip()
     for i in range(1 if act == "peek" else 3):
         try:
             url = tg.call("getWebhookInfo")["url"].rstrip("/") + "/gate"
             secret = hashlib.sha256((os.environ["TG_BOT_TOKEN"].strip() + ":webhook").encode()).hexdigest()[:48]      # как в deploy-bot.yml
-            r = requests.post(url, json={"key": f"{chat}:{ack}", "act": act, **({"run": run} if run and act == "go" else {})}, headers={"X-Telegram-Bot-Api-Secret-Token": secret}, timeout=15)
+            r = requests.post(url, json={"key": f"{chat}:{ack}", "act": act, **({"run": run} if run and act == "go" else {}), **({"acc": acc} if acc else {})}, headers={"X-Telegram-Bot-Api-Secret-Token": secret}, timeout=15)
             if r.ok:
                 j = r.json()
                 v = j.get("v")
@@ -382,7 +382,7 @@ def run_telegram_voice(payload_json: str):
             tg.edit_text(chat, ack, f"🚀 «{tg.esc(title)}» уходит в TikTok ({describe.accounts()[acc]['name']}), отменить уже нельзя.")
         zr = describe.zernio_publish(final_video, cover, caption, cover_ms=100 if audio_id else 1500, item_id=item_id or "", ad=ad, ai=ai, acc=acc, before_post=last_call if can_cancel else None)
         if can_cancel:
-            gate(chat, ack, "done")               # автопубликация запомнит, что серия вышла, даже если отметка в черновиках не сохранится
+            gate(chat, ack, "done", acc)          # автопубликация запомнит, что серия вышла, даже если отметка в черновиках не сохранится
         link = f' (<a href="{tg.esc(zr["postUrl"])}">открыть пост</a>)' if zr.get("postUrl") else ""
         badge = f"🎙 Озвученная обложка: {intro_sec} с" if audio_id else "📥 Без озвучки обложки"
         how = [x for x in (f"👤 {describe.accounts()[acc]['name']}", f"🟩 {banner.NAMES[kind]} вставлен" if insert else "баннер уже был в ролике" if inside and p.get("panel") else "",

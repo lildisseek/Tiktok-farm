@@ -1,0 +1,55 @@
+name: tg-shadow
+
+# «🩺 Тень и прогноз» (scripts/tt_shadow.py): кнопка в личке бота, проверка каждого поста через час и через четыре, раз в сутки — журнал и сверка прогнозов.
+# Руками: who — ник или all, таблица печатается в журнал, в чат ничего не уходит.
+on:
+  repository_dispatch:
+    types: [tg_shadow]
+  workflow_dispatch:
+    inputs:
+      who:
+        description: "Ник аккаунта или all"
+        default: "all"
+
+permissions:
+  contents: write
+
+jobs:
+  shadow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts
+            config
+            stats
+      - run: pip install -q requests==2.32.5 yt-dlp
+      - name: Проверка
+        if: github.event_name == 'repository_dispatch'
+        run: python3 scripts/tt_shadow.py --payload "$PAYLOAD" --delta "$RUNNER_TEMP/delta.json"
+        env:
+          PAYLOAD: ${{ toJson(github.event.client_payload) }}
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+      - name: Проверка без чата
+        if: github.event_name == 'workflow_dispatch'
+        run: python3 scripts/tt_shadow.py --who "$WHO" --dry
+        env:
+          WHO: ${{ inputs.who }}
+      - name: Сохранить журнал
+        if: github.event_name == 'repository_dispatch'
+        run: |
+          [ -s "$RUNNER_TEMP/delta.json" ] && [ "$(cat "$RUNNER_TEMP/delta.json")" != "{}" ] || exit 0
+          git config user.name "farm-bot"
+          git config user.email "farm-bot@users.noreply.github.com"
+          for i in 1 2 3 4 5; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            python3 scripts/tt_shadow.py --merge "$RUNNER_TEMP/delta.json"
+            git add stats/shadow.json
+            git diff --cached --quiet && exit 0
+            git commit -qm "stats: тень и прогнозы $(date -u +%F)"
+            git push -q origin HEAD:main && exit 0
+            sleep $((i * 3))
+          done
+          exit 1

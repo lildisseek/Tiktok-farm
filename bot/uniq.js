@@ -5,6 +5,7 @@
 // Сама ничего не публикует. Исходник — сообщение, на которое отвечает панель.
 import { caller, isOwner, KEY } from "./windrop.js";
 import { startJob } from "./github.js";
+import { ttLink } from "./shadow.js";
 
 const MUSIC = ["выкл", "спокойная", "напряжённая", "весёлая"], KIND = ["", "кольца", "дуги", "шарики", "каждый раз разная"];
 export const UNIQ_DEFAULT = "s1m1z1k1";
@@ -58,8 +59,10 @@ export async function uniqChat(m, text, env, deps) {
   }
   const src = source(m, deps);
   if (!src) return false;
-  if (src.no) { await say(src.no); return true; }
-  await say(uniqPanel(UNIQ_DEFAULT).text, { reply_markup: uniqPanel(UNIQ_DEFAULT).reply_markup });
+  const tt = ttLink(text), shadow = tt?.id ? [[{ text: "🩺 Проверить на тень", callback_data: `sh:v:${tt.user}:${tt.id}` }]] : [];
+  if (src.no) { await say(src.no, shadow.length ? { reply_markup: { inline_keyboard: shadow } } : {}); return true; }
+  const p = uniqPanel(UNIQ_DEFAULT);
+  await say(p.text, { reply_markup: { inline_keyboard: [...p.reply_markup.inline_keyboard, ...shadow] } });
   return true;
 }
 

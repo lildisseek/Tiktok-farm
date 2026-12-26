@@ -238,7 +238,7 @@ def build(src: str, out: str, opts: dict, seed: int, work: str, ws: list | None 
         raise RuntimeError(f"ролик длиннее {MAX_SEC // 60} минут ({p['dur']:.0f} с): такой не беру")
     dur = p["dur"]
     kind = rnd.choice((1, 2, 3)) if opts["z"] == 4 else opts["z"]
-    fps = (60 if dur <= 180 else 30) if kind else (60 if p["fps"] > 45 else 25 if 24.5 < p["fps"] < 25.5 else 24 if p["fps"] < 24.5 else 30)
+    fps = 60 if p["fps"] > 45 and dur <= 180 or kind and dur <= 45 else 30 if kind else (30 if p["fps"] > 45 else 25 if 24.5 < p["fps"] < 25.5 else 24 if p["fps"] < 24.5 else 30)
     ah = H - STRIP if kind else H
     info = {"dur": dur, "kind": KINDS.get(kind), "words": 0, "music": None, "fps": fps}
 
@@ -295,7 +295,7 @@ def build(src: str, out: str, opts: dict, seed: int, work: str, ws: list | None 
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000000Z")
     cmd = ["ffmpeg", "-hide_banner", "-v", "error", "-y", *ins, "-filter_complex", ";".join(chain), "-map", "[v]", *(["-map", "[a]"] if sound else []),
            "-map_metadata", "-1", "-map_chapters", "-1", "-t", f"{dur:.3f}", "-r", str(fps),
-           "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-maxrate", "14M", "-bufsize", "28M", "-g", str(fps * 2), "-pix_fmt", "yuv420p",
+           "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-maxrate", "11M", "-bufsize", "22M", "-g", str(fps * 2), "-pix_fmt", "yuv420p",
            "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
            *(["-c:a", "aac", "-b:a", "192k"] if sound else []), "-fflags", "+bitexact", "-flags:v", "+bitexact", "-flags:a", "+bitexact",
            "-metadata", f"creation_time={now}", "-movflags", "+faststart", out]

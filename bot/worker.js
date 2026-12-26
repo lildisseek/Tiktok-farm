@@ -8,7 +8,8 @@
 //   BIG_FILES ("1", если в GitHub есть TG_API_ID/TG_API_HASH — тогда файлы >20 МБ качаются через MTProto)
 
 import { ownerChat, ownerButton, OWNER_DATA, watchWins, schedule, health, gate, caller, store } from "./windrop.js";
-import { autoTick, autoChat, autoButton, autoFail, autoDone, autoHeal, menu, manualPost } from "./auto.js";
+import { autoTick, autoChat, autoButton, autoFail, autoDone, autoHeal, menu, manualPost, people, checksOn } from "./auto.js";
+import { shadowChat, shadowButton, shadowLater, shadowTick } from "./shadow.js";
 import { uniqChat, uniqButton } from "./uniq.js";
 import { ghFetch, ghHeaders, cardReader, startJob, runJobs } from "./github.js";
 export { Store } from "./windrop.js";
@@ -160,11 +161,16 @@ async function cancelButton(cq, env, tgc) {
 // act: done — ролик вышел; fail — не вышел, и точно не ушёл. Ответ again: «ЧЧ:ММ», если это автопубликация и бот повторит её сам.
 async function gateRoute(req, env) {
   if (req.headers.get("X-Telegram-Bot-Api-Secret-Token") !== env.TG_WEBHOOK_SECRET) return new Response("forbidden", { status: 403 });
-  const { key, act, run } = await req.json().catch(() => ({}));
+  const { key, act, run, acc } = await req.json().catch(() => ({}));
   if (!/^-?\d+:\d+$/.test(key || "") || !["peek", "go", "fail", "done"].includes(act) || !/^\d{0,20}$/.test(run ?? "")) return new Response("bad request", { status: 400 });
   const ack = Number(key.split(":")[1]);
   if (act === "fail") return Response.json({ v: act, again: await autoFail(env, ack) });
-  if (act === "done") { await autoDone(env, ack); return Response.json({ v: act }); }
+  if (act === "done") {
+    await autoDone(env, ack);
+    const a = PANEL_ACC.find((x) => x.key === acc);
+    if (a && (await checksOn(env))) await shadowLater(env, a.user);        // через час посмотрим, не в тени ли ролик
+    return Response.json({ v: act });
+  }
   return Response.json({ v: await gate(env, key, act === "go" && run ? `go:${run}` : act) });
 }
 
@@ -314,11 +320,13 @@ export default {
       ctx.waitUntil(runJobs(env, event.scheduledTime));                    // то, что GitHub не принял
       ctx.waitUntil(autoHeal(env, AUTO, event.scheduledTime));             // меню, показанные по старым данным
       ctx.waitUntil(lateReactions(env, event.scheduledTime));
+      ctx.waitUntil(shadowTick(env, people(env), event.scheduledTime));
       return;
     }
     ctx.waitUntil(startJob(env, "tg_drive", { auto: true }, { keep: false }));      // через час проверит снова
     if (new Date(event.scheduledTime).getUTCHours() === 21) {
       ctx.waitUntil(startJob(env, "tg_statvideo", { auto: true, daily: true }));
+      ctx.waitUntil(startJob(env, "tg_shadow", { daily: 1, who: "all" }));      // молча: журнал тени и сверка прогнозов
     }
   },
 
@@ -345,6 +353,7 @@ export default {
     const cq = update.callback_query;
     if (cq && OWNER_DATA.test(String(cq.data || ""))) { await ownerButton(cq, env); return new Response("ok"); }
     if (cq && /^au:/.test(String(cq.data || ""))) { await autoButton(cq, env, AUTO); return new Response("ok"); }
+    if (cq && /^sh:/.test(String(cq.data || ""))) { await shadowButton(cq, env); return new Response("ok"); }
     if (cq && /^ux:/.test(String(cq.data || ""))) { await uniqButton(cq, env, UNIQ); return new Response("ok"); }
     if (cq) {
       const tgc = (method, body) =>
@@ -447,6 +456,7 @@ export default {
     let payload = base;
 
     if (await autoChat(m, text, cmd, env, AUTO)) return new Response("ok");
+    if (await shadowChat(m, text, env, PANEL_ACC)) return new Response("ok");      // раньше уникализации: ссылка после кнопки «🩺» — на проверку
     if (await uniqChat(m, text, env, UNIQ)) return new Response("ok");
     if (await ownerChat(m, text, cmd, env, tg)) return new Response("ok");
 

@@ -25,7 +25,7 @@ async function ask(env, chat_id, who, video = "") {
 export async function shadowChat(m, text, env, accs) {
   if (!isOwner(m.chat, m.from, env)) return false;
   const tg = caller(env);
-  if (text === KEY.sh) {
+  if (text === KEY.sh || /^\/shadow(@\w+)?$/i.test(text || "")) {
     await store(env, "put", "sh:await", { at: Date.now() });
     await tg("sendMessage", { chat_id: m.chat.id, ...menu(accs) });
     return true;

@@ -39,3 +39,6 @@ test("пост вышел — проверка через час и через �
   net(); await press(worker, env, "au:chk:0"); await atTime("26T15:00", () => done(env, "main")); n = net(); await cron(worker, env, at("26T16:01")); assert.equal(jobs(n).length, 0);
   net(); await press(worker, env, "au:chk:1"); await atTime("26T15:00", () => done(env, "чужой")); n = net(); await cron(worker, env, at("26T16:01")); assert.equal(jobs(n).length, 0);
 });
+test("команды /shadow и /uniq делают то же, что кнопки", async () => {
+  const env = makeEnv(); let n = net(); await say(worker, env, "/shadow"); assert.match(n.said()[0].text, /Кого проверить/); n = net(); await say(worker, env, "/uniq"); assert.match(n.said()[0].text, /Пришли ссылку/);
+});

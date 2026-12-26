@@ -49,7 +49,7 @@ function source(m, { videoLink, users }) {
 export async function uniqChat(m, text, env, deps) {
   if (!isOwner(m.chat, m.from, env)) return false;
   const tg = caller(env), say = (t, more = {}) => tg("sendMessage", { chat_id: m.chat.id, text: t, reply_parameters: { message_id: m.message_id, allow_sending_without_reply: true }, ...more });
-  if (text === KEY.uq) {
+  if (text === KEY.uq || /^\/uniq(@\w+)?$/i.test(text || "")) {
     await say("🪄 Пришли ссылку на ролик: Google Диск, Яндекс Диск, Dropbox или свой аккаунт TikTok. До пяти минут.\n\nПоявится панель: субтитры, тихая музыка, залипалка снизу. Каждую кнопку можно выключить.\n\nРаботает только с роликами, которые ты прислал ссылкой. Серии фермы и автопубликацию не трогает.");
     return true;
   }

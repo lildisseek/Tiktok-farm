@@ -11,7 +11,7 @@ export const KEY = {
   auto: "🤖 Автопубликация", tt: "📈 Статистика TikTok", uq: "🪄 Уникализация", sh: "🩺 Тень и прогноз",
 };
 const KEYBOARD = {
-  keyboard: [[KEY.on], [KEY.off], [KEY.stat, KEY.lim], [KEY.calc, KEY.pay], [KEY.promo, KEY.raf], [KEY.auto, KEY.tt], [KEY.uq, KEY.sh]].map((r) => r.map((text) => ({ text }))),
+  keyboard: [[KEY.sh, KEY.uq], [KEY.auto, KEY.tt], [KEY.calc, KEY.pay], [KEY.promo, KEY.raf], [KEY.stat, KEY.lim], [KEY.on, KEY.off]].map((r) => r.map((text) => ({ text }))),
   resize_keyboard: true, is_persistent: true,
 };
 
@@ -20,7 +20,8 @@ export async function freshKeyboard(env) {
   const now = KEYBOARD.keyboard.flat().map((b) => b.text), old = await store(env, "get", "kb");
   if (!env.OWNER_ID || (old && old.join() === now.join())) return;
   const add = old ? now.filter((x) => !old.includes(x)) : [KEY.uq, KEY.sh];
-  const r = await caller(env)("sendMessage", { chat_id: env.OWNER_ID, text: add.length ? `🆕 Новые кнопки в меню: ${add.join(" и ")}` : "Меню обновлено.", reply_markup: KEYBOARD });
+  const r = await caller(env)("sendMessage", { chat_id: env.OWNER_ID, text: add.length ? `🆕 Новые кнопки в меню: ${add.join(" и ")}` : `Меню обновлено. Сверху «${KEY.sh}» и «${KEY.uq}». То же командами: /shadow и /uniq.`, reply_markup: KEYBOARD });
+  await caller(env)("setMyCommands", { scope: { type: "chat", chat_id: env.OWNER_ID }, commands: [["shadow", "тень и прогноз"], ["uniq", "уникализация по ссылке"], ["auto", "автопубликация"], ["start", "показать меню"]].map(([command, description]) => ({ command, description })) });
   if (r?.result) await store(env, "put", "kb", now);
 }
 

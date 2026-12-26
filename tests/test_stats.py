@@ -145,5 +145,34 @@ class Accounts(unittest.TestCase):
         self.assertIn("8BitAnim", body)
 
 
+class Private(unittest.TestCase):
+    """Кнопка «Статистика» в личке: ответ туда же, ночной снимок группы не трогаем."""
+    def go(self, payload):
+        import tempfile
+        import tg_post
+        sent, cwd = [], os.getcwd()
+        with tempfile.TemporaryDirectory() as d:
+            os.chdir(d)
+            try:
+                os.makedirs("stats")
+                json.dump({**BASE, "_prev": {}}, open(st.VSNAP_DAILY, "w"))
+                with mock.patch.dict(os.environ, {"TG_CHAT_ID": "-100", "TG_TOPIC_STATS": "3", "PAYLOAD": json.dumps(payload)}), \
+                        mock.patch.object(st, "accounts", lambda *a, **k: [acc("o", "SHM_PROJECT", [vid(1, 1054, 60)])]), \
+                        mock.patch.object(tg_post, "send_rich", lambda chat, thread, body, reply_to=None: sent.append((chat, thread, body))), \
+                        mock.patch.object(st.tg, "call", lambda *a, **k: {}), mock.patch.object(sys, "argv", ["x"]):
+                    st.main_videos()
+                return sent, sorted(os.listdir("stats"))
+            finally:
+                os.chdir(cwd)
+
+    def test_private(self):
+        sent, files = self.go({"chat_id": 77, "ack_id": 5, "private": True})
+        self.assertEqual((sent[0][:2], files), ((77, None), ["videos_daily.json"]))
+        self.assertIn("прирост с 22.12 00:01", sent[0][2])
+
+    def test_foreign_chat_is_still_refused(self):
+        self.assertEqual(self.go({"chat_id": 77})[0], [])
+
+
 if __name__ == "__main__":
     unittest.main()

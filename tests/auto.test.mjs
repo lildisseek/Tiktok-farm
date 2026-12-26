@@ -98,7 +98,7 @@ test("меню только у владельца; баннер выключае
   n = net(); await press(worker, env, "au:on:1", { id: 7 }); assert.equal(n.tg("editMessageText").length, 0);
   n = net(); await say(worker, env, KEY.auto); assert.match(n.said()[0].text, /ВЫКЛ 🔴[\s\S]*SHM_PROJECT, 10:30[\s\S]*30\.12: Соседний робот/);
   const acc = [{ key: "main", ai: "1" }], p = PLAN[0], c = { has_banner: false };
-  assert.equal(stateFor(p, c, { banner: true }, acc), "52011"); assert.equal(stateFor(p, c, { banner: false }, acc), "02010");
+  assert.equal(stateFor(p, c, { ban: { main: true } }, acc), "52011"); assert.equal(stateFor(p, c, { ban: { main: false } }, acc), "02010");
 });
 test("настоящий запуск из worker: сообщение с «Отменить» и не больше 10 полей", async () => {
   const env = await on(), RealSet = globalThis.setTimeout; const n = net();
@@ -117,7 +117,7 @@ test("аккаунты и номера карточек в очереди без
 });
 test("второй человек: только автопубликация, предупреждения приходят обоим, решение одно на двоих", async () => {
   const env = await on({ AUTO_IDS: "77" }); let n = net();
-  await say(worker, env, "/start", { id: 77 }); assert.deepEqual(n.said()[0].reply_markup.keyboard, [[{ text: KEY.auto }]]);
+  await say(worker, env, "/start", { id: 77 }); assert.deepEqual(n.said()[0].reply_markup.keyboard, [[{ text: KEY.auto }], [{ text: KEY.tt }]]);
   n = net(); await say(worker, env, KEY.auto, { id: 77 }); assert.match(n.said()[0].text, /Автопубликация: ВКЛ/);
   n = net(); await say(worker, env, KEY.pay, { id: 77 }); await say(worker, env, KEY.on, { id: 77 }); assert.equal(n.said().length, 0); assert.equal(n.puts().length, 0);
   n = net(); await press(worker, env, "lim:real:10", { id: 77 }); assert.equal(n.tg("editMessageText").length, 0);
@@ -125,4 +125,39 @@ test("второй человек: только автопубликация, п
   await run(env, "26T10:30"); n = net(); await run(env, "27T10:15"); const [[re]] = n.said()[0].reply_markup.inline_keyboard;
   n = net(); await press(worker, env, re.callback_data, { id: 77 }); assert.match(n.tg("editMessageText")[0].text, /ещё раз/);
   n = net(); await press(worker, env, re.callback_data); assert.match(n.tg("answerCallbackQuery")[0].text, /уже решили/);
+});
+const rows = (n) => n.tg("editMessageText").at(-1).reply_markup.inline_keyboard.flat();
+const set = async (env, ...acts) => { let n; for (const a of acts) { n = net(); await press(worker, env, `au:${a}`); } return n; };
+test("предупреждения: время и количество, делят срок поровну", async () => {
+  const env = await on(); await set(env, "lead:60", "times:3"); const n = net();
+  for (const t of ["26T09:29", "26T09:30", "26T09:31", "26T09:50", "26T10:10", "26T10:20"]) await run(env, t);
+  assert.equal(n.said().filter((x) => /SHM_PROJECT/.test(x.text)).length, 3);
+  assert.ok(n.said().every((x) => /В (10:30|11:00) выложу/.test(x.text)));
+  assert.equal((await run(env, "26T10:30")).length, 1);
+});
+test("предупреждения выключены: выходит вовремя и молча", async () => {
+  const env = await on(); await set(env, "warn:0"); const n = net(); await run(env, "26T10:15"); const j = await run(env, "26T10:30");
+  assert.equal(n.said().length, 0); assert.deepEqual(j.map((x) => x.mid), [205]);
+});
+test("полная автоматизация: ни вопросов, ни кнопок; зависшую серию не повторяет, берёт следующую", async () => {
+  const env = await on(); await set(env, "full:1"); let n = net(); await run(env, "26T10:15"); await run(env, "26T10:30"); assert.equal(n.said().length, 0);
+  n = net(); await run(env, "27T10:15"); assert.equal(n.said().length, 1); assert.ok(!n.said()[0].reply_markup); assert.match(n.said()[0].text, /беру следующую/);
+  assert.deepEqual((await run(env, "27T10:30")).map((x) => x.mid), [207]);
+});
+test("баннер по каналам; у Mogg City переключателя нет; прежний выбор сохраняется", async () => {
+  const env = await on(); const n = await set(env, "set"); const b = rows(n).map((x) => x.text).filter((x) => /Баннер/.test(x));
+  assert.deepEqual(b, ["🟩 Баннер V2, SHM_PROJECT: ВКЛ", "⬜️ Баннер V2, 8BitAnim: ВЫКЛ"]);
+  await set(env, "ban:main:0", "ban:bit8:1", "ban:town:1"); net(); await run(env, "26T10:45"); assert.deepEqual((await run(env, "26T11:00")).map((x) => x.st), ["02010", "52201"]);
+  const old = makeEnv(); old.STORE.m.set("auto:cfg", { on: true, banner: false }); assert.ok(rows(await set(old, "set")).some((x) => /SHM_PROJECT: ВЫКЛ/.test(x.text)));
+});
+test("лишние строки настроек прячутся, данные кнопок влезают в 64 байта", async () => {
+  const env = await on(); assert.equal(rows(await set(env, "set")).length, 13); assert.equal(rows(await set(env, "warn:0")).length, 5); assert.equal(rows(await set(env, "full:1")).length, 4);
+  assert.ok(rows(await set(env, "full:0", "warn:1")).every((x) => Buffer.byteLength(x.callback_data) <= 64));
+  assert.match((await set(env, "back")).tg("editMessageText")[0].text, /Автопубликация: ВКЛ/);
+  assert.equal((await set(env, "lead:7")).tg("editMessageText").length, 0);
+});
+test("статистика кнопкой: ответ в эту же личку, чужим недоступна", async () => {
+  const env = makeEnv(); env.AUTO_IDS = "77"; let n = net(); await say(worker, env, KEY.tt, { id: 77 });
+  assert.deepEqual(n.jobs(), [{ event_type: "tg_statvideo", client_payload: { chat_id: 77, ack_id: 1, private: true } }]);
+  n = net(); await say(worker, env, KEY.tt, { id: 5 }); assert.equal(n.jobs().length, 0);
 });

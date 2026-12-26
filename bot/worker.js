@@ -203,6 +203,9 @@ const AUTO = {
       return a ? fetch(a.browser_download_url).then((r) => (r.ok ? r.json() : null)).catch(() => null) : undefined;
     };
   },
+  stats: (env, chat_id, ack_id) => fetch(`https://api.github.com/repos/${env.GH_REPO}/dispatches`, {
+    method: "POST", headers: ghHeaders(env), body: JSON.stringify({ event_type: "tg_statvideo", client_payload: { chat_id, ack_id, private: true } }),
+  }),
   async launch(env, { mid, title, st }) {
     const chat_id = Number(env.TG_CHAT_ID), tg = caller(env), text = launchText(escHtml(title), st, "автопубликация");
     const ack = (await tg("sendMessage", { chat_id, text, parse_mode: "HTML", reply_markup: CANCEL, reply_parameters: { message_id: Number(mid) } }))?.result;

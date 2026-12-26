@@ -385,7 +385,10 @@ def main_videos():
 
     chat = (os.environ.get("TG_CHAT_ID") or "").strip()
     p = json.loads(os.environ.get("PAYLOAD") or "{}") or {}
-    if p.get("chat_id") and chat and str(p["chat_id"]) != chat:
+    private = bool(p.get("private") and p.get("chat_id"))     # кнопка в личке бота: кому можно, проверил сам бот
+    if private:
+        chat = str(p["chat_id"])
+    elif p.get("chat_id") and chat and str(p["chat_id"]) != chat:
         print("команда не из нашей группы")
         return
     daily = bool(p.get("daily")) or "--daily" in sys.argv
@@ -393,7 +396,8 @@ def main_videos():
     stats_topic = (os.environ.get("TG_TOPIC_STATS") or "").strip() or None
     thread = stats_topic if (daily or not p) else p.get("thread_id")
     thread = int(thread) if thread else None
-    snap_file = VSNAP_DAILY if daily else VSNAP
+    # В личке прирост считаем от ночной таблицы группы и ничего не сохраняем, чтобы не сбить её
+    snap_file = VSNAP_DAILY if daily or private else VSNAP
     snap = json.load(open(snap_file, encoding="utf-8")) if os.path.exists(snap_file) else {}
     hist = json.load(open(HIST, encoding="utf-8")) if os.path.exists(HIST) else {}
     now = dt.datetime.now(MSK)
@@ -410,7 +414,7 @@ def main_videos():
                 tg.call("deleteMessage", chat_id=chat, message_id=int(p["ack_id"]))
             except Exception:  # noqa: BLE001
                 pass
-    if any(a["vids"] for a in accs):
+    if any(a["vids"] for a in accs) and not private:
         os.makedirs("stats", exist_ok=True)
         # канал, который сегодня не ответил, не теряет прошлые цифры
         for k, v in (snap if len(accs) < 2 or any(a["vids"] is None for a in accs) else {}).items():

@@ -7,10 +7,10 @@ const MSK = 3 * 3600e3, MIN = 60e3, DAY = 86400e3;
 export const KEY = {
   on: "🟢 Включить пересылку", off: "🔴 Отключить пересылку", stat: "📊 Статус", lim: "⚙️ Пороги",
   calc: "🧮 Калькулятор", pay: "💸 Выплата", promo: "🎟 Промокод", raf: "🎁 Розыгрыш",
-  auto: "🤖 Автопубликация",
+  auto: "🤖 Автопубликация", tt: "📈 Статистика TikTok",
 };
 const KEYBOARD = {
-  keyboard: [[KEY.on], [KEY.off], [KEY.stat, KEY.lim], [KEY.calc, KEY.pay], [KEY.promo, KEY.raf], [KEY.auto]].map((r) => r.map((text) => ({ text }))),
+  keyboard: [[KEY.on], [KEY.off], [KEY.stat, KEY.lim], [KEY.calc, KEY.pay], [KEY.promo, KEY.raf], [KEY.auto, KEY.tt]].map((r) => r.map((text) => ({ text }))),
   resize_keyboard: true, is_persistent: true,
 };
 

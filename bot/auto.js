@@ -1,18 +1,20 @@
 // Автопубликация: раз в день на аккаунт бот сам выкладывает следующую серию из очереди.
-// Включает и выключает владелец в личке, по умолчанию выключена. За 15 минут до выхода приходит предупреждение с кнопкой «Не публиковать».
+// Включается в личке, по умолчанию выключена. До выхода приходят предупреждения с кнопкой «Не публиковать»: сколько и за сколько минут, выбирают в настройках.
+// «Полная автоматизация»: ни предупреждений, ни вопросов, бот пишет только о сбоях.
 // Сама публикация — та же, что по кнопке «Опубликовать» на панели (launch в worker.js), с кнопкой «Отменить».
 import { store, gate, isOwner, caller, KEY } from "./windrop.js";
 
-const MSK = 3 * 3600e3, MIN = 60e3, WARN = 15, LATE = 180;      // LATE — на сколько минут можно опоздать, дальше ждём завтра
+const MSK = 3 * 3600e3, MIN = 60e3, LATE = 180;      // LATE — на сколько минут можно опоздать, дальше ждём завтра
 
 // Очередь: [id серии, номер карточки в «Описании», название]. from — с какого дня (МСК); null — аккаунт ещё не подключён.
-// key — как в PANEL_ACC. banner — на этом аккаунте кнопкой в личке включается баннер V2.
+// key — как в PANEL_ACC. banner — баннер V2 по умолчанию (true/false), переключается в настройках. Нет поля — баннер на этот канал не ставим:
+// «В этом городе» сделан в стиле Roblox, его смотрят дети, рекламе кейсов там не место.
 // Серию, которую уже выложили руками или удалили, бот пропустит сам.
 export const PLAN = [
   { key: "main", name: "SHM_PROJECT", at: "10:30", from: "2026-12-26", banner: true, queue: [
     ["svid_09", 205, "Свидетель 9, «Диспетчер»"], ["svid_10", 207, "Свидетель 10, «Красный зонт»"], ["svid_11", 209, "Свидетель 11, «Пять теней»"],
     ["svid_12", 211, "Свидетель 12, «Крыша»"], ["svid_13", 213, "Свидетель 13, «Пуговица»"]] },
-  { key: "bit8", name: "8BitAnim", at: "11:00", from: "2026-12-26", queue: [
+  { key: "bit8", name: "8BitAnim", at: "11:00", from: "2026-12-26", banner: false, queue: [
     ["bit8_px06", 167, "Как наушники глушат шум?"], ["bit8_px07", 169, "Почему Луна не падает?"], ["bit8_px08", 171, "Как микроволновка греет еду?"],
     ["bit8_px09", 173, "Почему кот падает на лапы?"], ["bit8_px10", 175, "Как экран чувствует палец?"], ["bit8_px11", 177, "Откуда берётся молния?"],
     ["bit8_px12", 179, "Как GPS находит тебя?"], ["bit8_px13", 181, "Почему в чипсах полпачки воздуха?"], ["bit8_px14", 183, "Как холодильник делает холод?"],
@@ -23,7 +25,16 @@ export const PLAN = [
 const dayOf = (now) => new Date(now + MSK).toISOString().slice(0, 10);
 const atMs = (day, hhmm) => Date.parse(`${day}T${hhmm}:00Z`) - MSK;
 const clock = (ms) => new Date(ms + MSK).toISOString().slice(11, 16);
-const conf = async (env) => ({ on: false, banner: true, ...(await store(env, "get", "auto:cfg")) });
+const LEAD = [5, 15, 30, 60, 120], TIMES = [1, 2, 3];                    // за сколько минут предупреждать и сколько раз
+async function conf(env) {
+  const { banner, ...c } = (await store(env, "get", "auto:cfg")) || {};     // banner — переключатель SHM_PROJECT до появления настроек по каналам
+  const ban = Object.fromEntries(PLAN.filter((p) => "banner" in p).map((p) => [p.key, p.banner]));
+  return { on: false, full: false, warn: true, lead: 15, times: 1, ...c, ban: { ...ban, ...(banner === false ? { main: false } : {}), ...c.ban } };
+}
+const warns = (cfg) => cfg.warn && !cfg.full;
+const mins = (n) => (n < 60 ? `${n} мин` : `${n / 60} ч`);
+// Сколько предупреждений уже должно было уйти: они делят время до выхода поровну (15 минут, 3 раза → за 15, 10 и 5)
+const dueWarns = (cfg, at, now) => Array.from({ length: cfg.times }, (_, i) => at - (cfg.lead * MIN * (cfg.times - i)) / cfg.times).filter((x) => now >= x).length;
 // Автопубликацией управляют владелец и люди из AUTO_IDS (wrangler.toml); предупреждения приходят всем
 const people = (env) => [String(env.OWNER_ID || ""), ...String(env.AUTO_IDS || "").split(",").map((x) => x.trim())].filter(Boolean);
 const allowed = (chat, from, env) => chat?.type === "private" && people(env).includes(String(from?.id));
@@ -47,7 +58,7 @@ async function pick(env, p, cards) {
 
 // Состояние кнопок панели для этой серии: баннер, субтитры, аккаунт, ИИ, реклама
 export function stateFor(p, card, cfg, acc) {
-  const b = card.has_banner === true ? "2" : card.has_banner === false ? (p.banner && cfg.banner ? "5" : "0") : "3";
+  const b = card.has_banner === true ? "2" : card.has_banner === false ? ("banner" in p && cfg.ban[p.key] ? "5" : "0") : "3";
   return b + (card.nosub_asset ? "1" : "2") + acc.findIndex((a) => a.key === p.key) + acc.find((a) => a.key === p.key).ai + (b === "0" ? "0" : "1");
 }
 
@@ -64,8 +75,18 @@ export async function autoTick(now, env, deps) {
       const got = await Promise.all(people(env).map((chat_id) => tg("sendMessage", { chat_id, text, ...(reply_markup ? { reply_markup } : {}) })));
       return got.find((r) => r?.result);
     };
+    const warn = (at, title, card) => say(`⏰ В ${clock(at)} выложу в ${p.name}: «${title}», ${deps.words(stateFor(p, card, cfg, deps.acc))}.`,
+      { inline_keyboard: [[{ text: "✖️ Не публиковать сегодня", callback_data: `au:no:${p.key}:${day}` }]] });
     if (cur?.d === day) {
-      if (cur.st !== "wait" || now < cur.at) continue;
+      if (cur.st !== "wait") continue;
+      if (now < cur.at) {
+        const k = warns(cfg) ? dueWarns(cfg, cur.at, now) : 0;
+        if (k <= (cur.sent || 0)) continue;
+        cards ||= await deps.cards(env);
+        const card = await cards(cur.mid);
+        if (card && (await warn(cur.at, cur.title, card))?.result) await store(env, "put", slot, { ...cur, sent: k });
+        continue;
+      }
       await store(env, "put", slot, { ...cur, st: "gone" });               // сначала запись, потом публикация: лучше не выложить, чем выложить дважды
       if (now > cur.at + 60 * MIN) { await say(`⚠️ ${p.name}: бот проспал ${clock(cur.at)}, сегодня не выкладываю.`); continue; }
       if ((await store(env, "get", `auto:man:${p.key}`))?.d === day) { await say(`ℹ️ ${p.name}: сегодня ты уже выложил ролик сам, второй не выкладываю.`); continue; }
@@ -81,10 +102,16 @@ export async function autoTick(now, env, deps) {
       }
       continue;
     }
-    if (now < t - WARN * MIN || now >= t + LATE * MIN) continue;
+    if (now < t - Math.max(15, warns(cfg) ? cfg.lead : 0) * MIN || now >= t + LATE * MIN) continue;
     if ((await store(env, "get", `auto:man:${p.key}`))?.d === day) continue;
     cards ||= await deps.cards(env);
-    const next = await pick(env, p, cards);
+    let next = await pick(env, p, cards);
+    if (next?.stuck && cfg.full) {                                          // спрашивать нельзя, выкладывать второй раз опасно: идём дальше
+      const [id, , title] = next.stuck;
+      await store(env, "put", `auto:skip:${id}`, { at: now });
+      await say(`ℹ️ ${p.name}: «${title}» запускал, но она не отмечена как вышедшая. Повторять не стал, беру следующую. Если её нет в TikTok, выложи сам через 👍.`);
+      next = await pick(env, p, cards);
+    }
     if (!next) continue;                                                    // GitHub молчит: повтор через минуту
     if (next.empty) {
       if (await store(env, "once", `auto:empty:${p.key}:${p.queue.at(-1)[0]}`)) await say(`📭 ${p.name}: очередь автопубликации кончилась.`);
@@ -98,11 +125,28 @@ export async function autoTick(now, env, deps) {
       if (m?.result) await store(env, "put", slot, { d: day, st: "ask" });
       continue;
     }
-    const [id, mid, title] = next.item, at = Math.max(t, now + WARN * MIN);
-    const m = await say(`⏰ В ${clock(at)} выложу в ${p.name}: «${title}», ${deps.words(stateFor(p, next.card, cfg, deps.acc))}.`,
-      { inline_keyboard: [[{ text: "✖️ Не публиковать сегодня", callback_data: `au:no:${p.key}:${day}` }]] });
-    if (m?.result) await store(env, "put", slot, { d: day, at, id, mid, title, st: "wait" });
+    const [id, mid, title] = next.item, w = warns(cfg);
+    const at = w ? Math.max(t, now + Math.min(cfg.lead, 15) * MIN) : now > t ? now + 5 * MIN : t;      // включили поздно — всё равно есть время передумать
+    if (w && !(await warn(at, title, next.card))?.result) continue;
+    await store(env, "put", slot, { d: day, at, id, mid, title, st: "wait", sent: w ? dueWarns(cfg, at, now) : 0 });
   }
+}
+
+const how = (cfg) => (cfg.full ? "Полная автоматизация: перед выходом ничего не спрашиваю и не пишу." : !cfg.warn ? "Предупреждения выключены."
+  : `Предупрежу за ${mins(cfg.lead)}${cfg.times > 1 ? `, всего ${cfg.times} раза` : ""}, там же можно отменить.`);
+function settings(cfg) {
+  const onoff = (v) => (v ? "ВКЛ" : "ВЫКЛ"), pick1 = (act, xs, cur, name) => xs.map((x) => ({ text: (x === cur ? "✅ " : "") + name(x), callback_data: `au:${act}:${x}` }));
+  return {
+    text: `⚙️ Настройки автопубликации\n\n${how(cfg)}\n\n` + (cfg.full ? "О сбоях всё равно напишу. Остановить ролик можно кнопкой «Отменить» в группе, пока он не ушёл."
+      : cfg.warn ? "Первый ряд с галочкой: за сколько до выхода. Второй: сколько раз. Несколько предупреждений делят это время поровну." : "Ролики выходят по расписанию молча. Если серия не вышла, на другой день спрошу, что с ней делать."),
+    reply_markup: { inline_keyboard: [
+      [{ text: `${cfg.full ? "🟢" : "⬜️"} Полная автоматизация: ${onoff(cfg.full)}`, callback_data: `au:full:${cfg.full ? 0 : 1}` }],
+      ...(cfg.full ? [] : [[{ text: `${cfg.warn ? "🔔" : "🔕"} Предупреждения: ${onoff(cfg.warn)}`, callback_data: `au:warn:${cfg.warn ? 0 : 1}` }]]),
+      ...(warns(cfg) ? [pick1("lead", LEAD, cfg.lead, mins), pick1("times", TIMES, cfg.times, (x) => (x === 1 ? "1 раз" : `${x} раза`))] : []),
+      ...PLAN.filter((p) => "banner" in p).map((p) => [{ text: `${cfg.ban[p.key] ? "🟩" : "⬜️"} Баннер V2, ${p.name}: ${onoff(cfg.ban[p.key])}`, callback_data: `au:ban:${p.key}:${cfg.ban[p.key] ? 0 : 1}` }]),
+      [{ text: "‹ Назад", callback_data: "au:back" }],
+    ] },
+  };
 }
 
 async function menu(env, deps, now) {
@@ -115,10 +159,10 @@ async function menu(env, deps, now) {
     lines.push(`${p.name}, ${p.at} МСК\n` + (!next ? "GitHub не ответил, открой ещё раз" : next.empty ? "очередь пуста" : next.stuck ? `ждёт решения: ${next.stuck[2]}` : `${when}: ${next.item[2]}`));
   }
   return {
-    text: `🤖 Автопубликация: ${cfg.on ? "ВКЛ 🟢" : "ВЫКЛ 🔴"}\n\n${lines.join("\n\n")}\n\nОдин ролик в день на аккаунт. За ${WARN} минут до выхода напишу сюда, там же можно отменить.`,
+    text: `🤖 Автопубликация: ${cfg.on ? "ВКЛ 🟢" : "ВЫКЛ 🔴"}\n\n${lines.join("\n\n")}\n\nОдин ролик в день на аккаунт. ${how(cfg)}`,
     reply_markup: { inline_keyboard: [
       [{ text: cfg.on ? "🔴 Выключить" : "🟢 Включить", callback_data: `au:on:${cfg.on ? 0 : 1}` }],
-      [{ text: `${cfg.banner ? "🟩" : "⬜️"} Баннер V2 в SHM_PROJECT: ${cfg.banner ? "ВКЛ" : "ВЫКЛ"}`, callback_data: `au:ban:${cfg.banner ? 0 : 1}` }],
+      [{ text: "⚙️ Настройки", callback_data: "au:set" }],
     ] },
   };
 }
@@ -126,8 +170,14 @@ async function menu(env, deps, now) {
 export async function autoChat(m, text, cmd, env, deps, now = Date.now()) {
   if (!allowed(m.chat, m.from, env)) return false;
   if (!isOwner(m.chat, m.from, env) && ["/start", "/help"].includes(cmd)) {
-    await caller(env)("sendMessage", { chat_id: m.chat.id, text: `Здесь управление автопубликацией в TikTok. Кнопка «${KEY.auto}» покажет расписание и выключатель. За ${WARN} минут до выхода ролика напишу сюда, там же можно отменить.`,
-      reply_markup: { keyboard: [[{ text: KEY.auto }]], resize_keyboard: true, is_persistent: true } });
+    await caller(env)("sendMessage", { chat_id: m.chat.id, text: `Здесь управление автопубликацией в TikTok. «${KEY.auto}»: расписание, выключатель и настройки. «${KEY.tt}»: таблица по каналам и роликам.`,
+      reply_markup: { keyboard: [[{ text: KEY.auto }], [{ text: KEY.tt }]], resize_keyboard: true, is_persistent: true } });
+    return true;
+  }
+  if (text === KEY.tt) {
+    const tg = caller(env), ack = (await tg("sendMessage", { chat_id: m.chat.id, text: "⏳ Собираю статистику, 1–2 минуты…" }))?.result?.message_id ?? null;
+    const gh = await deps.stats(env, m.chat.id, ack).catch(() => ({ ok: false, status: "сеть" }));
+    if (!gh.ok) await tg("sendMessage", { chat_id: m.chat.id, text: `❌ GitHub не принял запуск (${gh.status}). Нажми ещё раз.` });
     return true;
   }
   if (text !== KEY.auto && cmd !== "/auto") return false;
@@ -140,12 +190,16 @@ export async function autoButton(cq, env, deps, now = Date.now()) {
   const toast = (text, show_alert = false) => tg("answerCallbackQuery", { callback_query_id: cq.id, ...(text ? { text, show_alert } : {}) });
   if (!allowed(pm?.chat, cq.from, env)) return toast();
   const edit = (body) => tg("editMessageText", { chat_id: pm.chat.id, message_id: pm.message_id, ...body });
-  if (act === "on" || act === "ban") {
-    const cfg = await conf(env), v = a === "1";
-    await store(env, "put", "auto:cfg", act === "on" ? { ...cfg, on: v } : { ...cfg, banner: v });
-    if (act === "on" && !v) for (const p of PLAN) if ((await store(env, "get", `auto:day:${p.key}`))?.st === "wait") await store(env, "del", `auto:day:${p.key}`);
-    await toast(act === "on" ? (v ? "Включил" : "Выключил") : "Сохранил");
-    return edit(await menu(env, deps, now));
+  if (act === "set") { await toast(); return edit(settings(await conf(env))); }
+  if (act === "back") { await toast(); return edit(await menu(env, deps, now)); }
+  if (["on", "full", "warn", "lead", "times", "ban"].includes(act)) {
+    const cfg = await conf(env), n = Number(a);
+    if (act === "ban" ? !(a in cfg.ban) : act === "lead" ? !LEAD.includes(n) : act === "times" ? !TIMES.includes(n) : !["0", "1"].includes(a)) return toast("Это старое меню, открой заново.");
+    const next = { ...cfg, ...(act === "ban" ? { ban: { ...cfg.ban, [a]: b === "1" } } : { [act]: act === "lead" || act === "times" ? n : a === "1" }) };
+    await store(env, "put", "auto:cfg", next);
+    if (act === "on" && !next.on) for (const p of PLAN) if ((await store(env, "get", `auto:day:${p.key}`))?.st === "wait") await store(env, "del", `auto:day:${p.key}`);
+    await toast(act === "on" ? (next.on ? "Включил" : "Выключил") : "Сохранил");
+    return edit(act === "on" ? await menu(env, deps, now) : settings(next));
   }
   const p = PLAN.find((x) => x.key === a);
   if (!p) return toast();
@@ -164,5 +218,5 @@ export async function autoButton(cq, env, deps, now = Date.now()) {
   else await store(env, "put", `auto:skip:${b}`, { at: now });
   await store(env, "del", `auto:day:${a}`);
   await toast("Принял");
-  return edit({ text: act === "re" ? `🔁 ${p.name}: «${item[2]}» выложу ещё раз. Предупрежу за ${WARN} минут.` : `⏭ ${p.name}: «${item[2]}» пропускаю, дальше следующая.` });
+  return edit({ text: act === "re" ? `🔁 ${p.name}: «${item[2]}» выложу ещё раз, в ближайшее окно по расписанию.` : `⏭ ${p.name}: «${item[2]}» пропускаю, дальше следующая.` });
 }

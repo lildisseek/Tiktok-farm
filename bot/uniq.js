@@ -1,4 +1,6 @@
-// «🪄 Уникализация» в личке владельца: прислал видео или ссылку → панель с выключателями → воркфлоу tg-uniq (scripts/uniq.py) → готовый ролик ответом.
+// «🪄 Уникализация» в личке владельца: прислал ССЫЛКУ на ролик → панель с выключателями → воркфлоу tg-uniq (scripts/uniq.py) → готовый ролик ответом.
+// Только ролики, которые владелец сам прислал ссылкой (его требование от 26.12). Серии фермы, автопубликацию и карточки она не трогает:
+// tg_uniq запускается только отсюда.
 // Настройки хранятся в самих кнопках: ux:<действие>:s<субтитры>m<музыка>z<залипалка>k<кадр>, те же опции понимает uniq.py.
 // Сама ничего не публикует. Исходник — сообщение, на которое отвечает панель.
 import { caller, isOwner, KEY } from "./windrop.js";
@@ -25,21 +27,19 @@ export function uniqPanel(st) {
   };
 }
 
-// Откуда можно взять ролик: файл, ссылка на облако или файл, ролик своего аккаунта TikTok. Чужие ролики по ссылке не берём:
+// Откуда можно взять ролик: ссылка на облако или на сам файл, ролик своего аккаунта TikTok. Чужие ролики по ссылке не берём:
 // переделывать и выкладывать чужое без прав нельзя, а TikTok такие копии в рекомендации не пускает.
 const FOREIGN = /(^|\.)(youtube\.com|youtu\.be|instagram\.com|vk\.com|vkvideo\.ru|likee\.video|pinterest\.[a-z.]+|x\.com|twitter\.com)$/i;
 function source(m, { videoLink, users }) {
-  const doc = m.document && /^video\//.test(m.document.mime_type || "") ? m.document : null, media = m.video || doc || m.animation;
-  if (media) return { file_id: media.file_id, file_size: media.file_size || 0 };
   const cloud = videoLink(m);
   if (cloud) return { url: cloud.url };
   for (const raw of (m.text || m.caption || "").match(/https?:\/\/[^\s<>"']+/gi) || []) {
     let u; try { u = new URL(raw); } catch { continue; }
     if (/(^|\.)tiktok\.com$/i.test(u.hostname)) {
       const who = u.pathname.match(/^\/@([\w.]+)/)?.[1]?.toLowerCase();
-      return who && !users.includes(who) ? { no: `Это ролик @${who}. По ссылке TikTok беру только ролики своих аккаунтов: ${users.map((x) => "@" + x).join(", ")}.\n\nЕсли права на видео у тебя есть, пришли его файлом или ссылкой на Google или Яндекс Диск.` } : { url: u.toString() };
+      return who && !users.includes(who) ? { no: `Это ролик @${who}. По ссылке TikTok беру только ролики своих аккаунтов: ${users.map((x) => "@" + x).join(", ")}.\n\nЕсли права на видео у тебя есть, загрузи его на Google или Яндекс Диск и пришли ту ссылку.` } : { url: u.toString() };
     }
-    if (FOREIGN.test(u.hostname)) return { no: "По этой ссылке ролик не беру.\n\nПодойдёт файл, ссылка на Google Диск, Яндекс Диск, Dropbox или ролик своего аккаунта TikTok." };
+    if (FOREIGN.test(u.hostname)) return { no: "По этой ссылке ролик не беру.\n\nПодойдёт ссылка на Google Диск, Яндекс Диск, Dropbox, прямая ссылка на файл или на ролик своего аккаунта TikTok." };
   }
   return null;
 }
@@ -49,16 +49,16 @@ export async function uniqChat(m, text, env, deps) {
   if (!isOwner(m.chat, m.from, env)) return false;
   const tg = caller(env), say = (t, more = {}) => tg("sendMessage", { chat_id: m.chat.id, text: t, reply_parameters: { message_id: m.message_id, allow_sending_without_reply: true }, ...more });
   if (text === KEY.uq) {
-    await say("🪄 Пришли видео файлом или ссылкой: Google Диск, Яндекс Диск, Dropbox или ролик своего аккаунта TikTok. До пяти минут.\n\nПоявится панель: субтитры, тихая музыка, залипалка снизу. Каждую кнопку можно выключить.");
+    await say("🪄 Пришли ссылку на ролик: Google Диск, Яндекс Диск, Dropbox или свой аккаунт TikTok. До пяти минут.\n\nПоявится панель: субтитры, тихая музыка, залипалка снизу. Каждую кнопку можно выключить.\n\nРаботает только с роликами, которые ты прислал ссылкой. Серии фермы и автопубликацию не трогает.");
+    return true;
+  }
+  if (m.video || m.animation || /^video\//.test(m.document?.mime_type || "")) {
+    await say("🪄 Уникализация работает только по ссылке. Загрузи ролик на Google или Яндекс Диск и пришли ссылку.");
     return true;
   }
   const src = source(m, deps);
   if (!src) return false;
   if (src.no) { await say(src.no); return true; }
-  if (src.file_size > 20 * 1024 * 1024 && env.BIG_FILES !== "1") {
-    await say("Видео больше 20 МБ, такое Телеграм ботам не отдаёт. Загрузи его на Google или Яндекс Диск и пришли ссылку.");
-    return true;
-  }
   await say(uniqPanel(UNIQ_DEFAULT).text, { reply_markup: uniqPanel(UNIQ_DEFAULT).reply_markup });
   return true;
 }
@@ -78,7 +78,7 @@ export async function uniqButton(cq, env, deps) {
   }
   if (!valid(st)) return toast();
   const o = read(st);
-  if (act === "no") { await toast("Отменил"); return edit({ text: "✖️ Отменено. Пришли видео ещё раз, если понадобится." }); }
+  if (act === "no") { await toast("Отменил"); return edit({ text: "✖️ Отменено. Понадобится — пришли ссылку ещё раз." }); }
   if (["s", "m", "z", "v", "k"].includes(act)) {
     const next = { ...o, ...{ s: { s: 1 - o.s }, m: { m: (o.m + 1) % MUSIC.length }, z: { z: o.z ? 0 : 1 }, v: { z: (o.z % 4) + 1 }, k: { k: 1 - o.k } }[act] };
     await toast();
@@ -86,7 +86,7 @@ export async function uniqButton(cq, env, deps) {
   }
   if (act !== "go") return toast();
   const src = pm.reply_to_message && source(pm.reply_to_message, deps);
-  if (!src || src.no) return toast("Исходное видео удалено. Пришли его ещё раз.", true);
+  if (!src || src.no) return toast("Сообщение со ссылкой удалено. Пришли её ещё раз.", true);
   await toast("Собираю");
   const text = `⏳ Собираю: ${what(o)}. Обычно 3–6 минут.`;
   // под готовым роликом («Другой вариант») текста нет: ответ отдельным сообщением

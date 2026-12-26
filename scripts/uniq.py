@@ -6,7 +6,8 @@
 
 opts: s — субтитры 0/1; m — музыка 0 нет, 1 спокойная, 2 напряжённая, 3 весёлая; z — залипалка 0 нет, 1 кольца, 2 дуги, 3 шарики, 4 случайная;
       k — кадр 1 крупно, 0 целиком. Залипалку рисует scripts/strip.c: чужого видео в ней нет, каждый запуск — новый рисунок и цвета.
-Скачиваем только файлы, ссылки на облако и ролики своих аккаунтов (config/tiktok-accounts.json)."""
+Берём только то, что владелец сам прислал ссылкой: облако, прямую ссылку на файл, ролик своего аккаунта (config/tiktok-accounts.json).
+К сериям фермы и автопубликации отношения не имеет: запускается только из bot/uniq.js."""
 import argparse
 import glob
 import json
@@ -321,10 +322,10 @@ def own_tiktok(url: str, dest: str) -> str:
     try:
         j = json.loads(r.stdout)
     except ValueError:
-        raise RuntimeError("TikTok не отдал ролик по этой ссылке. Пришли его файлом") from None
+        raise RuntimeError("TikTok не отдал ролик по этой ссылке. Загрузи его на Google или Яндекс Диск и пришли ту ссылку") from None
     who = str(j.get("uploader") or j.get("channel") or "").lower().lstrip("@")
     if who not in mine:
-        raise RuntimeError(f"это ролик @{who or 'не понял чей'}, а по ссылке TikTok беру только ролики своих аккаунтов. Если права на видео есть, пришли его файлом")
+        raise RuntimeError(f"это ролик @{who or 'не понял чей'}, а по ссылке TikTok беру только ролики своих аккаунтов. Если права на видео есть, загрузи его на Google или Яндекс Диск и пришли ту ссылку")
     run(sys.executable, "-m", "yt_dlp", "-q", "--no-warnings", "-f", "b[format_note!*=watermark]/b", "--merge-output-format", "mp4", "-o", dest, url, timeout=600)
     return dest
 
@@ -332,9 +333,7 @@ def own_tiktok(url: str, dest: str) -> str:
 def fetch(p: dict, dest: str) -> str:
     import describe
     url = str(p.get("url") or "")
-    if re.search(r"(^|//|\.)tiktok\.com/", url):
-        return own_tiktok(url, dest)
-    return describe.download_url(url, dest) if url else describe.download_video(p["file_id"], int(p.get("file_size") or 0), dest)
+    return own_tiktok(url, dest) if re.search(r"(^|//|\.)tiktok\.com/", url) else describe.download_url(url, dest)
 
 
 def said(info: dict, opts: dict) -> str:

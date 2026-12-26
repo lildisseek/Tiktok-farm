@@ -197,3 +197,10 @@ test("статистика кнопкой: ответ в эту же личку,
   assert.deepEqual(n.jobs(), [{ event_type: "tg_statvideo", client_payload: { chat_id: 77, ack_id: 1, private: true } }]);
   n = net(); await say(worker, env, KEY.tt, { id: 5 }); assert.equal(n.jobs().length, 0);
 });
+test("запуск завис на GitHub и до ролика не дошёл — бот сам запускает ещё раз; ушедший и отменённый не повторяет", async () => {
+  const launched = async () => { const env = await on(); net(); await minute(env, "26T10:15"); const n = net(); await minute(env, "26T10:30"); return [env, n.jobs().filter((j) => j.event_type === "tg_voice_post")[0].client_payload.ack_id]; };
+  const pub = async (env, when) => { const n = net(); await minute(env, when); return n.jobs().filter((j) => j.event_type === "tg_voice_post" && j.client_payload.reply_to_id === 205); };
+  let [env] = await launched(); assert.equal((await pub(env, "26T10:45")).length, 0); assert.equal((await pub(env, "26T10:51")).length, 0);
+  assert.equal(env.STORE.m.get("gate:-100:1").v, "cancel"); assert.equal((await pub(env, "26T10:52")).length, 1);
+  for (const v of ["go:7", "cancel"]) { const [e2, ack] = await launched(); e2.STORE.m.set(`gate:-100:${ack}`, { v, at: 0 }); await pub(e2, "26T10:51"); assert.equal((await pub(e2, "26T10:52")).length, 0); }
+});

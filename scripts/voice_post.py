@@ -456,6 +456,7 @@ def run_telegram_voice(payload_json: str):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--payload")
+    ap.add_argument("--not-started", action="store_true", help="запуск упал до публикации: сообщить боту и показать «Повторить»")
     ap.add_argument("--gate-test", action="store_true", help="проверить связь с ботом для кнопки «Отменить»; ничего не публикует и не пишет в чат")
     ap.add_argument("--local-test", help="локальная проверка склейки на видео")
     ap.add_argument("--cover")
@@ -477,6 +478,10 @@ def main():
         os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
         sec = prepend_voiced_cover(a.local_test, a.cover, a.audio, a.out)
         print(f"OK: intro={sec}s -> {a.out} ({os.path.getsize(a.out)} bytes)")
+    elif a.payload and a.not_started:
+        p = json.loads(a.payload)
+        if p.get("ack_id"):
+            say_failed(p, "", RuntimeError("GitHub не смог подготовить запуск"), True, False)
     elif a.payload:
         run_telegram_voice(a.payload)
     else:

@@ -5,6 +5,7 @@
 import { store, gate, isOwner, caller, KEY, FARM_KEYBOARD } from "./windrop.js";
 
 const MSK = 3 * 3600e3, MIN = 60e3, LATE = 180;      // LATE — на сколько минут можно опоздать, дальше ждём завтра
+const HUNG = 20;                                     // запуск молчит столько минут (предел воркфлоу — 12): считаем, что он завис
 const AGAIN = 15, TRIES = 3;                         // сбой до отправки ролика: ещё раз через AGAIN минут, всего не больше TRIES попыток в день
 
 // Очередь: [id серии, номер карточки в «Описании», название]. from — с какого дня (МСК); null — аккаунт ещё не подключён.
@@ -91,6 +92,7 @@ export async function autoTick(now, env, deps) {
     const warn = (at, title, card) => say(`⏰ В ${clock(at)} выложу в ${p.name}: «${title}», ${deps.words(stateFor(p, card, cfg, deps.acc))}.`,
       { inline_keyboard: [[{ text: "✖️ Не публиковать сегодня", callback_data: `au:no:${p.key}:${day}` }]] });
     if (cur?.d === day) {
+      if (cur.st === "gone") await hung(env, p, cur, now, cfg, tg);
       if (cur.st !== "wait") continue;
       if (now < cur.at) {
         const k = warns(cfg) ? dueWarns(cfg, cur.at, now) : 0;
@@ -112,7 +114,7 @@ export async function autoTick(now, env, deps) {
       if ((await gate(env, claimKey(p.key, day), "go")) !== "go") continue;
       await store(env, "put", `auto:fired:${cur.id}`, { d: day });
       const r = await deps.launch(env, { mid: cur.mid, title: card.title || cur.title, st: stateFor(p, card, cfg, deps.acc), ack: cur.ack });
-      if (r.ok) { await store(env, "put", slot, { ...cur, st: "gone", ack: r.ack }); continue; }
+      if (r.ok) { await store(env, "put", slot, { ...cur, st: "gone", ack: r.ack, went: now }); continue; }
       await store(env, "del", `auto:fired:${cur.id}`);                      // точно не ушло: пробуем раз в минуту, пока не пройдёт час
       await store(env, "put", slot, { ...cur, ack: r.ack ?? cur.ack, err: r.status });
       continue;
@@ -148,6 +150,17 @@ export async function autoTick(now, env, deps) {
   }
 }
 
+// Запуск ушёл, а до отправки ролика так и не дошёл (раннер завис, задание отменили). Занимаем место публикации первыми:
+// опоздавший запуск увидит отмену и не выложит, поэтому повтор безопасен. Место уже занято — ролик ушёл или его отменил человек, не трогаем.
+async function hung(env, p, cur, now, cfg, tg) {
+  if (!cfg.on || !cur.ack || cur.seen || now < (cur.went || cur.at) + HUNG * MIN) return;
+  const slot = `auto:day:${p.key}`, chat_id = Number(env.TG_CHAT_ID), tries = cur.tries || 1;
+  if ((await gate(env, `${chat_id}:${cur.ack}`, "peek")) || (await gate(env, `${chat_id}:${cur.ack}`, "cancel")) !== "cancel") return store(env, "put", slot, { ...cur, seen: 1 });
+  const more = tries < TRIES && dayOf(now + MIN) === cur.d;
+  await tg("editMessageText", { chat_id, message_id: cur.ack, text: `🔁 «${cur.title}»: запуск на GitHub завис, ролик не ушёл. ${more ? "Запускаю ещё раз сам." : "Попытки на сегодня кончились, завтра попробую снова."}` });
+  await store(env, "del", `auto:fired:${cur.id}`);
+  await store(env, "put", slot, more ? { ...cur, st: "wait", at: now, ack: null, err: null, went: null, tries: tries + 1, sent: 99 } : { ...cur, seen: 1 });
+}
 // Ролик вышел: запоминаем сами, чтобы завтра не переспрашивать, если отметка в черновиках не сохранилась
 export async function autoDone(env, ack) {
   for (const p of PLAN) {

@@ -30,9 +30,10 @@ jobs:
           cache: pip
           cache-dependency-path: scripts/requirements-bot.txt
       - run: pip install -r scripts/requirements-bot.txt
-      - run: which ffprobe || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - run: bash scripts/get_ffmpeg.sh
 
       - name: Вшить озвученную обложку и опубликовать в TikTok
+        id: post
         if: github.event_name == 'repository_dispatch'
         run: python3 scripts/voice_post.py --payload "$PAYLOAD"
         env:
@@ -50,6 +51,14 @@ jobs:
           ZERNIO_API_KEY_3: ${{ secrets.ZERNIO_API_KEY_3 }}
           ZERNIO_ACCOUNT_ID: ${{ vars.ZERNIO_ACCOUNT_ID }}
           GDRIVE_WEBAPP_URL: ${{ secrets.GDRIVE_WEBAPP_URL }}
+
+      - name: Запуск сорвался до публикации
+        if: failure() && github.event_name == 'repository_dispatch' && steps.post.outcome == 'skipped'
+        run: python3 scripts/voice_post.py --not-started --payload "$PAYLOAD"
+        env:
+          PAYLOAD: ${{ toJson(github.event.client_payload) }}
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ vars.TG_CHAT_ID }}
 
       - name: Обновить статус серии в index.json
         if: github.event_name == 'repository_dispatch'

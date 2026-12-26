@@ -49,7 +49,7 @@ jobs:
 
       - run: npm ci
       - run: pip install -r requirements.txt
-      - run: which ffprobe || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - run: bash scripts/get_ffmpeg.sh
 
       # Голоса Piper и модель Whisper качаются один раз и дальше берутся из кеша.
       - uses: actions/cache@v4

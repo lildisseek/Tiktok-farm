@@ -435,9 +435,10 @@ def main():
         chat, fake = os.environ["TG_CHAT_ID"].strip(), int(time.time())
         got = [gate(chat, fake, "peek"), gate(chat, fake, "go"), gate(chat, fake, "peek")]
         print("бот ответил:", got)
-        r = requests.get(tg.call("getWebhookInfo")["url"].rstrip("/") + "/auto-health", timeout=60, headers={
+        r = requests.get(tg.call("getWebhookInfo")["url"].rstrip("/") + "/auto-health?n=9", timeout=120, headers={
             "X-Telegram-Bot-Api-Secret-Token": hashlib.sha256((os.environ["TG_BOT_TOKEN"].strip() + ":webhook").encode()).hexdigest()[:48]})
-        print("связь автопубликации с GitHub:", r.status_code, json.dumps(r.json() if r.ok else r.text[:300], ensure_ascii=False))
+        print("связь автопубликации с GitHub:", r.status_code)
+        for s in r.json()["steps"] if r.ok else [r.text[:300]]: print("  ", json.dumps(s, ensure_ascii=False))
         sys.exit(0 if got == [None, "go", "go"] else 1)
     if a.local_test:
         os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)

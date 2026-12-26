@@ -230,12 +230,14 @@ async function autoHealth(req, env) {
       return r.ok ? data : null;
     } catch (e) { steps.push({ name, error: String(e).slice(0, 200), ms: Date.now() - t }); return null; }
   };
-  const rel = await go("релиз", `${base}/releases/tags/voice-staging`, ghHeaders(env));
-  const a = (rel?.assets || []).find((x) => /^msg_\d+\.json$/.test(x.name));
-  if (rel?.id) await go("страница файлов", `${base}/releases/${rel.id}/assets?per_page=100&page=1`, ghHeaders(env));
-  if (a) {
-    await go("карточка с github.com", a.browser_download_url, {});
-    await go("карточка через API", `${base}/releases/assets/${a.id}`, { ...ghHeaders(env), accept: "application/octet-stream" });
+  for (let k = Math.min(9, Number(new URL(req.url).searchParams.get("n")) || 1); k; k--) {      // до 9 кругов: больше не влезет в лимит запросов воркера
+    const rel = await go("релиз", `${base}/releases/tags/voice-staging`, ghHeaders(env));
+    const a = (rel?.assets || []).find((x) => /^msg_\d+\.json$/.test(x.name));
+    if (rel?.id) await go("страница файлов", `${base}/releases/${rel.id}/assets?per_page=100&page=1`, ghHeaders(env));
+    if (a) {
+      await go("карточка с github.com", a.browser_download_url, {});
+      await go("карточка через API", `${base}/releases/assets/${a.id}`, { ...ghHeaders(env), accept: "application/octet-stream" });
+    }
   }
   return Response.json({ steps });
 }

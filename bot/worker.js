@@ -216,6 +216,30 @@ const AUTO = {
   },
 };
 
+// Проверка связи автопубликации с GitHub изнутри воркера (ручной запуск tg-voice-post). Ничего не публикует и в чат не пишет.
+async function autoHealth(req, env) {
+  if (req.headers.get("X-Telegram-Bot-Api-Secret-Token") !== env.TG_WEBHOOK_SECRET) return new Response("forbidden", { status: 403 });
+  const steps = [], base = `https://api.github.com/repos/${env.GH_REPO}`;
+  const go = async (name, url, headers, json = true) => {
+    const t = Date.now();
+    try {
+      const r = await fetch(url, { headers }), body = await r.text();
+      let data = null;
+      if (json) try { data = JSON.parse(body); } catch {}
+      steps.push({ name, status: r.status, ms: Date.now() - t, bytes: body.length, left: r.headers.get("x-ratelimit-remaining"), ...(r.ok ? {} : { body: body.slice(0, 200) }) });
+      return r.ok ? data : null;
+    } catch (e) { steps.push({ name, error: String(e).slice(0, 200), ms: Date.now() - t }); return null; }
+  };
+  const rel = await go("релиз", `${base}/releases/tags/voice-staging`, ghHeaders(env));
+  const a = (rel?.assets || []).find((x) => /^msg_\d+\.json$/.test(x.name));
+  if (rel?.id) await go("страница файлов", `${base}/releases/${rel.id}/assets?per_page=100&page=1`, ghHeaders(env));
+  if (a) {
+    await go("карточка с github.com", a.browser_download_url, {});
+    await go("карточка через API", `${base}/releases/assets/${a.id}`, { ...ghHeaders(env), accept: "application/octet-stream" });
+  }
+  return Response.json({ steps });
+}
+
 async function panelButton(cq, env, tgc) {
   const pm = cq.message;
   let [, act, mid, st] = String(cq.data).split(":");
@@ -341,6 +365,7 @@ export default {
     if (new URL(req.url).pathname === "/tiktok-code") return tiktokCode(req, env);
     if (new URL(req.url).pathname === "/windrop-health") return health(env);
     if (new URL(req.url).pathname === "/gate") return gateRoute(req, env);
+    if (new URL(req.url).pathname === "/auto-health") return autoHealth(req, env);
     if (req.method !== "POST") return new Response("tiktok-farm bot relay: ok");
     if (req.headers.get("X-Telegram-Bot-Api-Secret-Token") !== env.TG_WEBHOOK_SECRET) {
       return new Response("forbidden", { status: 403 });

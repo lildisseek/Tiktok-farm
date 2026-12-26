@@ -31,7 +31,7 @@ const LEAD = [5, 15, 30, 60, 120], TIMES = [1, 2, 3];                    // за
 async function conf(env) {
   const { banner, ...c } = (await store(env, "get", "auto:cfg")) || {};     // banner — переключатель SHM_PROJECT до появления настроек по каналам
   const ban = Object.fromEntries(PLAN.filter((p) => "banner" in p).map((p) => [p.key, p.banner]));
-  return { on: false, full: false, warn: true, lead: 15, times: 1, chk: true, ...c, ban: { ...ban, ...(banner === false ? { main: false } : {}), ...c.ban } };
+  return { on: false, full: false, warn: true, lead: 15, times: 1, chk: true, ai: {}, ...c, ban: { ...ban, ...(banner === false ? { main: false } : {}), ...c.ban } };
 }
 const warns = (cfg) => cfg.warn && !cfg.full;
 export const checksOn = async (env) => (await conf(env)).chk;             // проверять ли посты на тень (bot/shadow.js)
@@ -70,10 +70,12 @@ async function pick(env, p, cards, strict = 0) {
   return { empty: true };
 }
 
+// Пометка «создано ИИ» по каналам: выбор в настройках, а пока его нет — как у аккаунта на панели
+const aiOf = (p, cfg, acc) => (cfg.ai?.[p.key] ?? acc.find((a) => a.key === p.key)?.ai === "1" ? "1" : "0");
 // Состояние кнопок панели для этой серии: баннер, субтитры, аккаунт, ИИ, реклама
 export function stateFor(p, card, cfg, acc) {
   const b = card.has_banner === true ? "2" : card.has_banner === false ? ("banner" in p && cfg.ban[p.key] ? "5" : "0") : "3";
-  return b + (card.nosub_asset ? "1" : "2") + acc.findIndex((a) => a.key === p.key) + acc.find((a) => a.key === p.key).ai + (b === "0" ? "0" : "1");
+  return b + (card.nosub_asset ? "1" : "2") + acc.findIndex((a) => a.key === p.key) + aiOf(p, cfg, acc) + (b === "0" ? "0" : "1");
 }
 
 // deps: cards(env) → функция «номер карточки → её данные | undefined (удалена) | null (узнать не вышло)» (cardReader в github.js), launch, words, acc
@@ -186,7 +188,7 @@ export async function autoFail(env, ack, now = Date.now()) {
 
 const how = (cfg) => (cfg.full ? "Полная автоматизация: перед выходом ничего не спрашиваю и не пишу." : !cfg.warn ? "Предупреждения выключены."
   : `Предупрежу за ${mins(cfg.lead)}${cfg.times > 1 ? `, всего ${cfg.times} раза` : ""}, там же можно отменить.`);
-function settings(cfg) {
+function settings(cfg, acc) {
   const onoff = (v) => (v ? "ВКЛ" : "ВЫКЛ"), pick1 = (act, xs, cur, name) => xs.map((x) => ({ text: (x === cur ? "✅ " : "") + name(x), callback_data: `au:${act}:${x}` }));
   return {
     text: `⚙️ Настройки автопубликации\n\n${how(cfg)}\n\n` + (cfg.full ? "О сбоях всё равно напишу. Остановить ролик можно кнопкой «Отменить» в группе, пока он не ушёл."
@@ -197,6 +199,7 @@ function settings(cfg) {
       ...(cfg.full ? [] : [[{ text: `${cfg.warn ? "🔔" : "🔕"} Предупреждения: ${onoff(cfg.warn)}`, callback_data: `au:warn:${cfg.warn ? 0 : 1}` }]]),
       ...(warns(cfg) ? [pick1("lead", LEAD, cfg.lead, mins), pick1("times", TIMES, cfg.times, (x) => (x === 1 ? "1 раз" : `${x} раза`))] : []),
       ...PLAN.filter((p) => "banner" in p).map((p) => [{ text: `${cfg.ban[p.key] ? "🟩" : "⬜️"} Баннер V2, ${p.name}: ${onoff(cfg.ban[p.key])}`, callback_data: `au:ban:${p.key}:${cfg.ban[p.key] ? 0 : 1}` }]),
+      ...PLAN.map((p) => [p, aiOf(p, cfg, acc) === "1"]).map(([p, on]) => [{ text: `${on ? "🤖" : "⬜️"} Пометка ИИ, ${p.name}: ${onoff(on)}`, callback_data: `au:ai:${p.key}:${on ? 0 : 1}` }]),
       [{ text: `${cfg.chk ? "🩺" : "⬜️"} Проверка на тень: ${onoff(cfg.chk)}`, callback_data: `au:chk:${cfg.chk ? 0 : 1}` }],
       [{ text: "‹ Назад", callback_data: "au:back" }],
     ] },
@@ -274,17 +277,17 @@ export async function autoButton(cq, env, deps, now = Date.now()) {
   const edit = (body) => tg("editMessageText", { chat_id: pm.chat.id, message_id: pm.message_id, ...body });
   const show = () => showMenu(env, deps, now, pm.chat.id, pm.message_id);
   await store(env, "del", healKey(pm.chat.id, pm.message_id));              // сообщение сейчас сменится: старую пометку «обновить» убираем
-  if (act === "set") { await toast(); return edit(settings(await conf(env))); }
+  if (act === "set") { await toast(); return edit(settings(await conf(env), deps.acc)); }
   if (act === "back") { await toast(); return show(); }
   if (act === "ref") return toast((await show()) ? "GitHub пока молчит. Обновлю сам, как ответит." : "Обновил");
-  if (["on", "full", "warn", "lead", "times", "ban", "chk"].includes(act)) {
+  if (["on", "full", "warn", "lead", "times", "ban", "chk", "ai"].includes(act)) {
     const cfg = await conf(env), n = Number(a);
-    if (act === "ban" ? !(a in cfg.ban) : act === "lead" ? !LEAD.includes(n) : act === "times" ? !TIMES.includes(n) : !["0", "1"].includes(a)) return toast("Это старое меню, открой заново.");
-    const next = { ...cfg, ...(act === "ban" ? { ban: { ...cfg.ban, [a]: b === "1" } } : { [act]: act === "lead" || act === "times" ? n : a === "1" }) };
+    if (act === "ban" ? !(a in cfg.ban) : act === "ai" ? !PLAN.some((p) => p.key === a) || !["0", "1"].includes(b) : act === "lead" ? !LEAD.includes(n) : act === "times" ? !TIMES.includes(n) : !["0", "1"].includes(a)) return toast("Это старое меню, открой заново.");
+    const next = { ...cfg, ...(act === "ai" ? { ai: { ...cfg.ai, [a]: b === "1" } } : act === "ban" ? { ban: { ...cfg.ban, [a]: b === "1" } } : { [act]: act === "lead" || act === "times" ? n : a === "1" }) };
     await store(env, "put", "auto:cfg", next);
     if (act === "on" && !next.on) for (const p of PLAN) if ((await store(env, "get", `auto:day:${p.key}`))?.st === "wait") await store(env, "del", `auto:day:${p.key}`);
     await toast(act === "on" ? (next.on ? "Включил" : "Выключил") : "Сохранил");
-    return act === "on" ? show() : edit(settings(next));
+    return act === "on" ? show() : edit(settings(next, deps.acc));
   }
   const p = PLAN.find((x) => x.key === a);
   if (!p) return toast();

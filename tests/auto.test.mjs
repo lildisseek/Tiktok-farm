@@ -187,7 +187,7 @@ test("баннер по каналам; у Mogg City переключателя 
   const old = makeEnv(); old.STORE.m.set("auto:cfg", { on: true, banner: false }); assert.ok(rows(await set(old, "set")).some((x) => /SHM_PROJECT: ВЫКЛ/.test(x.text)));
 });
 test("лишние строки настроек прячутся, данные кнопок влезают в 64 байта", async () => {
-  const env = await on(); assert.equal(rows(await set(env, "set")).length, 14); assert.equal(rows(await set(env, "warn:0")).length, 6); assert.equal(rows(await set(env, "full:1")).length, 5);
+  const env = await on(); assert.equal(rows(await set(env, "set")).length, 17); assert.equal(rows(await set(env, "warn:0")).length, 9); assert.equal(rows(await set(env, "full:1")).length, 8);
   assert.ok(rows(await set(env, "full:0", "warn:1")).every((x) => Buffer.byteLength(x.callback_data) <= 64));
   assert.match((await set(env, "back")).tg("editMessageText")[0].text, /Автопубликация: ВКЛ/);
   assert.equal((await set(env, "lead:7")).tg("editMessageText").length, 0);
@@ -203,4 +203,10 @@ test("запуск завис на GitHub и до ролика не дошёл �
   let [env] = await launched(); assert.equal((await pub(env, "26T10:45")).length, 0); assert.equal((await pub(env, "26T10:51")).length, 0);
   assert.equal(env.STORE.m.get("gate:-100:1").v, "cancel"); assert.equal((await pub(env, "26T10:52")).length, 1);
   for (const v of ["go:7", "cancel"]) { const [e2, ack] = await launched(); e2.STORE.m.set(`gate:-100:${ack}`, { v, at: 0 }); await pub(e2, "26T10:51"); assert.equal((await pub(e2, "26T10:52")).length, 0); }
+});
+test("пометка ИИ по каналам: сначала как у аккаунта, выбор уходит в публикацию", async () => {
+  const env = await on(), marks = (n) => rows(n).map((x) => x.text).filter((x) => /Пометка ИИ/.test(x));
+  assert.deepEqual(marks(await set(env, "set")), ["🤖 Пометка ИИ, SHM_PROJECT: ВКЛ", "⬜️ Пометка ИИ, 8BitAnim: ВЫКЛ", "⬜️ Пометка ИИ, Mogg City: ВЫКЛ"]);
+  assert.deepEqual(marks(await set(env, "ai:main:0", "ai:bit8:1")).slice(0, 2), ["⬜️ Пометка ИИ, SHM_PROJECT: ВЫКЛ", "🤖 Пометка ИИ, 8BitAnim: ВКЛ"]);
+  net(); await run(env, "26T10:45"); assert.deepEqual((await run(env, "26T11:00")).map((x) => x.st), ["52001", "02210"]);
 });

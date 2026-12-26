@@ -24,6 +24,9 @@ const dayOf = (now) => new Date(now + MSK).toISOString().slice(0, 10);
 const atMs = (day, hhmm) => Date.parse(`${day}T${hhmm}:00Z`) - MSK;
 const clock = (ms) => new Date(ms + MSK).toISOString().slice(11, 16);
 const conf = async (env) => ({ on: false, banner: true, ...(await store(env, "get", "auto:cfg")) });
+// Автопубликацией управляют владелец и люди из AUTO_IDS (wrangler.toml); предупреждения приходят всем
+const people = (env) => [String(env.OWNER_ID || ""), ...String(env.AUTO_IDS || "").split(",").map((x) => x.trim())].filter(Boolean);
+const allowed = (chat, from, env) => chat?.type === "private" && people(env).includes(String(from?.id));
 const claimKey = (key, day) => `auto:${key}:${day}`;
 
 // Ручная публикация в этот аккаунт: автопубликация сегодня его не трогает
@@ -57,7 +60,10 @@ export async function autoTick(now, env, deps) {
   for (const p of PLAN) {
     if (!p.from || day < p.from) continue;
     const slot = `auto:day:${p.key}`, cur = await store(env, "get", slot), t = atMs(day, p.at);
-    const say = (text, reply_markup) => tg("sendMessage", { chat_id: env.OWNER_ID, text, ...(reply_markup ? { reply_markup } : {}) });
+    const say = async (text, reply_markup) => {                            // хватит, если дошло хотя бы одному
+      const got = await Promise.all(people(env).map((chat_id) => tg("sendMessage", { chat_id, text, ...(reply_markup ? { reply_markup } : {}) })));
+      return got.find((r) => r?.result);
+    };
     if (cur?.d === day) {
       if (cur.st !== "wait" || now < cur.at) continue;
       await store(env, "put", slot, { ...cur, st: "gone" });               // сначала запись, потом публикация: лучше не выложить, чем выложить дважды
@@ -118,7 +124,13 @@ async function menu(env, deps, now) {
 }
 
 export async function autoChat(m, text, cmd, env, deps, now = Date.now()) {
-  if ((text !== KEY.auto && cmd !== "/auto") || !isOwner(m.chat, m.from, env)) return false;
+  if (!allowed(m.chat, m.from, env)) return false;
+  if (!isOwner(m.chat, m.from, env) && ["/start", "/help"].includes(cmd)) {
+    await caller(env)("sendMessage", { chat_id: m.chat.id, text: `Здесь управление автопубликацией в TikTok. Кнопка «${KEY.auto}» покажет расписание и выключатель. За ${WARN} минут до выхода ролика напишу сюда, там же можно отменить.`,
+      reply_markup: { keyboard: [[{ text: KEY.auto }]], resize_keyboard: true, is_persistent: true } });
+    return true;
+  }
+  if (text !== KEY.auto && cmd !== "/auto") return false;
   await caller(env)("sendMessage", { chat_id: m.chat.id, ...(await menu(env, deps, now)) });
   return true;
 }
@@ -126,7 +138,7 @@ export async function autoChat(m, text, cmd, env, deps, now = Date.now()) {
 export async function autoButton(cq, env, deps, now = Date.now()) {
   const tg = caller(env), pm = cq.message, [, act, a, b] = String(cq.data).split(":");
   const toast = (text, show_alert = false) => tg("answerCallbackQuery", { callback_query_id: cq.id, ...(text ? { text, show_alert } : {}) });
-  if (!isOwner(pm?.chat, cq.from, env)) return toast();
+  if (!allowed(pm?.chat, cq.from, env)) return toast();
   const edit = (body) => tg("editMessageText", { chat_id: pm.chat.id, message_id: pm.message_id, ...body });
   if (act === "on" || act === "ban") {
     const cfg = await conf(env), v = a === "1";
@@ -147,9 +159,10 @@ export async function autoButton(cq, env, deps, now = Date.now()) {
   }
   const item = p.queue.find((q) => q[0] === b);
   if (!item || !["re", "sk"].includes(act)) return toast();
+  if ((await store(env, "get", `auto:day:${a}`))?.st !== "ask") return toast("По этой серии уже решили.");
   if (act === "re") await store(env, "del", `auto:fired:${b}`);
   else await store(env, "put", `auto:skip:${b}`, { at: now });
-  if ((await store(env, "get", `auto:day:${a}`))?.st === "ask") await store(env, "del", `auto:day:${a}`);
+  await store(env, "del", `auto:day:${a}`);
   await toast("Принял");
   return edit({ text: act === "re" ? `🔁 ${p.name}: «${item[2]}» выложу ещё раз. Предупрежу за ${WARN} минут.` : `⏭ ${p.name}: «${item[2]}» пропускаю, дальше следующая.` });
 }

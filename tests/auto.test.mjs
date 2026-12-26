@@ -115,3 +115,14 @@ test("аккаунты и номера карточек в очереди без
   const cfg = JSON.parse(readFileSync(new URL("../config/tiktok-accounts.json", import.meta.url), "utf8")), ids = PLAN.flatMap((p) => p.queue.map((q) => q[0]));
   assert.equal(new Set(ids).size, ids.length); for (const p of PLAN) assert.equal(cfg[p.key].name, p.name);
 });
+test("второй человек: только автопубликация, предупреждения приходят обоим, решение одно на двоих", async () => {
+  const env = await on({ AUTO_IDS: "77" }); let n = net();
+  await say(worker, env, "/start", { id: 77 }); assert.deepEqual(n.said()[0].reply_markup.keyboard, [[{ text: KEY.auto }]]);
+  n = net(); await say(worker, env, KEY.auto, { id: 77 }); assert.match(n.said()[0].text, /Автопубликация: ВКЛ/);
+  n = net(); await say(worker, env, KEY.pay, { id: 77 }); await say(worker, env, KEY.on, { id: 77 }); assert.equal(n.said().length, 0); assert.equal(n.puts().length, 0);
+  n = net(); await press(worker, env, "lim:real:10", { id: 77 }); assert.equal(n.tg("editMessageText").length, 0);
+  n = net(); await run(env, "26T10:15"); assert.deepEqual(n.said().map((x) => x.chat_id), ["42", "77"]);
+  await run(env, "26T10:30"); n = net(); await run(env, "27T10:15"); const [[re]] = n.said()[0].reply_markup.inline_keyboard;
+  n = net(); await press(worker, env, re.callback_data, { id: 77 }); assert.match(n.tg("editMessageText")[0].text, /ещё раз/);
+  n = net(); await press(worker, env, re.callback_data); assert.match(n.tg("answerCallbackQuery")[0].text, /уже решили/);
+});

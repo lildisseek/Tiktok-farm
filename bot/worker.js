@@ -7,7 +7,8 @@
 // Переменные: GH_REPO ("owner/repo"), TG_CHAT_ID ("none", пока группа не привязана),
 //   BIG_FILES ("1", если в GitHub есть TG_API_ID/TG_API_HASH — тогда файлы >20 МБ качаются через MTProto)
 
-import { ownerChat, ownerButton, OWNER_DATA, watchWins, schedule, health, gate } from "./windrop.js";
+import { ownerChat, ownerButton, OWNER_DATA, watchWins, schedule, health, gate, caller } from "./windrop.js";
+import { autoTick, autoChat, autoButton, manualPost } from "./auto.js";
 export { Store } from "./windrop.js";
 
 const MAX_BYTES = 2000 * 1024 * 1024;
@@ -180,6 +181,38 @@ async function gateRoute(req, env) {
   return Response.json({ v: await gate(env, key, act) });
 }
 
+const stateWords = ([b, s, , ai, ad]) => `${b === "3" ? "без вставки баннера" : bannerWords(b)}, ${s === "0" ? "без субтитров" : "с субтитрами"}, ${ai === "1" ? "с пометкой" : "без пометки"} «создано ИИ», ${ad === "1" ? "с пометкой" : "без пометки"} «рекламный контент»`;
+const launchText = (title, st, by = "") => `⏳ Публикую «${title}» в TikTok (${PANEL_ACC[st[2]].name}): ${stateWords(st)}. Обычно 1–3 минуты.${by ? ` (${by})` : ""}`;
+const launchJob = (env, { chat_id, thread_id, mid, ack_id, st }) => fetch(`https://api.github.com/repos/${env.GH_REPO}/dispatches`, {
+  method: "POST", headers: ghHeaders(env),
+  body: JSON.stringify({ event_type: "tg_voice_post", client_payload: {
+    panel: true, chat_id, thread_id, reply_to_id: Number(mid), ack_id,
+    banner: PANEL_BAN[st[0]] ? PANEL_BAN[st[0]].kind : "skip",             // не больше 10 полей: предел GitHub для client_payload
+    subs: st[1] !== "0", ai_label: st[3] === "1", account: PANEL_ACC[st[2]].key, ad_label: st[4] === "1",
+  } }),
+});
+
+// Автопубликация (auto.js): те же карточки и та же публикация, что с панели, только запускает таймер
+const AUTO = {
+  acc: PANEL_ACC, words: stateWords,
+  async cards(env) {
+    const assets = await stagedAssets(env);
+    return async (mid) => {
+      if (!assets.size) return null;                                       // GitHub не ответил, а не «карточек нет»
+      const a = assets.get(`msg_${mid}.json`);
+      return a ? fetch(a.browser_download_url).then((r) => (r.ok ? r.json() : null)).catch(() => null) : undefined;
+    };
+  },
+  async launch(env, { mid, title, st }) {
+    const chat_id = Number(env.TG_CHAT_ID), tg = caller(env), text = launchText(escHtml(title), st, "автопубликация");
+    const ack = (await tg("sendMessage", { chat_id, text, parse_mode: "HTML", reply_markup: CANCEL, reply_parameters: { message_id: Number(mid) } }))?.result;
+    if (!ack) return { ok: false, status: "Telegram" };                    // без сообщения не будет кнопки «Отменить»
+    const gh = await launchJob(env, { chat_id, thread_id: ack.message_thread_id ?? null, mid, ack_id: ack.message_id, st }).catch(() => ({ ok: false, status: "сеть" }));
+    if (!gh.ok) await tg("editMessageText", { chat_id, message_id: ack.message_id, text: `❌ Автопубликация: GitHub не принял запуск (${gh.status}).` });
+    return gh;
+  },
+};
+
 async function panelButton(cq, env, tgc) {
   const pm = cq.message;
   let [, act, mid, st] = String(cq.data).split(":");
@@ -211,15 +244,9 @@ async function panelButton(cq, env, tgc) {
   if (act !== "go") return toast();
   const who = escHtml([cq.from?.first_name, cq.from?.last_name].filter(Boolean).join(" ") || cq.from?.username || "");
   await toast("Публикую");
-  await edit(`⏳ Публикую «${title}» в TikTok (${PANEL_ACC[t].name}): ${b === "3" ? "без вставки баннера" : bannerWords(b)}, ${s === "0" ? "без субтитров" : "с субтитрами"}, ${ai === "1" ? "с пометкой" : "без пометки"} «создано ИИ», ${ad === "1" ? "с пометкой" : "без пометки"} «рекламный контент». Обычно 1–3 минуты.${who ? ` (нажал ${who})` : ""}`, CANCEL);
-  const gh = await fetch(`https://api.github.com/repos/${env.GH_REPO}/dispatches`, {
-    method: "POST", headers: ghHeaders(env),
-    body: JSON.stringify({ event_type: "tg_voice_post", client_payload: {
-      panel: true, chat_id: pm.chat.id, thread_id: pm.message_thread_id ?? null, reply_to_id: Number(mid), ack_id: pm.message_id,
-      banner: PANEL_BAN[b] ? PANEL_BAN[b].kind : "skip",                    // не больше 10 полей: предел GitHub для client_payload
-      subs: s !== "0", ai_label: ai === "1", account: PANEL_ACC[t].key, ad_label: ad === "1",
-    } }),
-  });
+  await edit(launchText(title, st, who ? `нажал ${who}` : ""), CANCEL);
+  const gh = await launchJob(env, { chat_id: pm.chat.id, thread_id: pm.message_thread_id ?? null, mid, ack_id: pm.message_id, st });
+  if (gh.ok) await manualPost(env, PANEL_ACC[t].key).catch(() => {});     // сегодня автопубликация этот аккаунт не трогает
   if (!gh.ok) await edit(`❌ GitHub не принял запуск (${gh.status}). «${title}» не опубликована: сними 👍 и поставь заново.`);
 }
 
@@ -289,6 +316,7 @@ export default {
     if (event.cron === "* * * * *") { // канал WinDrop: bot/windrop.js
       ctx.waitUntil(watchWins(event.scheduledTime, env));
       ctx.waitUntil(schedule(event.scheduledTime, env));
+      ctx.waitUntil(autoTick(event.scheduledTime, env, AUTO));
       return;
     }
     const dispatch = (event_type, client_payload) =>
@@ -340,6 +368,7 @@ export default {
     // Кнопки «В ферму / Не надо» под видео из внешней темы
     const cq = update.callback_query;
     if (cq && OWNER_DATA.test(String(cq.data || ""))) { await ownerButton(cq, env); return new Response("ok"); }
+    if (cq && /^au:/.test(String(cq.data || ""))) { await autoButton(cq, env, AUTO); return new Response("ok"); }
     if (cq) {
       const tgc = (method, body) =>
         fetch(`https://api.telegram.org/bot${env.TG_BOT_TOKEN}/${method}`, {
@@ -449,6 +478,7 @@ export default {
     let event = null;
     let payload = base;
 
+    if (await autoChat(m, text, cmd, env, AUTO)) return new Response("ok");
     if (await ownerChat(m, text, cmd, env, tg)) return new Response("ok");
 
     if (cmd === "/start" || cmd === "/help") {

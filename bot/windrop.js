@@ -7,9 +7,10 @@ const MSK = 3 * 3600e3, MIN = 60e3, DAY = 86400e3;
 export const KEY = {
   on: "🟢 Включить пересылку", off: "🔴 Отключить пересылку", stat: "📊 Статус", lim: "⚙️ Пороги",
   calc: "🧮 Калькулятор", pay: "💸 Выплата", promo: "🎟 Промокод", raf: "🎁 Розыгрыш",
+  auto: "🤖 Автопубликация",
 };
 const KEYBOARD = {
-  keyboard: [[KEY.on], [KEY.off], [KEY.stat, KEY.lim], [KEY.calc, KEY.pay], [KEY.promo, KEY.raf]].map((r) => r.map((text) => ({ text }))),
+  keyboard: [[KEY.on], [KEY.off], [KEY.stat, KEY.lim], [KEY.calc, KEY.pay], [KEY.promo, KEY.raf], [KEY.auto]].map((r) => r.map((text) => ({ text }))),
   resize_keyboard: true, is_persistent: true,
 };
 
@@ -59,7 +60,7 @@ export class Store {
     return { ...sum, beat: await this.s.get("beat"), since: await this.s.get("since"), last: await this.s.get("last"), known: ((await this.s.get("seen")) || []).length };
   }
 }
-const store = async (env, op, key, value) =>
+export const store = async (env, op, key, value) =>
   (await env.STORE.get(env.STORE.idFromName("main")).fetch("https://store/", { method: "POST", body: JSON.stringify({ op, key, value }) })).json();
 
 // Отмена публикации: key — «чат:сообщение», act — peek (посмотреть), go (публикую), cancel (отменяю). Ответ: go, cancel или null
@@ -268,7 +269,7 @@ async function fridaySum(env, tg, now) {
   await store(env, "put", "late", { at: now });
   return true;
 }
-const caller = (env) => (method, body) => fetch(`https://api.telegram.org/bot${env.TG_BOT_TOKEN}/${method}`, {
+export const caller = (env) => (method, body) => fetch(`https://api.telegram.org/bot${env.TG_BOT_TOKEN}/${method}`, {
   method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
 }).then((r) => r.json()).catch(() => ({}));
 
@@ -278,7 +279,7 @@ const HELP = {
   pay: "Напиши одной строкой ник, сумму и просмотры:\n\n@ник 817 ₽ 9400 просмотров",
   promo: "Напиши одной строкой код, что он даёт, а дальше условия через запятую:\n\nNY2027 50 ₽ на баланс, до 2 января, первым 100\n\nСначала заведи код на сайте: проверить его я не могу.",
 };
-const isOwner = (chat, from, env) => chat?.type === "private" && Boolean(env.OWNER_ID) && String(from?.id) === String(env.OWNER_ID);
+export const isOwner = (chat, from, env) => chat?.type === "private" && Boolean(env.OWNER_ID) && String(from?.id) === String(env.OWNER_ID);
 const fmt = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
 const limitsMenu = (cfg) => ({
   text: "⚙️ С какого икса присылать заносы\n\nВерхний ряд — живые игроки, пост с ником.\nНижний ряд — боты, демо-пост.",

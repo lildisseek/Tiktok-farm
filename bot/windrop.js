@@ -15,14 +15,16 @@ const KEYBOARD = {
   resize_keyboard: true, is_persistent: true,
 };
 
-// Телеграм показывает новые кнопки только вместе с новым сообщением. Меню поменялось — бот обновляет его в личке владельца сам, раз в минуту сверяясь с хранилищем
-export async function freshKeyboard(env) {
-  const now = KEYBOARD.keyboard.flat().map((b) => b.text), old = await store(env, "get", "kb");
-  if (!env.OWNER_ID || (old && old.join() === now.join())) return;
-  const add = old ? now.filter((x) => !old.includes(x)) : [KEY.uq, KEY.sh];
-  const r = await caller(env)("sendMessage", { chat_id: env.OWNER_ID, text: add.length ? `🆕 Новые кнопки в меню: ${add.join(" и ")}` : `Меню обновлено. Сверху «${KEY.sh}» и «${KEY.uq}». То же командами: /shadow и /uniq.`, reply_markup: KEYBOARD });
-  await caller(env)("setMyCommands", { scope: { type: "chat", chat_id: env.OWNER_ID }, commands: [["shadow", "тень и прогноз"], ["uniq", "уникализация по ссылке"], ["auto", "автопубликация"], ["start", "показать меню"]].map(([command, description]) => ({ command, description })) });
-  if (r?.result) await store(env, "put", "kb", now);
+// Меню фермы: у людей из AUTO_IDS, без постов канала и выплат
+export const FARM_KEYBOARD = { keyboard: [[{ text: KEY.sh }, { text: KEY.uq }], [{ text: KEY.auto }, { text: KEY.tt }]], resize_keyboard: true, is_persistent: true };
+// Телеграм показывает новые кнопки только вместе с новым сообщением. Меню поменялось — бот присылает его сам
+export async function freshKeyboard(env, chats) {
+  const now = FARM_KEYBOARD.keyboard.flat().map((b) => b.text).join();
+  for (const chat_id of chats) {
+    if (String(chat_id) === String(env.OWNER_ID) || (await store(env, "get", `kb:${chat_id}`)) === now) continue;
+    const r = await caller(env)("sendMessage", { chat_id, text: `🆕 Меню обновлено: ${now.split(",").join(", ")}. То же командами: /shadow, /uniq, /auto.`, reply_markup: FARM_KEYBOARD });
+    if (r?.result) await store(env, "put", `kb:${chat_id}`, now);
+  }
 }
 
 // ── Хранилище (Durable Object): пороги, счётчики по часам, данные постов.

@@ -199,8 +199,7 @@ test("после кнопки «Выплата» строка без ника �
   assert.equal(n.jobs().length, 0); assert.match(n.said()[1].text, /Не разобрал выплату/); assert.ok(!env.STORE.m.has("plan"));
   const e2 = makeEnv(); e2.STORE.m.set("fx", { x: 86, at: Date.now() }); n = net(); await say(worker, e2, "627 000 ₽ 60 891 просмотров"); assert.match(n.said()[0].text, /⚠️ Выходит 10 297 ₽/);
 });
-test("меню поменялось — бот сам присылает новые кнопки, один раз", async () => {
-  const env = makeEnv(); let n = net(); await freshKeyboard(env); const [m] = n.said(); assert.equal(m.chat_id, "42"); assert.match(m.text, /Уникализация и 🩺 Тень/); assert.ok(m.reply_markup.keyboard.flat().some((b) => b.text === KEY.sh));
-  n = net(); await freshKeyboard(env); assert.equal(n.said().length, 0);
-  env.STORE.m.set("kb", env.STORE.m.get("kb").filter((x) => x !== KEY.sh)); n = net(); await freshKeyboard(env); assert.equal(n.said()[0].text, `🆕 Новые кнопки в меню: ${KEY.sh}`);
+test("меню поменялось — бот сам присылает его рабочему аккаунту, один раз; владельцу канала не шлёт", async () => {
+  const env = makeEnv(); let n = net(); await freshKeyboard(env, ["42", "77"]); assert.deepEqual(n.said().map((m) => m.chat_id), ["77"]); assert.ok(n.said()[0].reply_markup.keyboard.flat().some((b) => b.text === KEY.sh));
+  n = net(); await freshKeyboard(env, ["77"]); assert.equal(n.said().length, 0);
 });

@@ -15,7 +15,8 @@ test("ссылка в личке владельца — панель под не
   const [m] = n.said(); assert.match(m.text, /Уникализация/); assert.equal(m.reply_parameters.message_id, 5); assert.equal(n.jobs().length, 0);
   assert.deepEqual(kb(m), ["💬 Субтитры: ВКЛ", "🎵 Музыка: спокойная", "🌀 Залипалка: ВКЛ", "🎲 Вид: кольца", "🔍 Картинка: крупно", "🚀 Собрать", "✖️ Отмена"]);
   n = net(); await say(worker, env, null, { video: { file_id: "F", file_size: 5e6 } }); assert.match(n.said()[0].text, /только по ссылке/); assert.ok(!n.said()[0].reply_markup);
-  n = net(); await say(worker, { ...env, AUTO_IDS: "77" }, LINK, { id: 77 }); assert.equal(n.said().length, 0);
+  n = net(); await say(worker, { ...env, AUTO_IDS: "77" }, LINK, { id: 77 }); assert.match(n.said()[0].text, /Собрать/);
+  n = net(); await say(worker, { ...env, AUTO_IDS: "77" }, LINK, { id: 78 }); assert.equal(n.said().length, 0);
   n = net(); await say(worker, env, LINK, { type: "supergroup" }); assert.ok(!n.said().some((x) => /Уникализация/.test(x.text))); assert.deepEqual(n.jobs().map((x) => x.event_type), ["tg_video"]);
   n = net(); await press(env, "ux:go:s1m1z1k1", { id: 77 }); assert.equal(n.jobs().length, 0);
 });

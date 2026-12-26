@@ -2,7 +2,7 @@
 // Включается в личке, по умолчанию выключена. До выхода приходят предупреждения с кнопкой «Не публиковать»: сколько и за сколько минут, выбирают в настройках.
 // «Полная автоматизация»: ни предупреждений, ни вопросов, бот пишет только о сбоях.
 // Сама публикация — та же, что по кнопке «Опубликовать» на панели (launch в worker.js), с кнопкой «Отменить».
-import { store, gate, isOwner, caller, KEY } from "./windrop.js";
+import { store, gate, isOwner, caller, KEY, FARM_KEYBOARD } from "./windrop.js";
 
 const MSK = 3 * 3600e3, MIN = 60e3, LATE = 180;      // LATE — на сколько минут можно опоздать, дальше ждём завтра
 const AGAIN = 15, TRIES = 3;                         // сбой до отправки ролика: ещё раз через AGAIN минут, всего не больше TRIES попыток в день
@@ -39,7 +39,9 @@ const mins = (n) => (n < 60 ? `${n} мин` : `${n / 60} ч`);
 const dueWarns = (cfg, at, now) => Array.from({ length: cfg.times }, (_, i) => at - (cfg.lead * MIN * (cfg.times - i)) / cfg.times).filter((x) => now >= x).length;
 // Автопубликацией управляют владелец и люди из AUTO_IDS (wrangler.toml); предупреждения приходят всем
 export const people = (env) => [String(env.OWNER_ID || ""), ...String(env.AUTO_IDS || "").split(",").map((x) => x.trim())].filter(Boolean);
-const allowed = (chat, from, env) => chat?.type === "private" && people(env).includes(String(from?.id));
+export const allowed = (chat, from, env) => chat?.type === "private" && people(env).includes(String(from?.id));
+// Кому бот пишет сам: людям из AUTO_IDS (сейчас это рабочий аккаунт владельца, решение от 26.12), а если список пуст — OWNER_ID
+export const notify = (env) => { const x = people(env).slice(1); return x.length ? x : people(env); };
 const claimKey = (key, day) => `auto:${key}:${day}`;
 
 // Ручная публикация в этот аккаунт: автопубликация сегодня его не трогает
@@ -83,7 +85,7 @@ export async function autoTick(now, env, deps) {
     if (!p.from || day < p.from) continue;
     const slot = `auto:day:${p.key}`, cur = await store(env, "get", slot), t = atMs(day, p.at);
     const say = async (text, reply_markup) => {                            // хватит, если дошло хотя бы одному
-      const got = await Promise.all(people(env).map((chat_id) => tg("sendMessage", { chat_id, text, ...(reply_markup ? { reply_markup } : {}) })));
+      const got = await Promise.all(notify(env).map((chat_id) => tg("sendMessage", { chat_id, text, ...(reply_markup ? { reply_markup } : {}) })));
       return got.find((r) => r?.result);
     };
     const warn = (at, title, card) => say(`⏰ В ${clock(at)} выложу в ${p.name}: «${title}», ${deps.words(stateFor(p, card, cfg, deps.acc))}.`,
@@ -237,8 +239,8 @@ export async function autoHeal(env, deps, now = Date.now()) {
 export async function autoChat(m, text, cmd, env, deps, now = Date.now()) {
   if (!allowed(m.chat, m.from, env)) return false;
   if (!isOwner(m.chat, m.from, env) && ["/start", "/help"].includes(cmd)) {
-    await caller(env)("sendMessage", { chat_id: m.chat.id, text: `Здесь управление автопубликацией в TikTok. «${KEY.auto}»: расписание, выключатель и настройки. «${KEY.tt}»: таблица по каналам и роликам.`,
-      reply_markup: { keyboard: [[{ text: KEY.auto }], [{ text: KEY.tt }]], resize_keyboard: true, is_persistent: true } });
+    await caller(env)("sendMessage", { chat_id: m.chat.id, text: `«${KEY.sh}»: проверка аккаунтов и роликов. «${KEY.uq}»: пришли ссылку на ролик. «${KEY.auto}»: расписание, выключатель и настройки. «${KEY.tt}»: таблица по каналам и роликам.`,
+      reply_markup: FARM_KEYBOARD });
     return true;
   }
   if (text === KEY.tt) {

@@ -1,10 +1,11 @@
-// «🪄 Уникализация» в личке владельца: прислал ССЫЛКУ на ролик → панель с выключателями → воркфлоу tg-uniq (scripts/uniq.py) → готовый ролик ответом.
+// «🪄 Уникализация» в личке (владелец и AUTO_IDS): прислал ССЫЛКУ на ролик → панель с выключателями → воркфлоу tg-uniq (scripts/uniq.py) → готовый ролик ответом.
 // Только ролики, которые владелец сам прислал ссылкой (его требование от 26.12). Серии фермы, автопубликацию и карточки она не трогает:
 // tg_uniq запускается только отсюда.
 // Настройки хранятся в самих кнопках: ux:<действие>:s<субтитры>m<музыка>z<залипалка>k<кадр>, те же опции понимает uniq.py.
 // Сама ничего не публикует. Исходник — сообщение, на которое отвечает панель.
-import { caller, isOwner, KEY } from "./windrop.js";
+import { caller, KEY } from "./windrop.js";
 import { startJob } from "./github.js";
+import { allowed } from "./auto.js";
 import { ttLink } from "./shadow.js";
 
 const MUSIC = ["выкл", "спокойная", "напряжённая", "весёлая"], KIND = ["", "кольца", "дуги", "шарики", "каждый раз разная"];
@@ -47,7 +48,7 @@ function source(m, { videoLink, users }) {
 
 // true — сообщение обработано
 export async function uniqChat(m, text, env, deps) {
-  if (!isOwner(m.chat, m.from, env)) return false;
+  if (!allowed(m.chat, m.from, env)) return false;
   const tg = caller(env), say = (t, more = {}) => tg("sendMessage", { chat_id: m.chat.id, text: t, reply_parameters: { message_id: m.message_id, allow_sending_without_reply: true }, ...more });
   if (text === KEY.uq || /^\/uniq(@\w+)?$/i.test(text || "")) {
     await say("🪄 Пришли ссылку на ролик: Google Диск, Яндекс Диск, Dropbox или свой аккаунт TikTok. До пяти минут.\n\nПоявится панель: субтитры, тихая музыка, залипалка снизу. Каждую кнопку можно выключить.\n\nРаботает только с роликами, которые ты прислал ссылкой. Серии фермы и автопубликацию не трогает.");
@@ -69,7 +70,7 @@ export async function uniqChat(m, text, env, deps) {
 export async function uniqButton(cq, env, deps) {
   const tg = caller(env), pm = cq.message, [, act, st] = String(cq.data).split(":");
   const toast = (text, show_alert = false) => tg("answerCallbackQuery", { callback_query_id: cq.id, ...(text ? { text, show_alert } : {}) });
-  if (!isOwner(pm?.chat, cq.from, env)) return toast();
+  if (!allowed(pm?.chat, cq.from, env)) return toast();
   const chat_id = pm.chat.id, edit = (body) => tg("editMessageText", { chat_id, message_id: pm.message_id, ...body });
   if (act === "farm") {                                                    // готовый ролик → карточка в «Описании» группы фермы
     // Файл берём по ссылке на Диск из подписи: больше 20 МБ Телеграм ботам не отдаёт

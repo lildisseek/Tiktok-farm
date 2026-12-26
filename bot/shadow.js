@@ -1,7 +1,8 @@
 // «🩺 Тень и прогноз»: проверка аккаунтов TikTok и роликов. Считает воркфлоу tg-shadow (scripts/tt_shadow.py), ответ приходит таблицей в личку.
-// Кнопка — только у владельца. Кроме неё, бот сам проверяет каждый пост фермы через час и через четыре после выхода и пишет, только если ролик в тени.
-import { store, caller, isOwner, KEY } from "./windrop.js";
+// Кнопка — у владельца и людей из AUTO_IDS. Кроме неё, бот сам проверяет каждый пост фермы через час и через четыре после выхода и пишет, только если ролик в тени.
+import { store, caller, KEY } from "./windrop.js";
 import { startJob } from "./github.js";
+import { allowed } from "./auto.js";
 
 const MIN = 60e3, TT = /https?:\/\/(?:www\.|m\.)?tiktok\.com\/@([\w.]{2,24})(?:\/(?:video|photo)\/(\d{8,25}))?/i;
 // Кнопка «Проверить на тень» под ссылкой на ролик: { user, id } или null
@@ -23,28 +24,28 @@ async function ask(env, chat_id, who, video = "") {
 }
 // true — сообщение обработано. Ник и ссылку ждём десять минут после кнопки: в остальное время «@ник …» — это выплата, а ссылка — уникализация
 export async function shadowChat(m, text, env, accs) {
-  if (!isOwner(m.chat, m.from, env)) return false;
+  if (!allowed(m.chat, m.from, env)) return false;
   const tg = caller(env);
   if (text === KEY.sh || /^\/shadow(@\w+)?$/i.test(text || "")) {
-    await store(env, "put", "sh:await", { at: Date.now() });
+    await store(env, "put", `sh:await:${m.chat.id}`, { at: Date.now() });
     await tg("sendMessage", { chat_id: m.chat.id, ...menu(accs) });
     return true;
   }
   if (!text || text.startsWith("/") || Object.values(KEY).includes(text)) return false;
   const link = ttLink(text), nick = text.match(/^@?([\w.]{2,24})$/)?.[1];
   if (!link && !(nick && /[a-z]/i.test(nick))) return false;
-  const w = await store(env, "get", "sh:await");
+  const w = await store(env, "get", `sh:await:${m.chat.id}`);
   if (!w || Date.now() - w.at > 10 * MIN) return false;
-  await store(env, "del", "sh:await");
+  await store(env, "del", `sh:await:${m.chat.id}`);
   await ask(env, m.chat.id, link?.user || nick, link?.id);
   return true;
 }
 export async function shadowButton(cq, env) {
   const tg = caller(env), pm = cq.message, [, act, user, id] = String(cq.data).split(":");
-  const ok = isOwner(pm?.chat, cq.from, env) && ["a", "v"].includes(act) && /^[\w.]{2,24}$/.test(user || "") && /^\d*$/.test(id || "");
+  const ok = allowed(pm?.chat, cq.from, env) && ["a", "v"].includes(act) && /^[\w.]{2,24}$/.test(user || "") && /^\d*$/.test(id || "");
   await tg("answerCallbackQuery", { callback_query_id: cq.id, ...(ok ? { text: "Проверяю" } : {}) });
   if (!ok) return;
-  await store(env, "del", "sh:await");
+  await store(env, "del", `sh:await:${pm.chat.id}`);
   await ask(env, pm.chat.id, user, id);
 }
 
